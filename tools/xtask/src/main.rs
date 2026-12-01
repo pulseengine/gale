@@ -27,12 +27,14 @@ fn usage() -> String {
            cargo xtask check <gate> [--self-test] [--module PATH] [--format json]\n  \
            cargo xtask check verus-strip-wasm --native BIN --wasm COMPONENT --runtime WASMTIME [--self-test]\n  \
            cargo xtask check gust-target-gen-wasm --native BIN --wasm COMPONENT --runtime WASMTIME [--self-test]\n  \
+           cargo xtask check platform-decl [--result FILE]...\n  \
+                                        also hold each port's declared level to a matched-pair result file\n  \
            cargo xtask check trust-ledger --base REV\n  \
                                         also hold every row to the ledger at REV (a PR's merge-base)\n  \
            cargo xtask check            list the gates\n  \
            cargo xtask silicon ...      gust firmware on physical boards (see `xtask silicon`)\n  \
            cargo xtask renode-elfs              build the Renode test images from source (os/gust/renode-test)\n  \
-           cargo xtask hosted two-tenant [--arm A] [--self-test]\n  \
+           cargo xtask hosted two-tenant [--arm A] [--result FILE] [--self-test]\n  \
                                         the two-tenant kill-criterion on a POSIX host (step 4)\n  \
            cargo xtask hosted port-tests        the POSIX port's and the hosted crate's tests\n  \
            cargo xtask trusted-base [--out PATH | --write-doc]\n  \
@@ -171,10 +173,18 @@ fn main() {
     // the WASI-component gates' three paths; all or none.
     let mut vs: [Option<PathBuf>; 3] = [None, None, None];
     let mut pr_base: Option<String> = None;
+    let mut results: Vec<PathBuf> = Vec::new();
     let mut rest = args[1..].iter();
     while let Some(a) = rest.next() {
         match a.as_str() {
             "--self-test" => self_test = true,
+            "--result" => match rest.next() {
+                Some(v) => results.push(PathBuf::from(v)),
+                None => {
+                    eprintln!("xtask: --result needs a path");
+                    exit(EXIT_USAGE);
+                }
+            },
             f @ ("--native" | "--wasm" | "--runtime") => {
                 let i = ["--native", "--wasm", "--runtime"].iter().position(|x| x == &f).unwrap_or(0);
                 match rest.next() {
@@ -244,6 +254,13 @@ fn main() {
     if pr_base.is_some() && (gate.name != gates::trust_ledger::NAME || self_test) {
         eprintln!("xtask: --base applies to `check trust-ledger` only (not to a self-test)");
         exit(EXIT_USAGE);
+    }
+    if !results.is_empty() {
+        if gate.name != gates::platform_decl::NAME || self_test {
+            eprintln!("xtask: --result applies to `check platform-decl` only (not to a self-test)");
+            exit(EXIT_USAGE);
+        }
+        gates::platform_decl::set_results(results);
     }
     let v: Verdict = if self_test {
         (gate.self_test)(&root, target.as_deref())

@@ -6,6 +6,8 @@
 # `on` must be CONTAINED, `no-regions` must ESCAPE and land in tenant B, and the
 # planted `grant-hole` table must be turned down. The self-test feeds bad REPORT
 # files first, so a reader or judge that cannot go red is caught before it judges.
+# The run's result file is then held to the port's declared protection level
+# (`cargo xtask check platform-decl --result`, REQ-ARCH-PLATFORM-DECL-001).
 #
 # Three hosts, because the port's behaviour differs between them (page size,
 # SIGSEGV vs SIGBUS): x86-64 Linux, aarch64 Linux, arm64 macOS. Every step is a
@@ -21,7 +23,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "ports/host/posix/**"
+      - "ports/host/**"
       - "os/gust-hosted/**"
       - "os/gust-verdict/**"
       - "tools/xtask/**"
@@ -38,7 +40,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "ports/host/posix/**"
+      - "ports/host/**"
       - "os/gust-hosted/**"
       - "os/gust-verdict/**"
       - "tools/xtask/**"
@@ -80,7 +82,15 @@ jobs:
         run: cargo xtask hosted port-tests
       - name: Two tenants, three arms (on CONTAINED, no-regions LANDED, grant-hole RED)
         timeout-minutes: 10
-        run: cargo xtask hosted two-tenant
+        run: cargo xtask hosted two-tenant --result os/gust-hosted/target/two-tenant-result.json
+      # REQ-ARCH-PLATFORM-DECL-001: the level ports/host/posix/platform.toml declares
+      # must be the level this host's run shows. Runs only when the arms ran.
+      - name: Negative control -- planted declarations and results must be red
+        timeout-minutes: 5
+        run: cargo xtask check platform-decl --self-test
+      - name: The declared protection level equals what this run shows
+        timeout-minutes: 5
+        run: cargo xtask check platform-decl --result os/gust-hosted/target/two-tenant-result.json
 
   linux-aarch64:
     name: "hosted two-tenant (Linux aarch64)"
@@ -101,7 +111,15 @@ jobs:
         run: cargo xtask hosted port-tests
       - name: Two tenants, three arms (on CONTAINED, no-regions LANDED, grant-hole RED)
         timeout-minutes: 10
-        run: cargo xtask hosted two-tenant
+        run: cargo xtask hosted two-tenant --result os/gust-hosted/target/two-tenant-result.json
+      # REQ-ARCH-PLATFORM-DECL-001: the level ports/host/posix/platform.toml declares
+      # must be the level this host's run shows. Runs only when the arms ran.
+      - name: Negative control -- planted declarations and results must be red
+        timeout-minutes: 5
+        run: cargo xtask check platform-decl --self-test
+      - name: The declared protection level equals what this run shows
+        timeout-minutes: 5
+        run: cargo xtask check platform-decl --result os/gust-hosted/target/two-tenant-result.json
 
   macos-arm64:
     name: "hosted two-tenant (macOS arm64)"
@@ -122,4 +140,12 @@ jobs:
         run: cargo xtask hosted port-tests
       - name: Two tenants, three arms (on CONTAINED, no-regions LANDED, grant-hole RED)
         timeout-minutes: 10
-        run: cargo xtask hosted two-tenant
+        run: cargo xtask hosted two-tenant --result os/gust-hosted/target/two-tenant-result.json
+      # REQ-ARCH-PLATFORM-DECL-001: the level ports/host/posix/platform.toml declares
+      # must be the level this host's run shows. Runs only when the arms ran.
+      - name: Negative control -- planted declarations and results must be red
+        timeout-minutes: 5
+        run: cargo xtask check platform-decl --self-test
+      - name: The declared protection level equals what this run shows
+        timeout-minutes: 5
+        run: cargo xtask check platform-decl --result os/gust-hosted/target/two-tenant-result.json

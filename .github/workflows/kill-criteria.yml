@@ -391,6 +391,15 @@ jobs:
       - name: The image's verdict words equal os/gust-verdict's
         run: cargo xtask check verdict-words
 
+      # Step 4, lane L4a (REQ-ARCH-PLATFORM-DECL-001): every ports/host/* directory
+      # declares its protection level, and the declared pair carries these same
+      # words. Holding the level to a run is done where the run is (gust-hosted).
+      - name: Negative control -- authority on a fault pair, hosted timing as evidence, swapped words and a port with no declaration must be caught
+        run: cargo xtask check platform-decl --self-test
+
+      - name: Every host port declares a protection level its matched pair can show
+        run: cargo xtask check platform-decl
+
       - name: os/gust-verdict unit tests
         run: cargo test --locked --no-fail-fast
         working-directory: os/gust-verdict
