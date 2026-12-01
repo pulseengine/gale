@@ -213,13 +213,11 @@ regenerate = "drivers/build-dissolve-gustos.sh"
 
 [[binary]]
 path = "drivers/os-node/os-time-cm3.o"
-sha256 = "7d4e7a39e87a6d6c75c7d0cb85dad8f6b3f3b9af9fb77af90e15202bdf893b6a"
-inputs_sha256 = "df2f07636321312b135533d3d70780603131f7ae8362fe3c9a06ba3083228287"
+sha256 = "a4da2ee7fd45bc56b5a709de57409af99d6ff2fb5274f05d81ba244b6283c71e"
+inputs_sha256 = "cd20d65b8c61c8cd746a1a4fdf40762e3f8f466bfef81dc999b107d0780b5e9f"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
-# No builder can produce this on covalent 2026.11.1 or 2026.11.7: meld refuses the fuse
-# (overlapping data segments, the gale#266 class). Stale until the builder is repaired.
-stale_issue = "#506"
-stale_expires = "2027-01-31"
+# Rebuilt on the pin by the repaired builder (gale#506); the bytes reproduce from a
+# clean clone.
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "The os-time node, dissolved. Linked into the gust OS probes."
@@ -227,13 +225,11 @@ regenerate = "drivers/build-os-time.sh"
 
 [[binary]]
 path = "drivers/os-node/os-tl-cm3.o"
-sha256 = "297272ceb5685a5584853a21de6caf4f7254fc8ead0accfa5fd4cc1b5f729d47"
-inputs_sha256 = "178c820d623bd399bcb3424cf9df2b14e731ca9c017cf2ec42509f750418ac87"
+sha256 = "4b45b31619d8c174e80eb9169e32daf655cac6a5b6440b69ca028e7b340860c1"
+inputs_sha256 = "9ae816d0fc6eef56f8cca397ad4f4a552de8716677b29fe71cbf292f4ab2edd4"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
-# No builder can produce this on covalent 2026.11.1 or 2026.11.7: meld refuses the fuse
-# (overlapping data segments, the gale#266 class). Stale until the builder is repaired.
-stale_issue = "#506"
-stale_expires = "2027-01-31"
+# Rebuilt on the pin by the repaired builder (gale#506); the bytes reproduce from a
+# clean clone.
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "The os-tl (time + log) node, dissolved. Linked into the gust OS probes."
@@ -241,13 +237,11 @@ regenerate = "drivers/build-os-tl.sh"
 
 [[binary]]
 path = "drivers/os-node/os-ts-cm3.o"
-sha256 = "e99caa02fd14163ce8eeb78f32f34081c6739df21346b6cd2f65a7a62694f648"
-inputs_sha256 = "70ffc80ee5cf9df93acda89af2d870b1e3bcb57cf8293cdedbafa4b5ba09e08c"
+sha256 = "0f6700cfeb4989188eea209dd88f3e6c8228829bbd47e3f5657adc5fbb097a48"
+inputs_sha256 = "eb0cb477e0b28b1e867dfceb25ac0834a777a5c648bc575ec20d083ca4b245ba"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
-# No builder can produce this on covalent 2026.11.1 or 2026.11.7: meld refuses the fuse
-# (overlapping data segments, the gale#266 class). Stale until the builder is repaired.
-stale_issue = "#506"
-stale_expires = "2027-01-31"
+# Rebuilt on the pin by the repaired builder (gale#506); the bytes reproduce from a
+# clean clone.
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "The os-ts (time + spawn) node, dissolved. Linked into the gust OS probes."
