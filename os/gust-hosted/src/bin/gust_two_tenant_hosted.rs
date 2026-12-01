@@ -1,7 +1,12 @@
 //! REQ-OS-MPU-001's kill-criterion on a POSIX host: the hosted half of the matched
 //! pair whose bare-metal half is `os/gust/src/bin/gust_two_tenant.rs`.
 //!
-//! Same shape as the bare-metal image, step for step:
+//! The same sequence as the bare-metal image, with these differences: no code,
+//! stack or REPORT regions (on the host those live outside the governed arena, so
+//! the table grants tenant memory only), no `CONTROL.nPRIV` drop (the host has no
+//! privilege level: the port applies the tenant's half of each region's access to
+//! everything), no DREGION or MPU_CTRL read-back (the seam refuses what it cannot
+//! apply instead), and one escape instead of two (below). The sequence:
 //!
 //! 1. Program the regions through gale's VERIFIED `RegionTable::switch_to_partition(0)`,
 //!    unchanged; the port's `mpu_write` (gust-posix) turns the register writes into

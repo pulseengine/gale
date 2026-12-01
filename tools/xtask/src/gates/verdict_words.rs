@@ -24,8 +24,9 @@
 //! Blind spots, stated: a word under `#[cfg]` counts whatever the cfg; a word
 //! defined by a macro or computed (`A | B`) is reported as unreadable, not
 //! evaluated; and it compares words, not where the image writes them: that
-//! `decide` mirrors the image's branches is argued in the crate's docs and checked
-//! by its Kani harnesses, not here. Once the image imports the crate (lane L5), the
+//! `decide` mirrors the image's branches is argued in the crate's docs, not checked
+//! anywhere. The crate's Kani harnesses check `decide` against its own documented
+//! table, not against the image. Once the image imports the crate (lane L5), the
 //! image has no `const`s to parse and this gate is replaced by the compiler.
 
 use crate::verdict::Verdict;
