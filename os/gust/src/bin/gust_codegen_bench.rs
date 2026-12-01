@@ -15,7 +15,8 @@
 use cortex_m::peripheral::syst::SystClkSource;
 use cortex_m::peripheral::Peripherals;
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 #[inline(always)]
@@ -132,10 +133,10 @@ fn main() -> ! {
     let _ = hprintln!("gust-codegen,fn_only_ratio_x1000,,,{}", ratio_milli);
     let _ = hprintln!("gust-codegen: done");
 
-    debug::exit(if mismatch == 0 {
-        debug::EXIT_SUCCESS
+    exit::exit(if mismatch == 0 {
+        exit::SUCCESS
     } else {
-        debug::EXIT_FAILURE
+        exit::FAILURE
     });
     loop {}
 }

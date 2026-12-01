@@ -23,7 +23,8 @@
 
 use core::ptr::{read_volatile, write_volatile};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // gust:hal/mmio bridge (read32/write32): linked from ports/arch/armv7m (rework step 3).
@@ -93,7 +94,7 @@ fn main() -> ! {
         );
         // clear the reset flags so a re-run starts clean.
         unsafe { write_volatile(RCC_CSR as *mut u32, csr | RMVF) };
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
         loop {}
     }
 
@@ -117,7 +118,7 @@ fn main() -> ! {
              — the dissolved start (KR=0x{:04x}) did not take.",
             s4, running, KEY_START
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
 

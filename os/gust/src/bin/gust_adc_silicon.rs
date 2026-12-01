@@ -35,7 +35,8 @@
 
 use core::ptr::{read_volatile, write_volatile};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // gust:hal/mmio bridge (read32/write32): linked from ports/arch/armv7m (rework step 3).
@@ -119,7 +120,7 @@ fn main() -> ! {
     let s1 = unsafe { adc_enable(ADC_BASE, 0, VREFINT_CH, CR2_TSVREFE) };
     if s1 == ADC_FAULT {
         hprintln!("gust-adc-silicon FAIL: adc_enable(ch{}) faulted", VREFINT_CH);
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
     delay(2000); // tSTAB (~1 µs @ ADCCLK) with wide margin before calibration
@@ -139,7 +140,7 @@ fn main() -> ! {
     let s2 = unsafe { adc_start(ADC_BASE, s1, CR2_TSVREFE) };
     if s2 == ADC_FAULT {
         hprintln!("gust-adc-silicon FAIL: adc_start faulted (s1=0x{:08x})", s1);
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
     // poll to EOC, then consume the sample (read-after-EOC exactly-once).
@@ -150,7 +151,7 @@ fn main() -> ! {
 
     if s3 == ADC_FAULT || s4 == ADC_FAULT {
         hprintln!("gust-adc-silicon FAIL: poll/read faulted (s3=0x{:08x} s4=0x{:08x})", s3, s4);
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
 
@@ -164,14 +165,14 @@ fn main() -> ! {
              band {}..{}, EOC cleared={}).",
             sample, BOARD, vdda_mv, VREF_LO, VREF_HI, eoc == 0
         );
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "gust-adc-silicon FAIL: Vrefint raw = {} outside {}..{} — internal channel \
              not converted (TSVREFE/clock/calibration issue).",
             sample, VREF_LO, VREF_HI
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }

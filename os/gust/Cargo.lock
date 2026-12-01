@@ -97,6 +97,9 @@ dependencies = [
 [[package]]
 name = "gust-baremetal"
 version = "0.1.0"
+dependencies = [
+ "cortex-m-semihosting",
+]
 
 [[package]]
 name = "kiln-async"

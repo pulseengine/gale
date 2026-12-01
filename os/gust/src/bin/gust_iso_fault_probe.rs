@@ -44,7 +44,8 @@
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 use core::sync::atomic::{compiler_fence, Ordering};
 use cortex_m_rt::{entry, exception};
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, REQUIRED_DREGION};
 use panic_halt as _;
 
@@ -75,7 +76,7 @@ fn mpu_bridge_init_check() {
             dregion,
             REQUIRED_DREGION
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 }
 
@@ -131,7 +132,7 @@ extern "C" fn iso_memmanage(frame: *mut u32) {
                 cfsr,
                 mmfar
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
             loop {}
         }
         write_volatile(addr_of_mut!(RESUME_PC), 0);
@@ -156,7 +157,7 @@ unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
         unsafe { read_volatile(CFSR) },
         unsafe { read_volatile(MMFAR) }
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }
 
@@ -182,7 +183,7 @@ extern "C" fn denied_write_faulted() -> ! {
             mmfar,
             cfsr
         );
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "gust-iso-fault-probe FAIL: fault recorded but wrong shape (inside_ok={} faults={} MMFAR={:#010x} want {:#010x} CFSR={:#010x})",
@@ -192,7 +193,7 @@ extern "C" fn denied_write_faulted() -> ! {
             DENIED_ADDR,
             cfsr
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }
@@ -262,7 +263,7 @@ fn main() -> ! {
             ctrl,
             MPU_CTRL_ENABLE
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 
     unsafe {
@@ -270,7 +271,7 @@ fn main() -> ! {
         write_volatile(addr_of_mut!(INSIDE_OK), 1);
         if read_volatile(addr_of!(INSIDE_OK)) != 1 {
             hprintln!("gust-iso-fault-probe FAIL: inside-write did not land");
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
         }
 
         // Direction 2: arm the resume continuation, then write the denied
@@ -293,6 +294,6 @@ fn main() -> ! {
         "gust-iso-fault-probe FAIL: write to denied {:#010x} fell through — MPU not enforcing",
         DENIED_ADDR
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }

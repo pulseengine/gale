@@ -29,7 +29,8 @@
 
 use core::ptr::{read_volatile, write_volatile};
 use cortex_m_rt::{entry, exception, ExceptionFrame};
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, REQUIRED_DREGION};
 use panic_halt as _;
 
@@ -103,7 +104,7 @@ macro_rules! blocked {
                  window. This says nothing about the MPU; the probe itself broke.",
                 $which
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
             loop {}
         }
         #[cfg(feature = "drop-priv")]
@@ -114,7 +115,7 @@ macro_rules! blocked {
                  escape, so REQ-OS-UNPRIV-001's mechanism is available on this core.",
                 $which
             );
-            debug::exit(debug::EXIT_SUCCESS);
+            exit::exit(exit::SUCCESS);
         }
         #[cfg(not(feature = "drop-priv"))]
         {
@@ -124,7 +125,7 @@ macro_rules! blocked {
                  appears to have landed. Update VER-OS-ISO-001's scope note and this probe.",
                 $which
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
         }
         loop {}
     }};
@@ -157,7 +158,7 @@ fn main() -> ! {
             "gust-iso-unpriv-probe FAIL: MPU_TYPE.DREGION={}, need {}",
             dregion, REQUIRED_DREGION
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
     // Enable MemManage (16), BusFault (17) AND UsageFault (18). Enabling only
@@ -215,7 +216,7 @@ fn main() -> ! {
         t.base[2] = SRAM_BASE + SRAM_LEN - st; t.size[2] = st; t.enabled[2] = true; t.writable[2] = true;
         if DENIED_ADDR + 4 > t.base[2] {
             hprintln!("gust-iso-unpriv-probe FAIL: no denied gap between the data and stack windows");
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
             loop {}
         }
     }
@@ -225,7 +226,7 @@ fn main() -> ! {
     let armed = unsafe { read_volatile(MPU_CTRL) };
     if armed & MPU_CTRL_ENABLE == 0 {
         hprintln!("gust-iso-unpriv-probe FAIL: MPU never armed (CTRL={:#010x})", armed);
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
 
@@ -252,7 +253,7 @@ fn main() -> ! {
                  — this core has no unprivileged mode, so REQ-OS-UNPRIV-001's mechanism is \
                  unavailable here by hardware."
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
             loop {}
         }
     }
@@ -279,7 +280,7 @@ fn main() -> ! {
              REQ-OS-UNPRIV-001 needs a different mechanism.",
             armed, after, readback
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
     #[cfg(not(feature = "drop-priv"))]
@@ -291,7 +292,7 @@ fn main() -> ! {
              REQ-OS-UNPRIV-001 is open — this is the evidence, not a defect report.",
             armed, after, DENIED_ADDR, readback
         );
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "gust-iso-unpriv-probe FAIL: escape did not complete as recorded \
@@ -299,7 +300,7 @@ fn main() -> ! {
              matches the hardware; do not assume either state.",
             armed, after, readback
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }

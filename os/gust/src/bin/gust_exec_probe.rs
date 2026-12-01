@@ -13,7 +13,8 @@
 #![no_std]
 #![no_main]
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // ABI note (synth#518 — see drivers/exec-provider/src/lib.rs for the full
@@ -80,7 +81,7 @@ fn main() -> ! {
     let ok = done && order_ok && hi != 0xFFFF_FFFF && lo != 0xFFFF_FFFF;
     if ok {
         hprintln!("gust-exec-probe OK: both tasks Done, hi-prio first (dispatch order observed)");
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "gust-exec-probe FAIL: hi={:#x} lo={:#x} state(hi)={} state(lo)={} order={:?} order_len={}",
@@ -91,7 +92,7 @@ fn main() -> ! {
             unsafe { ORDER },
             unsafe { ORDER_LEN },
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }

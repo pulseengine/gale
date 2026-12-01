@@ -77,7 +77,8 @@
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 use core::sync::atomic::{compiler_fence, Ordering};
 use cortex_m_rt::{entry, exception};
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, REQUIRED_DREGION};
 use gale::partition_switch::{MajorFrame, Switcher, MAX_WINDOWS};
 use panic_halt as _;
@@ -150,7 +151,7 @@ static mut RESUME_MAP_OK: u32 = 1;
 macro_rules! fail {
     ($($t:tt)*) => {{
         hprintln!($($t)*);
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }};
 }
@@ -313,7 +314,7 @@ unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
         unsafe { read_volatile(CFSR) },
         unsafe { read_volatile(MMFAR) }
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }
 
@@ -643,6 +644,6 @@ fn main() -> ! {
         denied[3],
         denied[4]
     );
-    debug::exit(debug::EXIT_SUCCESS);
+    exit::exit(exit::SUCCESS);
     loop {}
 }

@@ -18,7 +18,7 @@
 #![no_main]
 use core::ptr::{read_volatile, write_volatile};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::debug;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // RAM-mapped DMA descriptor + coherency register window (see gust_dma.repl). The
@@ -188,6 +188,6 @@ fn main() -> ! {
 
         tx(b"dma-gate done\n");
     }
-    debug::exit(debug::EXIT_SUCCESS);
+    exit::exit(exit::SUCCESS);
     loop {}
 }

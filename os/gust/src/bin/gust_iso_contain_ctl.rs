@@ -18,7 +18,8 @@
 
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 use cortex_m_rt::{entry, exception};
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, REQUIRED_DREGION};
 use panic_halt as _;
 
@@ -81,7 +82,7 @@ fn mpu_bridge_init_check() {
             dregion,
             REQUIRED_DREGION
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 }
 
@@ -109,7 +110,7 @@ extern "C" fn iso_memmanage(frame: *mut u32) {
             cfsr,
             mmfar
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }
@@ -127,7 +128,7 @@ unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
         unsafe { read_volatile(CFSR) },
         unsafe { read_volatile(MMFAR) }
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }
 
@@ -177,7 +178,7 @@ fn main() -> ! {
             STALE_DATA_VMA,
             STALE_DATA_VMA + 0x18
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 
     // Identical verified-core MPU map to gust_iso_contain_probe.
@@ -203,7 +204,7 @@ fn main() -> ! {
             ctrl,
             MPU_CTRL_ENABLE
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 
     let r = unsafe { run_tl() };
@@ -219,7 +220,7 @@ fn main() -> ! {
         hprintln!(
             "gust-iso-contain-ctl OK: fixed tenant ran CLEAN under the identical straddle placement + verified MPU map (run()=0xA, log==\"gust:os up\\n\") — containment in the probe is pinned to the miscompiled read"
         );
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "gust-iso-contain-ctl FAIL: run()={:#x} log_len={} log_bytes={:?} (want 0xA and \"gust:os up\\n\")",
@@ -227,7 +228,7 @@ fn main() -> ! {
             len,
             &captured[..len]
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }

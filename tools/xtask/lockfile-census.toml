@@ -25,7 +25,7 @@ reason = "A library linked only as a path dependency of os/gust, whose committed
 [[lockfree]]
 manifest = "ports/host/baremetal/Cargo.toml"
 issue = "#534"
-reason = "A dependency-free library linked only as a path dependency of os/gust, whose committed os/gust/Cargo.lock resolves it. Never built on its own."
+reason = "A library linked only as a path dependency of os/gust, whose committed os/gust/Cargo.lock resolves it and its one dependency (cortex-m-semihosting). Never built on its own."
 
 [[lockfree]]
 manifest = "docs/research/sem-full-rust-poc/Cargo.toml"

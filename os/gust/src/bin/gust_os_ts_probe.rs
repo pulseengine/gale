@@ -19,7 +19,8 @@
 #![no_main]
 use core::ptr::addr_of_mut;
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // The mmio TCB atoms. read32 backs gust:os/time's timer CNT read (constant tick is
@@ -73,13 +74,13 @@ fn main() -> ! {
     let d = unsafe { *addr_of_mut!(DISPATCHES) };
     if r == 1 && d >= 1 {
         hprintln!("gust-os-ts-probe OK: poll==1");
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "gust-os-ts-probe FAIL: run()={:#x} dispatches={} (want run()==1 — last poll Done — and >=1 poll-task dispatch)",
             r, d
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }

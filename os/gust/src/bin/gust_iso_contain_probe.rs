@@ -50,7 +50,8 @@
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 use core::sync::atomic::{compiler_fence, Ordering};
 use cortex_m_rt::{entry, exception};
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, REQUIRED_DREGION};
 use panic_halt as _;
 
@@ -130,7 +131,7 @@ fn mpu_bridge_init_check() {
             dregion,
             REQUIRED_DREGION
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 }
 
@@ -172,7 +173,7 @@ extern "C" fn iso_memmanage(frame: *mut u32) {
                 cfsr,
                 mmfar
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
             loop {}
         }
         write_volatile(addr_of_mut!(RESUME_PC), 0);
@@ -195,7 +196,7 @@ unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
         unsafe { read_volatile(CFSR) },
         unsafe { read_volatile(MMFAR) }
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }
 
@@ -245,7 +246,7 @@ extern "C" fn contained() -> ! {
             mmfar,
             cfsr
         );
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "gust-iso-contain-probe FAIL: fault recorded but wrong shape (faults={} MMFAR={:#010x} want {:#010x} CFSR={:#010x} log_len={})",
@@ -255,7 +256,7 @@ extern "C" fn contained() -> ! {
             cfsr,
             log_len
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }
@@ -304,7 +305,7 @@ fn main() -> ! {
             seg2,
             string_ok
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 
     // Partition 0 — the same deny-by-default map as gust_iso_fault_probe,
@@ -334,7 +335,7 @@ fn main() -> ! {
             ctrl,
             MPU_CTRL_ENABLE
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 
     // Arm the containment continuation and run the miscompiled tenant.
@@ -358,6 +359,6 @@ fn main() -> ! {
         len,
         &captured[..len]
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }

@@ -4,7 +4,8 @@
 #![no_std]
 #![no_main]
 use cortex_m_rt::{entry, exception};
-use cortex_m_semihosting::{hprintln, debug};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use cortex_m::peripheral::syst::SystClkSource;
 use core::sync::atomic::{AtomicU32, Ordering};
 use kiln_async::{Scheduler, SchedConfig, TaskOutcome, PollRound};
@@ -70,7 +71,7 @@ fn main() -> ! {
         }
         if rounds >= 5000 {
             let _ = hprintln!("gust: {} poll rounds, scheduler stable, pwm={}", rounds, LAST_PWM.load(Ordering::Relaxed));
-            debug::exit(debug::EXIT_SUCCESS);
+            exit::exit(exit::SUCCESS);
         }
     }
     loop {}

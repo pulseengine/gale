@@ -15,7 +15,8 @@
 #![no_std]
 #![no_main]
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 extern "C" {
@@ -80,6 +81,6 @@ fn main() -> ! {
 
     let _ = hprintln!("gale-decider-diff: cases={} checksum=0x{:016x}", cases, h.0);
     let _ = hprintln!("gale-decider-diff: done");
-    debug::exit(debug::EXIT_SUCCESS);
+    exit::exit(exit::SUCCESS);
     loop {}
 }

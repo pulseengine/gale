@@ -25,7 +25,8 @@
 #![no_main]
 
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use gale::executor::{TaskState, Tasks, MAX_TASKS};
 use panic_halt as _;
 
@@ -41,7 +42,7 @@ pub extern "C" fn poll_task(_id: u32) -> u32 {
 macro_rules! fail {
     ($($t:tt)*) => {{
         hprintln!($($t)*);
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }};
 }
@@ -179,6 +180,6 @@ fn main() -> ! {
         ONE_SEC,
         deadline
     );
-    debug::exit(debug::EXIT_SUCCESS);
+    exit::exit(exit::SUCCESS);
     loop {}
 }

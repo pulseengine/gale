@@ -2,9 +2,13 @@
 name = "gust-baremetal"
 version = "0.1.0"
 edition = "2021"
-description = "Bare-metal host layer for gust: the debug console the demonstrators report through."
+description = "Bare-metal host layer for gust: the debug console the demonstrators report through, and the exit that ends a run."
 license = "Apache-2.0"
 publish = false
 
 [lib]
 path = "src/lib.rs"
+
+[dependencies]
+# exit: ARM semihosting SYS_EXIT, the call the binaries made directly before.
+cortex-m-semihosting = "0.5"

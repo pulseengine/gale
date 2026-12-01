@@ -5,7 +5,8 @@
 #![no_std]
 #![no_main]
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{hprintln, debug};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use cortex_m::peripheral::{Peripherals, SYST};
 use cortex_m::peripheral::syst::SystClkSource;
 use kiln_async::{Scheduler, SchedConfig, TaskOutcome};
@@ -57,6 +58,6 @@ fn main() -> ! {
         let _ = hprintln!("gust-bench,spawn,8,8,{},{}", dt, (dt as u64 * 1000 / 8));
     }
     let _ = hprintln!("gust-bench: done");
-    debug::exit(debug::EXIT_SUCCESS);
+    exit::exit(exit::SUCCESS);
     loop {}
 }

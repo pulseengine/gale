@@ -26,7 +26,8 @@
 #![no_std]
 #![no_main]
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // ── the three native atoms ──────────────────────────────────────────────────────
@@ -171,11 +172,11 @@ fn main() -> ! {
         if failed == 0 {
             hprintln!("osfused-probe: ALL CHECKS PASSED");
             hprintln!("gust-osfused-probe OK: every check passed (FAILED == 0)");
-            debug::exit(debug::EXIT_SUCCESS);
+            exit::exit(exit::SUCCESS);
         } else {
             hprintln!("osfused-probe: {} CHECK(S) FAILED", failed);
             hprintln!("gust-osfused-probe FAIL: {} check(s) failed", failed);
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
         }
     }
     loop {
