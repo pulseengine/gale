@@ -58,7 +58,7 @@ artifacts:
     type: sw-req
     title: Every port declares what it trusts and protects, and the declaration is checked
     status: approved
-    description: "Each host port shall declare its trusted host kernel (none for bare metal), its protection level (none, fault-containment or authority-containment) and whether its timing results count as device evidence (bare metal: yes; hosted ports: never). The declaration shall be published in the trusted-base JSON (REQ-HONESTY-TCB-001) as a per-target platform block. A gate shall check the declared protection level against a matched-pair test on that port: with protection on, a write by tenant A into B's memory is caught and the health monitor reaches the same verdict as on the reference platform; with protection off, the write lands."
+    description: "Each host port shall declare its trusted host kernel (none for bare metal), its protection level (none, fault-containment or authority-containment) and whether its timing results count as device evidence (bare metal: yes; hosted ports: never). The declaration shall be published in the trusted-base JSON (REQ-HONESTY-TCB-001) as a per-target platform block. A gate shall check the declared protection level against a matched-pair test on that port: with protection on, a write by tenant A into B's memory is caught and the port reports the same verdict word, chosen by the same decision function (os/gust-verdict, REQ-ARCH-VERDICT-001), as the reference platform; with protection off, the write lands. The claim is the same verdict word from the same function, not the same health-monitor state: isolation faults do not reach the health monitor on either platform, and a memory-violation health-monitor fault comes later (owner decision 2026-12-01)."
     tags: [architecture, ports, trusted-base, honesty, evidence]
     fields:
       priority: must
@@ -69,6 +69,8 @@ artifacts:
         target: SYSREQ-ARCH-MODES-001
       - type: constrained-by
         target: REQ-HONESTY-TCB-001
+      - type: related-to
+        target: REQ-ARCH-VERDICT-001
     provenance:
       created-by: ai-assisted
       model: claude-opus-5-5
@@ -211,3 +213,54 @@ artifacts:
       created-by: ai-assisted
       model: claude-opus-5-5
       timestamp: 2026-12-01T20:39:45Z
+
+  - id: VER-ARCH-PLATFORM-DECL-001
+    type: sw-verification
+    title: The platform-decl gate holds each host port's declaration to its rules and to its matched pair's result
+    status: proposed
+    description: >
+      Oracle: `cargo xtask check platform-decl` reads every
+      ports/host/*/platform.toml (posix: fault-containment, mprotect in one
+      process, page granularity, tenant arena only, no privilege separation,
+      timing_is_device_evidence = false; baremetal: fault-containment, PMSAv7
+      MPU with unprivileged tenants, owner decisions 2026-12-01) and fails on a
+      port directory with no declaration, a level outside {none,
+      fault-containment, authority-containment}, a level without the pair it
+      requires (authority-containment needs the fault pair and an authority
+      pair), pair words that are not os/gust-verdict's R_CONTAINED / R_ESCAPED
+      (compared as compiled values), a hosted declaration claiming timing as
+      device evidence, and unknown or repeated keys. With `--result FILE`
+      (written by `cargo xtask hosted two-tenant --result FILE`), the level the
+      run shows (on CONTAINED and no-regions escaped-and-landed: fault-containment;
+      on escaped-and-landed: none; every word equal to decide's; a planted
+      grant-hole never CONTAINED) must equal the declared one. Planted:
+      `--self-test` runs the committed fixtures
+      (tools/xtask/fixtures/platform-decl/: authority-containment with only the
+      fault pair, hosted timing as device evidence, swapped words, a port
+      directory with no platform.toml; each red for its named reason) plus
+      plants derived from the live posix declaration and result plants (on
+      escaped against fault-containment, a control that did not land, a word
+      that is not decide's, a contained grant-hole); disabling the
+      hosted-timing rule turns the self-test red. Wired in kill-criteria
+      (verdict-words job, declarations only) and gust-hosted (each host's run
+      held to the declaration). Observed 2026-12-01 on arm64 macOS only: the
+      real run's result shows fault-containment and is green. NOT SHOWN: the
+      bare-metal declaration's pair is `evidence = "pending"` (no Renode
+      reference is recorded yet, lane L0), so its level is declared, not shown;
+      no result format carries an authority arm, so authority-containment can be
+      declared by no port; mechanism, granularity, scope and assumptions are
+      required to be present, not judged true; the declaration is not yet
+      published in the trusted-base JSON (lane L4b); the same health-monitor
+      state is not claimed.
+    tags: [architecture, ports, trusted-base, honesty, evidence, gate]
+    fields:
+      method: automated-test
+    links:
+      - type: verifies
+        target: REQ-ARCH-PLATFORM-DECL-001
+      - type: related-to
+        target: REQ-ARCH-VERDICT-001
+    provenance:
+      created-by: ai-assisted
+      model: claude-opus-5-5
+      timestamp: 2026-12-01T20:50:13Z

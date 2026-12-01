@@ -161,8 +161,12 @@ markers) and the committed Renode fixtures at once, under a 2-PR CI ceiling. So:
 4. **POSIX port.** Start from `gustos-hostrun`'s seam: swap the fake register file for host-backed
    `gust:hal` devices and the host clock. The harness stays as it is, as the falsification test.
    First milestone: `gust_two_tenant` on Linux and macOS CI runners. Its matched pair: tenant A
-   writes into B's memory → the host faults → gust's HM reaches the **same verdict** it reaches on
-   Renode. With protection off, the write lands. This proves the seam is real, and it gives a fast
+   writes into B's memory → the host faults → the port reports the **same verdict word**, chosen by the
+   same decision function (`os/gust-verdict`), as the bare-metal image on Renode. With protection off,
+   the write lands. The claim is the same word, not the same health-monitor state: isolation faults do
+   not reach the HM on either platform yet (owner decision 2026-12-01). Each port declares its
+   protection level in `ports/host/<port>/platform.toml`; `cargo xtask check platform-decl` holds the
+   declaration to the pair's result. This proves the seam is real, and it gives a fast
    loop with no SDK download.
 5. **FreeRTOS port**, same matched pair, on QEMU first and then silicon. Adds the first
    AADL-vs-host hardware cross-check (FreeRTOS config ↔ AADL).
