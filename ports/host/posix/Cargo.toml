@@ -1,0 +1,20 @@
+[package]
+name = "gust-posix"
+version = "0.1.0"
+edition = "2021"
+description = "POSIX host layer for gust (library-OS mode): a page-aligned tenant arena, the mpu_write seam mapped to mprotect, a SIGSEGV/SIGBUS fault path that writes a REPORT page, and the host monotonic clock."
+license = "Apache-2.0"
+publish = false
+
+# Its own workspace: the root Cargo.toml is not touched.
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+# The verified switch, run unchanged against this port's mpu_write.
+gale = { path = "../../.." }
