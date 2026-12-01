@@ -1127,3 +1127,27 @@ jobs:
           persist-credentials: false
       - name: Negative control — a wrong SHA, a stale copy and an unreachable URL are caught
         run: python3 tools/check-published-trusted-base.py --self-test
+
+  # The apt-get update retry guards (16 sites, e.g. nightly.yml) pass
+  # `-o APT::Update::Error-Mode=any`. Without it apt-get update exits 0 when
+  # every fetch fails ("W: Failed to fetch ... Connection failed"), so the
+  # guard never retried and the job died one line later at `apt-get install
+  # curl` with exit 100 (nightly run 46423300724, 2026-11-30). This plants an
+  # unreachable source and proves the option turns that into a non-zero exit.
+  apt-update-error-mode:
+    name: "a failed apt fetch fails the apt-get update guard"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Planted unreachable source — plain update hides it, Error-Mode=any does not
+        run: |
+          set +e -u   # the runner shell is bash -e; the exits below are the data
+          d="$RUNNER_TEMP/apt-plant"
+          mkdir -p "$d/lists/partial"
+          echo "deb http://127.0.0.1:9/ubuntu noble main" > "$d/plant.list"
+          o=(-o Dir::Etc::sourcelist="$d/plant.list" -o Dir::Etc::sourceparts=- -o Dir::State::Lists="$d/lists")
+          sudo apt-get update -qq "${o[@]}"; plain=$?
+          sudo apt-get update -qq "${o[@]}" -o APT::Update::Error-Mode=any; strict=$?
+          echo "plain apt-get update exit=$plain; with Error-Mode=any exit=$strict"
+          [ "$plain" = 0 ] || echo "::notice::plain apt-get update now fails on a failed fetch too (exit $plain)"
+          [ "$strict" != 0 ] || { echo "::error::apt-get update -o APT::Update::Error-Mode=any exited 0 with an unreachable source; the retry guards cannot see a failed fetch"; exit 1; }
