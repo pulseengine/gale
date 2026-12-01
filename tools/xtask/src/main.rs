@@ -29,6 +29,8 @@ fn usage() -> String {
            cargo xtask check gust-target-gen-wasm --native BIN --wasm COMPONENT --runtime WASMTIME [--self-test]\n  \
            cargo xtask check platform-decl [--result FILE]...\n  \
                                         also hold each port's declared level to a matched-pair result file\n  \
+           cargo xtask check published-trusted-base (--url URL | --file PATH) --sha SHA [--deadline S] [--interval S]\n  \
+                                        the published trusted-base.json is at SHA (retries --url until the deadline)\n  \
            cargo xtask check trust-ledger --base REV\n  \
                                         also hold every row to the ledger at REV (a PR's merge-base)\n  \
            cargo xtask check            list the gates\n  \
@@ -174,6 +176,9 @@ fn main() {
     let mut vs: [Option<PathBuf>; 3] = [None, None, None];
     let mut pr_base: Option<String> = None;
     let mut results: Vec<PathBuf> = Vec::new();
+    // published-trusted-base: --url / --file, --sha, --deadline, --interval.
+    let mut ptb: [Option<String>; 5] = [None, None, None, None, None];
+    const PTB_FLAGS: [&str; 5] = ["--url", "--file", "--sha", "--deadline", "--interval"];
     let mut rest = args[1..].iter();
     while let Some(a) = rest.next() {
         match a.as_str() {
@@ -191,6 +196,16 @@ fn main() {
                     Some(v) => vs[i] = Some(PathBuf::from(v)),
                     None => {
                         eprintln!("xtask: {f} needs a path");
+                        exit(EXIT_USAGE);
+                    }
+                }
+            }
+            f @ ("--url" | "--file" | "--sha" | "--deadline" | "--interval") => {
+                let i = PTB_FLAGS.iter().position(|x| x == &f).unwrap_or(0);
+                match rest.next() {
+                    Some(v) => ptb[i] = Some(v.clone()),
+                    None => {
+                        eprintln!("xtask: {f} needs a value");
                         exit(EXIT_USAGE);
                     }
                 }
@@ -261,6 +276,37 @@ fn main() {
             exit(EXIT_USAGE);
         }
         gates::platform_decl::set_results(results);
+    }
+    if gate.name == gates::published_trusted_base::NAME && !self_test {
+        use gates::published_trusted_base as ptbg;
+        let [url, file, sha, deadline, interval] = ptb;
+        let secs = |v: Option<String>, dflt: u64, f: &str| match v {
+            None => dflt,
+            Some(s) => s.parse::<u64>().unwrap_or_else(|_| {
+                eprintln!("xtask: {f} needs whole seconds, got '{s}'");
+                exit(EXIT_USAGE);
+            }),
+        };
+        let deadline = secs(deadline, 900, "--deadline");
+        let interval = secs(interval, 30, "--interval");
+        let sha_ok = sha.as_deref().is_some_and(ptbg::sha_re);
+        if url.is_some() == file.is_some() || !sha_ok {
+            eprintln!(
+                "usage: cargo xtask check published-trusted-base (--url URL | --file PATH) --sha SHA [--deadline S] [--interval S]\n\
+                 need --url (or --file) and a 40-hex --sha"
+            );
+            exit(EXIT_USAGE);
+        }
+        ptbg::set_opts(ptbg::Opts {
+            url,
+            file: file.map(PathBuf::from),
+            sha: sha.unwrap_or_default(),
+            deadline,
+            interval,
+        });
+    } else if ptb.iter().any(Option::is_some) {
+        eprintln!("xtask: --url, --file, --sha, --deadline and --interval apply to `check published-trusted-base` only (not to a self-test)");
+        exit(EXIT_USAGE);
     }
     let v: Verdict = if self_test {
         (gate.self_test)(&root, target.as_deref())

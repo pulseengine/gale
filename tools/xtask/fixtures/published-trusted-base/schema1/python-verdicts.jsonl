@@ -1,0 +1,49 @@
+{"input": "live-published", "sha": "f956b82a8b422dd6e2084c902d4b039926870699", "ok": true, "reasons": []}
+{"input": "live-published-other-sha", "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "ok": false, "reasons": ["commit is f956b82a8b422dd6e2084c902d4b039926870699, deployed SHA is bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]}
+{"input": "control", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": true, "reasons": []}
+{"input": "other-commit", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["commit is bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, deployed SHA is aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}
+{"input": "short-sha", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["commit 'aaaaaaa' is not a 40-hex SHA"]}
+{"input": "commit-missing", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["commit None is not a 40-hex SHA"]}
+{"input": "commit-null", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["commit None is not a 40-hex SHA"]}
+{"input": "commit-number", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["commit 12345 is not a 40-hex SHA"]}
+{"input": "commit-uppercase", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["commit 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' is not a 40-hex SHA"]}
+{"input": "commit-trailing-newline", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["commit is aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n, deployed SHA is aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}
+{"input": "commit-41-hex", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["commit 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' is not a 40-hex SHA"]}
+{"input": "schema-2", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is 2, expected 1"]}
+{"input": "schema-0", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is 0, expected 1"]}
+{"input": "schema-missing", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is None, expected 1"]}
+{"input": "schema-string", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is '1', expected 1"]}
+{"input": "schema-float-one", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": true, "reasons": []}
+{"input": "schema-true", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": true, "reasons": []}
+{"input": "schema-false", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is False, expected 1"]}
+{"input": "schema-null", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is None, expected 1"]}
+{"input": "schema-list", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is [1], expected 1"]}
+{"input": "schema-object", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is {'v': 1, 'w': 'x'}, expected 1"]}
+{"input": "schema-half", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is 2.5, expected 1"]}
+{"input": "schema-float-two", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is 2.0, expected 1"]}
+{"input": "schema-exponent-one", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": true, "reasons": []}
+{"input": "repo-other", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["repo is 'pulseengine/other', expected 'pulseengine/gale'"]}
+{"input": "repo-missing", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["repo is None, expected 'pulseengine/gale'"]}
+{"input": "repo-quote", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["repo is \"pulse'engine\", expected 'pulseengine/gale'"]}
+{"input": "repo-both-quotes", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["repo is 'a\\'b\"c', expected 'pulseengine/gale'"]}
+{"input": "repo-backslash-tab", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["repo is 'a\\\\b\\tc', expected 'pulseengine/gale'"]}
+{"input": "repo-unicode", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["repo is 'pulseengine/g\u00e4le', expected 'pulseengine/gale'"]}
+{"input": "generated-missing", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["generated_utc missing"]}
+{"input": "generated-number", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["generated_utc missing"]}
+{"input": "everything-wrong", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["schema is 2, expected 1", "repo is 'x/y', expected 'pulseengine/gale'", "commit None is not a 40-hex SHA", "generated_utc missing"]}
+{"input": "duplicate-commit-last-right", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": true, "reasons": []}
+{"input": "duplicate-commit-last-wrong", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["commit is bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, deployed SHA is aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}
+{"input": "extra-fields", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": true, "reasons": []}
+{"input": "whitespace-around", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": true, "reasons": []}
+{"input": "html-404", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["not JSON: Expecting value: line 1 column 1 (char 0)"]}
+{"input": "empty", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["not JSON: Expecting value: line 1 column 1 (char 0)"]}
+{"input": "truncated", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["not JSON: Unterminated string starting at: line 1 column 114 (char 113)"]}
+{"input": "trailing-garbage", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["not JSON: Extra data: line 1 column 138 (char 137)"]}
+{"input": "top-level-array", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["top level is not an object"]}
+{"input": "top-level-string", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["top level is not an object"]}
+{"input": "top-level-number", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["top level is not an object"]}
+{"input": "top-level-null", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["top level is not an object"]}
+{"input": "bom-prefixed", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["not JSON: Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"]}
+{"input": "nan-field", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": true, "reasons": []}
+{"input": "plus-number-field", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["not JSON: Expecting value: line 1 column 143 (char 142)"]}
+{"input": "leading-zero-field", "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "ok": false, "reasons": ["not JSON: Expecting ',' delimiter: line 1 column 144 (char 143)"]}

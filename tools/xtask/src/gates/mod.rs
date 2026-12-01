@@ -21,6 +21,7 @@ pub mod peripheral_addresses;
 pub mod pin_agreement;
 pub mod platform_decl;
 pub mod proof_completeness;
+pub mod published_trusted_base;
 pub mod providers;
 pub mod renode_pin;
 pub mod renode_targets;
@@ -144,6 +145,12 @@ pub const GATES: &[Gate] = &[
         about: "every host port declares its protection level and trusted base, and the level matches its matched pair (REQ-ARCH-PLATFORM-DECL-001)",
         run: platform_decl::run,
         self_test: platform_decl::self_test,
+    },
+    Gate {
+        name: published_trusted_base::NAME,
+        about: "the published trusted-base.json is at the deployed SHA (needs --url URL or --file PATH, and --sha SHA; REQ-HONESTY-TCB-001)",
+        run: published_trusted_base::run,
+        self_test: published_trusted_base::self_test,
     },
     Gate {
         name: proof_completeness::NAME,

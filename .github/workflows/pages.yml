@@ -15,7 +15,6 @@ on:
     paths:
       - 'os/gust/browser/**'
       - '.github/workflows/pages.yml'
-      - 'tools/check-published-trusted-base.py'
       # gale#467: trusted-base.json is published here, so every change that can
       # move the inventory redeploys it.
       - 'src/**'
@@ -92,15 +91,22 @@ jobs:
   verify:
     needs: deploy
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # The check is `cargo xtask check published-trusted-base` (ported from
+      # tools/check-published-trusted-base.py, with that script's verdicts as
+      # the equivalence oracle in the xtask unit tests).
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
+        with:
+          toolchain: 1.100.0
+
       - name: Negative control — a wrong SHA must be caught
-        run: python3 tools/check-published-trusted-base.py --self-test
+        run: cargo xtask check published-trusted-base --self-test
 
       - name: The published trusted-base.json is at the deployed SHA
         run: >-
-          python3 tools/check-published-trusted-base.py
+          cargo xtask check published-trusted-base
           --url https://pulseengine.github.io/gale/trusted-base.json
           --sha "${{ github.sha }}"

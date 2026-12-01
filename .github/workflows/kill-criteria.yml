@@ -1153,13 +1153,17 @@ jobs:
     # control also runs here, on every PR, so a change that blinds the check is
     # caught before it merges rather than at the next deploy (R23, 2026-11-17).
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","light"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      # Self-hosted `light` runners do not promise a preinstalled toolchain.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
+        with:
+          toolchain: 1.100.0
       - name: Negative control — a wrong SHA, a stale copy and an unreachable URL are caught
-        run: python3 tools/check-published-trusted-base.py --self-test
+        run: cargo xtask check published-trusted-base --self-test
 
   # The apt-get update retry guards (16 sites, e.g. nightly.yml) pass
   # `-o APT::Update::Error-Mode=any`. Without it apt-get update exits 0 when
