@@ -287,7 +287,8 @@ measures today's shapes: one harmless step is inserted into each of the 82
 jobs, and the edit is classified against the tree. All 0.4.4 numbers come from
 the released binary on the real tree, with nothing simulated.
 
-Measured with sieve 0.4.4 (current):
+Measured with sieve 0.4.4 (the pin is now 0.4.5, which gives the same
+classify verdicts; see "The pin" below):
 
 | replay (80 PRs) | run_all | est. min/PR saved |
 |---|---|---|
@@ -417,6 +418,33 @@ because a changed path was claimed by no class:
   owner decision.
 - Paths under gust's pre-rework location (now `os/gust/`): only history. No
   class root points at the old location, and the paths no longer exist.
+
+## The pin: sieve 0.4.5
+
+CI pins sieve 0.4.5 (owner decision, 2026-12-01). It replaced 0.4.4, and its
+release verification is recorded in VER-CI-SIEVE-002.
+
+0.4.5 changes one thing over 0.4.4 (sieve#49, pulseengine/sieve PR #50).
+`check-workflows` now reads a line of `.github/required-contexts.txt` that
+starts with `#` as a comment. A file with no context left is refused (exit 3).
+0.4.4 read such a line as a context that no job hosts, and failed (exit 1).
+The classify, check-graph and observe code did not change. gale's
+`required-contexts.txt` has no `#` line, so on gale's tree:
+
+- `check-workflows` and `check-graph` give the same output with both versions;
+- `sieve classify` on the last 40 first-parent commits of main (git mode,
+  `--base M^ --head M`) gives the same JSON verdict with both;
+- `sieve equivalence` over the last 400 first-parent commits, with 0.4.4 as
+  the old detector (in `GATE_PROBE_FILES` mode), prints the same report from
+  0.4.5 as from 0.4.4 itself, byte for byte: 360 identical, 40 narrower, exit
+  1. All 40 narrower commits change only `.github/`. They show the gap between
+  modes, not between versions: leaf scoping needs git mode, and the paths mode
+  the old detector runs in sends every `.github/` edit to run everything.
+
+0.4.6 adds a WASI p2 component to the release, with exit codes kept under
+WASI. Its only source change wraps `main` and adds a WASI-only exit path, so
+the native binary should behave as 0.4.5 does (read from the diff, not
+measured). gale does not use the component, and 0.4.6 is not pinned.
 
 ## Bumping sieve
 

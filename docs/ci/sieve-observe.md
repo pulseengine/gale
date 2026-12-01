@@ -100,7 +100,7 @@ requests and contents, `git` history of `origin/main`, and `sieve` on PATH (or
 `gh repo view`; `--ref` overrides `origin/main`.
 
 The workflow installs the pinned sieve through `.github/actions/setup-sieve`
-(sieve 0.4.4), runs `--self-test`, then judges the last 20 first-parent
+(sieve 0.4.5), runs `--self-test`, then judges the last 20 first-parent
 commits and writes the text report to the job summary.
 
 The window is what is judged, not every skip ever made. Each daily run looks
