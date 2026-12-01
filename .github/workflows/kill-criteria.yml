@@ -656,6 +656,43 @@ jobs:
       - name: Every committed object matches its recorded hash, inputs and toolchain
         run: cargo xtask check object-freshness
 
+  # object-freshness checks the RECORD and never rebuilds. gale#506 found all three
+  # os-node builders broken on the pin for weeks, invisible because the objects sat
+  # on the known-stale ledger. This job runs the builders (tools from varve only)
+  # and requires the committed bytes back.
+  os-node-rebuild:
+    name: "the os-node builders reproduce the committed objects"
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","rust-cpu"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
+        with:
+          toolchain: 1.100.0
+          targets: wasm32-unknown-unknown
+
+      # Same two steps as pin-agreement: the binary, then the layer.
+      - name: Install the pinned toolchain
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-connrefused --retry-delay 2 \
+               -o /tmp/varve-install.sh \
+               https://raw.githubusercontent.com/pulseengine/varve/main/install.sh
+          sh /tmp/varve-install.sh
+          echo "$HOME/.varve/bin" >> "$GITHUB_PATH"
+
+      - name: Lay down the pinned layer
+        run: |
+          set -euo pipefail
+          varve install
+          varve inspect --json > /dev/null
+
+      - name: Negative control — a flipped, appended or missing byte must fail
+        run: cargo xtask check os-node-rebuild --self-test
+
+      - name: The builders run on the pin and reproduce the committed bytes
+        run: cargo xtask check os-node-rebuild
+
   # gale#294 put 19 contexts on main; gale#340 was one of them quietly acquiring
   # the shape where it can never report. Nothing was watching that invariant --
   # it had been checked once, by hand, with a script that could not see the very
