@@ -21,3 +21,12 @@ gust-verdict = { path = "../../os/gust-verdict" }
 [[bin]]
 name = "xtask"
 path = "src/main.rs"
+
+# The hosted two-tenant observer (`hosted two-tenant`, step 4 L3): the REPORT
+# layout and arm ids the runner writes, and gust-posix's `Report::map_fd` to read
+# the file-backed page. default-features = false: the observer does not build
+# gale's verified switch, only the runner does. POSIX hosts only.
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+gust-hosted = { path = "../../os/gust-hosted", default-features = false }
+# The host's SIGSEGV/SIGBUS numbers, to name the recorded signal (same libc as gust-posix).
+libc = "0.2"

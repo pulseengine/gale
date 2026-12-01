@@ -7,6 +7,7 @@
 mod cargo_locked;
 mod axioms_oracle;
 mod gates;
+mod hosted;
 mod observe;
 mod renode_elfs;
 mod sha256;
@@ -31,6 +32,9 @@ fn usage() -> String {
            cargo xtask check            list the gates\n  \
            cargo xtask silicon ...      gust firmware on physical boards (see `xtask silicon`)\n  \
            cargo xtask renode-elfs              build the Renode test images from source (os/gust/renode-test)\n  \
+           cargo xtask hosted two-tenant [--arm A] [--self-test]\n  \
+                                        the two-tenant kill-criterion on a POSIX host (step 4)\n  \
+           cargo xtask hosted port-tests        the POSIX port's and the hosted crate's tests\n  \
            cargo xtask trusted-base [--out PATH | --write-doc]\n  \
                                         the trusted-base inventory as JSON (gale#467)\n  \
            cargo xtask freshness-record         the measured sha256/inputs/toolchain of each gated object (gale#506)\n  \
@@ -87,6 +91,13 @@ fn main() {
             exit(EXIT_USAGE);
         };
         exit(silicon::main(&root, &args[1..]));
+    }
+    if args[0] == "hosted" {
+        let Some(root) = repo_root() else {
+            eprintln!("xtask: not a git repository");
+            exit(EXIT_USAGE);
+        };
+        exit(hosted::main(&root, &args[1..]));
     }
     if args[0] == "renode-elfs" {
         let Some(root) = repo_root() else {
