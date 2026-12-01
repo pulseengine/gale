@@ -394,7 +394,16 @@ fn trusted_base_cmd(root: &std::path::Path, args: &[String]) -> i32 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let json = tb::to_json(&inv, &commit, &tb::utc(now));
+    // Schema 2: each host port's declaration. One that does not read or that
+    // `check platform-decl` would fail stops the publish (exit 3).
+    let platforms = match gates::platform_decl::load_decls(root, None) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("xtask: {e}");
+            return verdict::EXIT_REFUSED;
+        }
+    };
+    let json = tb::to_json(&inv, &platforms, &commit, &tb::utc(now));
     match out {
         Some(p) => match std::fs::write(&p, &json) {
             Ok(()) => {
