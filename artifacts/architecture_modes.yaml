@@ -249,9 +249,20 @@ artifacts:
       reference is recorded yet, lane L0), so its level is declared, not shown;
       no result format carries an authority arm, so authority-containment can be
       declared by no port; mechanism, granularity, scope and assumptions are
-      required to be present, not judged true; the declaration is not yet
-      published in the trusted-base JSON (lane L4b); the same health-monitor
-      state is not claimed.
+      required to be present, not judged true; the same health-monitor
+      state is not claimed. Published (lane L4b): `cargo xtask trusted-base`
+      renders every declaration into trusted-base.json as `platforms[]`
+      (schema 2), and refuses to write the document when a declaration does
+      not read or fails this gate. After each Pages deploy, `cargo xtask check
+      published-trusted-base` reads the declarations from the deployed commit
+      and fails on a schema-1 document, a missing `platforms` array, a platform
+      with no matched-pair record (`protection.matched_pairs` missing or
+      empty), a level that differs from its platform.toml, any other field
+      that differs from the rendering, a declared port left out, an undeclared
+      port, and a port published twice; its `--self-test` plants each (22 of
+      22 as expected), and disabling the level comparison turns two plants
+      red. NOT SHOWN for publication: the gate compares the published
+      declaration with the committed one, not with a run of the pair.
     tags: [architecture, ports, trusted-base, honesty, evidence, gate]
     fields:
       method: automated-test
@@ -260,6 +271,8 @@ artifacts:
         target: REQ-ARCH-PLATFORM-DECL-001
       - type: related-to
         target: REQ-ARCH-VERDICT-001
+      - type: related-to
+        target: REQ-HONESTY-TCB-001
     provenance:
       created-by: ai-assisted
       model: claude-opus-5-5

@@ -232,6 +232,7 @@ pub struct Decl {
     pub trusted_host_kernel: Vec<String>,
     pub trusted_engine: String,
     pub timing_is_device_evidence: bool,
+    pub timing_note: String,
     pub level: String,
     pub mechanism: String,
     pub granularity: String,
@@ -373,7 +374,7 @@ pub fn read_decl(port: &str, text: &str) -> Result<Decl, Vec<String>> {
     let trusted_host_kernel = s.list("trusted_host_kernel");
     let trusted_engine = s.str("trusted_engine");
     let timing_is_device_evidence = s.bool("timing_is_device_evidence");
-    let _ = s.str("timing_note");
+    let timing_note = s.str("timing_note");
     s.done();
     if schema != 1 && schema != -1 {
         errs.push(format!("schema {schema} is not 1"));
@@ -388,6 +389,7 @@ pub fn read_decl(port: &str, text: &str) -> Result<Decl, Vec<String>> {
         trusted_host_kernel,
         trusted_engine,
         timing_is_device_evidence,
+        timing_note,
         level: String::new(),
         mechanism: String::new(),
         granularity: String::new(),
@@ -719,6 +721,30 @@ fn run_with(repo: &Path, module: Option<&str>, results: &[PathBuf]) -> Verdict {
         }
     }
     check(&ports, &texts)
+}
+
+/// Every port's declaration under `ports/host` (or `module`), for the
+/// trusted-base JSON. A port with no declaration, one that does not read, or
+/// one this gate would fail is an error: nothing is published for it.
+pub fn load_decls(repo: &Path, module: Option<&str>) -> Result<Vec<Decl>, String> {
+    let base = module.unwrap_or(PORTS);
+    let dir = repo.join(base);
+    let mut out = Vec::new();
+    for (port, text) in load_ports(&dir)? {
+        let Some(text) = text else {
+            return Err(format!("{base}/{port} has no {FILE}"));
+        };
+        let d = read_decl(&port, &text).map_err(|e| format!("{base}/{port}/{FILE}: {}", e.join("; ")))?;
+        let bad = judge_decl(&d);
+        if !bad.is_empty() {
+            return Err(format!("{base}/{port}/{FILE}: {}", bad.join("; ")));
+        }
+        out.push(d);
+    }
+    if out.is_empty() {
+        return Err(format!("no port declaration under {}", dir.display()));
+    }
+    Ok(out)
 }
 
 pub fn run(repo: &Path, module: Option<&str>) -> Verdict {

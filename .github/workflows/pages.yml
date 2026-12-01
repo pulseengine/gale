@@ -20,6 +20,8 @@ on:
       - 'src/**'
       - 'proofs/**'
       - 'tools/xtask/**'
+      # Schema 2 publishes each host port's declaration (REQ-ARCH-PLATFORM-DECL-001).
+      - 'ports/host/*/platform.toml'
   workflow_dispatch:
 
 permissions:
@@ -87,7 +89,9 @@ jobs:
   # deployed SHA. Writing it with GITHUB_SHA held that by construction; this
   # fetches the live URL and observes it (requirements review 2026-11-17, R23).
   # The negative control runs first, so a green result means the check can tell a
-  # wrong SHA apart. The script retries through the CDN cache lifetime itself.
+  # wrong SHA apart. The gate retries through the CDN cache lifetime itself.
+  # Schema 2 (REQ-ARCH-PLATFORM-DECL-001): it also holds `platforms[]` to this
+  # checkout's ports/host/*/platform.toml (the deployed commit).
   verify:
     needs: deploy
     runs-on: ubuntu-24.04
