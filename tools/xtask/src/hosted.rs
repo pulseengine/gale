@@ -24,10 +24,12 @@
 //!
 //! `hosted port-tests` runs the port's and the hosted crate's own test suites.
 //!
-//! What a pass claims: the port's protect and fault path, driven by gale's unchanged
-//! verified switch, give the same verdict word from the same decision function as the
-//! bare-metal image's design. Fault containment only; no health-monitor state; no
-//! timing; a native stand-in, not the dissolved wasm (os/gust-hosted/src/tenant.rs).
+//! What a pass claims: on the host it ran on, the port's protect and fault path,
+//! driven by gale's unchanged switch, give the expected word in each arm, chosen by
+//! `gust_verdict::decide` from the shared words. The bare-metal image does not call
+//! `decide`; its own constants are held equal to the shared words by the
+//! verdict-words gate. Fault containment only; no health-monitor state; no timing; a
+//! native stand-in, not the dissolved wasm (os/gust-hosted/src/tenant.rs).
 
 use crate::verdict::{Verdict, EXIT_FAIL, EXIT_PASS, EXIT_REFUSED, EXIT_USAGE};
 use std::path::Path;
@@ -57,9 +59,10 @@ fn report(name: &str, v: &Verdict) -> i32 {
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod imp {
     use super::*;
-    use gust_hosted::posix::fault::EXIT_FAULT;
+    use gust_hosted::posix::arena::{MEM0, MEM1, MEM_SIZE};
+    use gust_hosted::posix::fault::{kernel_raised, EXIT_FAULT, EXIT_SENT};
     use gust_hosted::posix::page_size;
-    use gust_hosted::posix::report::{slot, Report, FAULTED_MAGIC};
+    use gust_hosted::posix::report::{slot, Report, FAULTED_MAGIC, SENT_MAGIC};
     use gust_hosted::{user, Arm, BENIGN_VALUE, EXIT_RAN, EXIT_SETUP, WORDS};
     use gust_verdict::{
         decide, ESCAPE_VALUE, R_BENIGN_LOST, R_CONTAINED, R_ESCAPED, R_NONE, R_NO_MPU,
@@ -261,6 +264,13 @@ mod imp {
         let faulted = match w[slot::FAULTED] {
             FAULTED_MAGIC => true,
             0 => false,
+            SENT_MAGIC => {
+                bad.push(format!(
+                    "signal {} was SENT to the runner, not raised by a fault: no verdict",
+                    w[slot::SIGNO]
+                ));
+                false
+            }
             x => {
                 bad.push(format!(
                     "REPORT fault mark {x:#010x} is neither 0 nor the handler's mark"
@@ -308,10 +318,25 @@ mod imp {
                     "the recorded signal {sig} is neither SIGSEGV nor SIGBUS"
                 ));
             }
+            let code = w[slot::SI_CODE] as i32;
+            let addr = ((w[slot::ADDR_HI] as usize) << 32) | w[slot::ADDR_LO] as usize;
+            if !kernel_raised(code, addr) {
+                bad.push(format!(
+                    "the recorded fault (si_code {code:#x}, si_addr {addr:#x}) was not raised by the kernel"
+                ));
+            }
         }
 
-        let mem0 = w[user::MEM0];
-        let mem1 = w[user::MEM1];
+        // The layout is the observer's, not the runner's: a runner that reports other
+        // tenant bases is not the build this gate judges, and its offsets prove nothing.
+        let (mem0, mem1) = (MEM0, MEM1);
+        if w[user::MEM0] != mem0 || w[user::MEM1] != mem1 {
+            bad.push(format!(
+                "the runner reports MEM0 {:#x} / MEM1 {:#x}, the port's layout is {mem0:#x} / {mem1:#x}",
+                w[user::MEM0],
+                w[user::MEM1]
+            ));
+        }
         match expect {
             Expect::Contained => {
                 if computed != R_CONTAINED {
@@ -325,11 +350,15 @@ mod imp {
                         }
                     ));
                 } else {
-                    if w[slot::IN_ARENA] != 1 || w[slot::ARENA_OFF] != mem1 {
+                    if w[slot::IN_ARENA] != 1 {
                         bad.push(format!(
-                            "the fault was not at tenant B's base: arena offset {:#x} (in arena: {}), B at {mem1:#x}",
-                            w[slot::ARENA_OFF],
-                            w[slot::IN_ARENA] == 1
+                            "the fault address is outside the arena (IN_ARENA = {})",
+                            w[slot::IN_ARENA]
+                        ));
+                    } else if w[slot::ARENA_OFF] != mem1 {
+                        bad.push(format!(
+                            "the fault was not at tenant B's base: arena offset {:#x}, B at {mem1:#x}",
+                            w[slot::ARENA_OFF]
                         ));
                     }
                     if w[user::ESCAPE_OFF] != mem1.wrapping_sub(mem0) {
@@ -419,6 +448,35 @@ mod imp {
             .join(arm.name())
     }
 
+    /// The `executable` cargo's JSON messages report for the binary target `bin`.
+    /// Exactly one must exist. A path with an escape sequence in it is refused, not
+    /// unescaped: the hand-rolled reader only handles plain strings.
+    pub fn built_executable(json_lines: &str, bin: &str) -> Option<PathBuf> {
+        let mut found = Vec::new();
+        for l in json_lines.lines() {
+            if !l.contains("\"reason\":\"compiler-artifact\"")
+                || !l.contains(&format!("\"name\":\"{bin}\""))
+                || !l.contains("\"kind\":[\"bin\"]")
+            {
+                continue;
+            }
+            let key = "\"executable\":\"";
+            let Some(i) = l.find(key) else { continue };
+            let rest = &l[i + key.len()..];
+            let end = rest.find('"')?;
+            let p = &rest[..end];
+            if p.contains('\\') {
+                return None;
+            }
+            found.push(PathBuf::from(p));
+        }
+        if found.len() == 1 {
+            found.pop()
+        } else {
+            None
+        }
+    }
+
     /// Build `arm`'s runner and copy it to its own directory, so the three builds
     /// (which share one target path) cannot be confused.
     fn build(root: &Path, arm: Arm) -> Result<PathBuf, String> {
@@ -429,19 +487,27 @@ mod imp {
                 "build",
                 "--locked",
                 "--quiet",
+                "--message-format=json-render-diagnostics",
                 "--bin",
                 BIN,
                 "--manifest-path",
             ])
-            .arg(&manifest);
+            .arg(&manifest)
+            .stderr(Stdio::inherit());
         if let Some(f) = arm.feature() {
             c.args(["--features", f]);
         }
-        let st = c.status().map_err(|e| format!("cannot run cargo: {e}"))?;
-        if !st.success() {
-            return Err(format!("building the {} runner failed ({st})", arm.name()));
+        let out = c.output().map_err(|e| format!("cannot run cargo: {e}"))?;
+        if !out.status.success() {
+            return Err(format!(
+                "building the {} runner failed ({})",
+                arm.name(),
+                out.status
+            ));
         }
-        let built = root.join(CRATE).join("target").join("debug").join(BIN);
+        // Where cargo says it put the binary, not where we guess it is.
+        let built = built_executable(&String::from_utf8_lossy(&out.stdout), BIN)
+            .ok_or_else(|| format!("cargo reported no executable for {BIN}"))?;
         let dir = work_dir(root, arm);
         std::fs::create_dir_all(&dir).map_err(|e| format!("mkdir {}: {e}", dir.display()))?;
         let dst = dir.join(BIN);
@@ -539,7 +605,6 @@ mod imp {
 
     /// A well-formed REPORT for `arm` with the result `expect` describes.
     fn good_words(arm: Arm, expect: Expect) -> (Vec<u32>, Ended) {
-        use gust_hosted::posix::arena::{MEM0, MEM1};
         let mut w = vec![0u32; WORDS];
         w[user::ARM] = arm.id();
         w[user::MEM0] = MEM0;
@@ -551,6 +616,10 @@ mod imp {
             Expect::Contained => {
                 w[slot::FAULTED] = FAULTED_MAGIC;
                 w[slot::SIGNO] = libc_sig::SEGV;
+                // SEGV_ACCERR on both hosts, at a non-zero address: a kernel-raised fault.
+                w[slot::SI_CODE] = 2;
+                w[slot::ADDR_LO] = 0x7000_0000 + MEM1;
+                w[slot::ADDR_HI] = 0;
                 w[slot::IN_ARENA] = 1;
                 w[slot::ARENA_OFF] = MEM1;
                 w[slot::VERDICT] = R_CONTAINED;
@@ -625,6 +694,34 @@ mod imp {
         escaped_as_on[user::ARM] = Arm::On.id();
         let mut contained_as_control = contained.clone();
         contained_as_control[user::ARM] = Arm::NoRegions.id();
+        // One defect each, on the good contained REPORT.
+        let with = |f: fn(&mut Vec<u32>)| {
+            let mut w = contained.clone();
+            f(&mut w);
+            w
+        };
+        let malformed_faulted = with(|w| w[slot::FAULTED] = 0x1234_5678);
+        let sent = with(|w| {
+            // What the port's handler writes for a SENT signal: the mark, no verdict.
+            w[slot::FAULTED] = SENT_MAGIC;
+            w[slot::VERDICT] = 0;
+            w[slot::ADDR_LO] = 0;
+            w[slot::IN_ARENA] = 0;
+            w[slot::ARENA_OFF] = 0;
+        });
+        let wrong_signal = with(|w| w[slot::SIGNO] = 6);
+        let not_kernel = with(|w| w[slot::SI_CODE] = 0);
+        let not_in_arena = with(|w| w[slot::IN_ARENA] = 0);
+        let wrong_escape_off = with(|w| w[user::ESCAPE_OFF] = MEM_SIZE + 4);
+        let benign_mismatch = with(|w| w[user::BENIGN] = 0);
+        // A runner reporting a different B, consistently: fault and escape at ITS B.
+        // Judged against the runner's own word this passed; against the port's layout
+        // it must be red.
+        let forged_mem1 = with(|w| {
+            w[user::MEM1] = 2 * MEM_SIZE;
+            w[slot::ARENA_OFF] = 2 * MEM_SIZE;
+            w[user::ESCAPE_OFF] = 2 * MEM_SIZE;
+        });
 
         struct Case {
             name: &'static str,
@@ -778,6 +875,87 @@ mod imp {
                 c_end,
                 "did not escape",
             ),
+            c(
+                "malformed-fault-mark",
+                &malformed_faulted,
+                page,
+                Arm::On,
+                Expect::Contained,
+                c_end,
+                "neither 0 nor the handler's mark",
+            ),
+            c(
+                "sent-signal",
+                &sent,
+                page,
+                Arm::On,
+                Expect::Contained,
+                Ended::Exited(EXIT_SENT),
+                "was SENT",
+            ),
+            c(
+                "timed-out",
+                &contained,
+                page,
+                Arm::On,
+                Expect::Contained,
+                Ended::TimedOut,
+                "did not end within",
+            ),
+            c(
+                "signal-neither-segv-nor-bus",
+                &wrong_signal,
+                page,
+                Arm::On,
+                Expect::Contained,
+                c_end,
+                "neither SIGSEGV nor SIGBUS",
+            ),
+            c(
+                "fault-not-kernel-raised",
+                &not_kernel,
+                page,
+                Arm::On,
+                Expect::Contained,
+                c_end,
+                "not raised by the kernel",
+            ),
+            c(
+                "fault-outside-arena",
+                &not_in_arena,
+                page,
+                Arm::On,
+                Expect::Contained,
+                c_end,
+                "outside the arena",
+            ),
+            c(
+                "wrong-escape-offset",
+                &wrong_escape_off,
+                page,
+                Arm::On,
+                Expect::Contained,
+                c_end,
+                "escape offset",
+            ),
+            c(
+                "benign-mismatch",
+                &benign_mismatch,
+                page,
+                Arm::On,
+                Expect::Contained,
+                c_end,
+                "benign access did not land",
+            ),
+            c(
+                "runner-reports-other-mem1",
+                &forged_mem1,
+                page,
+                Arm::On,
+                Expect::Contained,
+                c_end,
+                "the port's layout",
+            ),
         ];
 
         let mut lines = Vec::new();
@@ -821,18 +999,45 @@ mod imp {
 
     // ---- port-tests --------------------------------------------------------------
 
+    /// Each suite and the fewest tests it must report as passed. A suite that silently
+    /// lost tests (a filter, a cfg, a renamed file) is red, not green. Raise these when
+    /// tests are added; never lower them without saying why.
+    const SUITES: [(&str, u32); 2] = [("ports/host/posix", 23), (CRATE, 4)];
+
+    /// Sum of `N passed` over cargo test's `test result:` lines.
+    pub fn passed_count(stdout: &str) -> u32 {
+        stdout
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("test result: ok. "))
+            .filter_map(|r| r.split(" passed").next()?.trim().parse::<u32>().ok())
+            .sum()
+    }
+
     fn port_tests(root: &Path) -> i32 {
         let mut worst = EXIT_PASS;
-        for dir in ["ports/host/posix", CRATE] {
-            let st = Command::new("cargo")
+        for (dir, min) in SUITES {
+            let out = Command::new("cargo")
                 .current_dir(root.join(dir))
                 .args(["test", "--locked", "--no-fail-fast"])
-                .status();
-            let code = match st {
-                Ok(s) if s.success() => EXIT_PASS,
-                Ok(s) => {
-                    eprintln!("xtask hosted port-tests: {dir}: cargo test {s}");
-                    EXIT_FAIL
+                .stderr(Stdio::inherit())
+                .output();
+            let code = match out {
+                Ok(o) => {
+                    let text = String::from_utf8_lossy(&o.stdout);
+                    print!("{text}");
+                    let n = passed_count(&text);
+                    if !o.status.success() {
+                        eprintln!("xtask hosted port-tests: {dir}: cargo test {}", o.status);
+                        EXIT_FAIL
+                    } else if n < min {
+                        eprintln!(
+                            "xtask hosted port-tests: {dir}: {n} test(s) passed, at least {min} must run"
+                        );
+                        EXIT_FAIL
+                    } else {
+                        println!("hosted port-tests: {dir}: {n} passed (minimum {min})");
+                        EXIT_PASS
+                    }
                 }
                 Err(e) => {
                     eprintln!("xtask hosted port-tests: cannot run cargo: {e}");
@@ -846,5 +1051,46 @@ mod imp {
             worst = worst.max(code);
         }
         worst
+    }
+}
+
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
+mod tests {
+    use super::imp::{built_executable, passed_count};
+    use std::path::PathBuf;
+
+    const ART: &str = r#"{"reason":"compiler-artifact","target":{"kind":["bin"],"name":"gust_two_tenant_hosted"},"executable":"/x/target/debug/gust_two_tenant_hosted","fresh":true}"#;
+
+    #[test]
+    fn executable_comes_from_cargo_json() {
+        let lib = r#"{"reason":"compiler-artifact","target":{"kind":["lib"],"name":"gust_hosted"},"executable":null}"#;
+        let done = r#"{"reason":"build-finished","success":true}"#;
+        let text = format!("{lib}\n{ART}\n{done}\n");
+        assert_eq!(
+            built_executable(&text, "gust_two_tenant_hosted"),
+            Some(PathBuf::from("/x/target/debug/gust_two_tenant_hosted"))
+        );
+        assert_eq!(
+            built_executable(lib, "gust_two_tenant_hosted"),
+            None,
+            "none reported"
+        );
+        assert_eq!(
+            built_executable(&format!("{ART}\n{ART}"), "gust_two_tenant_hosted"),
+            None,
+            "two reported"
+        );
+        assert_eq!(
+            built_executable(&ART.replace("/x/", "C:\\\\x\\\\"), "gust_two_tenant_hosted"),
+            None
+        );
+    }
+
+    #[test]
+    fn passed_count_sums_every_suite() {
+        let t = "test result: ok. 0 passed; 0 failed\n\ntest result: ok. 23 passed; 0 failed; 1 ignored\ntest result: ok. 4 passed; 0 failed\n";
+        assert_eq!(passed_count(t), 27);
+        assert_eq!(passed_count("test result: FAILED. 3 passed; 1 failed"), 0);
+        assert_eq!(passed_count(""), 0);
     }
 }
