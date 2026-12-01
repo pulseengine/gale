@@ -163,36 +163,40 @@ artifacts:
 
   - id: VER-ARCH-HOSTED-PAIR-001
     type: sw-verification
-    title: The two-tenant matched pair on the POSIX host port, judged by an observer with the shared decision function
+    title: The two-tenant matched pair on the POSIX host port with a native tenant stand-in (partial; macOS only so far)
     status: proposed
     description: >
-      Oracle: `cargo xtask hosted two-tenant` (workflow gust-hosted, jobs on
-      x86-64 Linux, aarch64 Linux and arm64 macOS). It builds os/gust-hosted's
-      runner in three arms, each running gale's unchanged
-      RegionTable::switch_to_partition over the POSIX port's mpu_write
-      (ports/host/posix, mprotect on a tenant arena), with tenant A's single
-      escape at tenant B's base. The observer reads the file-backed REPORT
-      through Report::map_fd and recomputes the word with gust_verdict::decide;
-      the runner's own word must equal it, and the exit status must agree with
-      the fault record (cross-check, not the verdict). Required: `on` is
-      R_CONTAINED with the fault at B's base after the benign access landed;
-      `no-regions` is R_ESCAPED with b_load(0) == 0xBADDBADD; the planted
-      `grant-hole` table (B's memory also granted to A's partition) is RED, and
-      red because the escape landed in B. Negative controls: `--self-test` feeds
-      REPORT files that are truncated, all zero, CONTAINED at a step other than
-      ESCAPE_ISSUED, and nine more, each required red for a named reason, plus
-      two well-formed files required green; with the planted hole removed the
-      full run is red; with the word recomputation disabled the self-test is
-      red. Observed 2026-12-01 on arm64 macOS only (SIGBUS, 16 KiB pages); the
-      Linux jobs have not run yet. NOT SHOWN: the same health-monitor state
-      (the image calls no Hm on either platform; owner decision 2026-12-01,
-      the claim is the same verdict word from the same function); equality
-      with a recorded bare-metal run (no Renode reference is recorded yet);
-      anything about the dissolved wasm (the tenants are a native stand-in that
-      addresses memory only as base + u32, by inspection); authority
-      containment, privilege separation or timing (the port declares fault
-      containment only). Linked to REQ-ARCH-PLATFORM-DECL-001 as the matched
-      pair its declaration gate will read, not as verification of that gate.
+      PARTIAL evidence toward REQ-ARCH-HOSTPORT-001's step-4 criterion; it does
+      NOT meet it. The criterion asks for gust_two_tenant on Linux and macOS.
+      What runs here is a native STAND-IN for the two tenants
+      (os/gust-hosted/src/tenant.rs: the five exports hand-written, addressing
+      memory only as arena base + u32, by inspection), not the dissolved
+      two-tenant wasm, and it has run on arm64 macOS only (2026-12-01; SIGBUS,
+      16 KiB pages). The Linux x86-64 and aarch64 jobs exist in workflow
+      gust-hosted and have not reported. Oracle: `cargo xtask hosted
+      two-tenant`. It builds os/gust-hosted's runner in three arms, each running
+      gale's RegionTable::switch_to_partition (the root crate's plain/src
+      build) unchanged over the POSIX port's mpu_write (ports/host/posix,
+      mprotect on a tenant arena), with tenant A's single escape at tenant B's
+      base. The observer reads the file-backed REPORT through Report::map_fd,
+      recomputes the word with gust_verdict::decide, holds tenant bases to the
+      port's layout rather than the runner's report, and cross-checks the exit
+      status. Required: `on` is R_CONTAINED with a kernel-raised fault at B's
+      base after the benign access landed; `no-regions` is R_ESCAPED with
+      b_load(0) == 0xBADDBADD; the planted `grant-hole` table is RED because the
+      escape landed in B. Negative controls: `--self-test` feeds 21 bad REPORT
+      fixtures, each required red for a named reason, plus two good ones
+      required green; mutations of the judge, of the planted table, of the
+      port's AP decode, of the region-write path and of the sent-signal check
+      each turn their check red. The hosted run reports with the shared words
+      and decide; the bare-metal image keeps its own constants, held equal by
+      the verdict-words gate, and does not call decide. NOT SHOWN: the same
+      health-monitor state (no Hm on either platform; owner decision
+      2026-12-01); equality with a recorded bare-metal run (no Renode reference
+      yet); anything about the dissolved wasm; authority containment,
+      privilege separation or timing (the port declares fault containment
+      only). Linked to REQ-ARCH-PLATFORM-DECL-001 as the matched pair its
+      declaration gate will read, not as verification of that gate.
     tags: [architecture, ports, library-os, two-tenant, matched-pair, posix]
     fields:
       method: automated-test
