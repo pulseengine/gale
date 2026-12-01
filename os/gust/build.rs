@@ -304,8 +304,9 @@ fn main() {
     }
     // gust:os v0.4.0 syscall seam, step-1 node (drivers/os-node/os-time-cm3.o): an
     // app importing only gust:os/time, wac-plugged with a time provider, dissolved
-    // to one 0-SRAM object exporting `run`, importing only read32. gust_os_probe is
-    // the local qemu liveness check.
+    // (--native-pointer-abi, linear memory reserved in the object) to one object
+    // exporting `run`, importing only read32. gust_os_probe is the local qemu
+    // liveness check.
     let osobj = Path::new(&manifest).join("../../drivers/os-node/os-time-cm3.o");
     if osobj.exists() {
         println!("cargo:rustc-link-arg-bin=gust_os_probe={}", osobj.display());
@@ -324,8 +325,9 @@ fn main() {
     // gust:os v0.4.0 syscall seam, step-3 node (drivers/os-node/os-ts-cm3.o): an app
     // importing gust:os {time, spawn} — spawn is the first EXECUTOR-BACKED capability
     // (start/poll marshal onto the verified executor) — wac-plugged with a time
-    // provider + a spawn provider, dissolved to one bounded-SRAM object exporting
-    // `run`, importing only read32 + the trusted `poll-task` dispatch seam
+    // provider, a spawn provider and the executor's owner (exec-provider), dissolved
+    // to one bounded-SRAM object exporting `run`, importing only read32 + the
+    // trusted `poll-task` dispatch seam
     // (gust:os/taskdisp). gust_os_ts_probe is the local qemu liveness check.
     let tsobj = Path::new(&manifest).join("../../drivers/os-node/os-ts-cm3.o");
     if tsobj.exists() {
