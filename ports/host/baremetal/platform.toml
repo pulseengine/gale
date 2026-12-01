@@ -1,0 +1,38 @@
+# What the bare-metal host port trusts and what it protects (REQ-ARCH-PLATFORM-DECL-001).
+#
+# Checked by `cargo xtask check platform-decl`. Owner decision 2026-12-01: bare
+# metal (ARMv7-M MPU, unprivileged tenants) declares fault-containment, not
+# authority-containment.
+
+schema = 1
+port = "baremetal"
+# OS mode: gust is the operating system; nothing runs underneath it.
+mode = "os"
+trusted_host_kernel = ["none"]
+trusted_engine = "none (tenants are dissolved to native code by the pinned code generator, which is trusted)"
+# Bare-metal timing is device evidence only when it is measured on silicon.
+timing_is_device_evidence = true
+timing_note = "silicon measurements only; an emulator's cycle counts are not device evidence"
+
+[protection]
+level = "fault-containment"
+mechanism = "ARMv7-M PMSAv7 MPU programmed by the verified partition switch; tenants run unprivileged"
+granularity = "an MPU region: a power of two of at least 32 bytes, aligned to its size"
+scope = "every region the partition switch programs for the running tenant; default-map access denied to unprivileged code"
+privilege_separation = true
+assumes = [
+  "the MPU is present with enough regions and enables (otherwise the verdict is R_NO_MPU, never containment)",
+  "the code generator that dissolves the tenants emits no instruction that leaves unprivileged mode",
+  "privileged code (the port, the switch, the fault handler) is trusted and not governed by the MPU",
+  "fault-containment only: an unprivileged tenant can still issue every request the port exposes to it",
+]
+
+[fault_pair]
+# The same stray write as the hosted pair, on the bare-metal image
+# (os/gust/src/bin/gust_two_tenant.rs). Its Renode reference is lane L0 and is
+# not recorded in the tree yet, so this pair is declared but not shown here.
+gate = "renode two-tenant"
+command = "gust_two_tenant on Renode, both arms (reference not recorded yet: step 4, lane L0)"
+on = "0x600d1145"
+off = "0xbadd1145"
+evidence = "pending"

@@ -15,6 +15,11 @@ yet, so Linux is targeted, not supported. One process, one thread, `mprotect`.
 
 ## Declared limits
 
+These limits are declared, machine-readably, in `platform.toml` (level
+`fault-containment`, `timing_is_device_evidence = false`). `cargo xtask check
+platform-decl` checks the declaration, and with `--result FILE` holds it to the
+result of a `cargo xtask hosted two-tenant --result FILE` run.
+
 - **Fault containment only.** Tenant code runs in the port's address space with the
   port's system-call authority; it could call `mprotect` itself. Containment rests on
   tenant code addressing memory only as `base + u32`. That holds for dissolved wasm

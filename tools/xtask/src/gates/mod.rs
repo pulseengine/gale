@@ -19,6 +19,7 @@ pub mod moved_paths;
 pub mod object_freshness;
 pub mod peripheral_addresses;
 pub mod pin_agreement;
+pub mod platform_decl;
 pub mod proof_completeness;
 pub mod providers;
 pub mod renode_pin;
@@ -137,6 +138,12 @@ pub const GATES: &[Gate] = &[
         about: "a tool version hardcoded in a workflow matches what varve.toml resolves",
         run: pin_agreement::run,
         self_test: pin_agreement::self_test,
+    },
+    Gate {
+        name: platform_decl::NAME,
+        about: "every host port declares its protection level and trusted base, and the level matches its matched pair (REQ-ARCH-PLATFORM-DECL-001)",
+        run: platform_decl::run,
+        self_test: platform_decl::self_test,
     },
     Gate {
         name: proof_completeness::NAME,

@@ -22,6 +22,11 @@
 //! REPORT files (truncated, all-zero, CONTAINED at the wrong step, and more) through the
 //! same reader and judge, and requires each to be red and two well-formed ones green.
 //!
+//! `--result FILE` also writes the run as JSON (per arm: the verdict word, the step
+//! marker, the fault record and what tenant B read back), whatever the verdict.
+//! `cargo xtask check platform-decl --result FILE` holds the POSIX port's declared
+//! protection level (ports/host/posix/platform.toml) to it.
+//!
 //! `hosted port-tests` runs the port's and the hosted crate's own test suites.
 //!
 //! What a pass claims: on the host it ran on, the port's protect and fault path,
@@ -35,7 +40,7 @@ use crate::verdict::{Verdict, EXIT_FAIL, EXIT_PASS, EXIT_REFUSED, EXIT_USAGE};
 use std::path::Path;
 
 const USAGE: &str = "usage:\n  \
-    cargo xtask hosted two-tenant [--arm on|no-regions|grant-hole] [--self-test]\n  \
+    cargo xtask hosted two-tenant [--arm on|no-regions|grant-hole] [--result FILE] [--self-test]\n  \
     cargo xtask hosted port-tests\n";
 
 pub fn main(root: &Path, args: &[String]) -> i32 {
@@ -93,10 +98,18 @@ mod imp {
     fn two_tenant(root: &Path, args: &[String]) -> i32 {
         let mut self_test = false;
         let mut arm: Option<Arm> = None;
+        let mut result: Option<PathBuf> = None;
         let mut it = args.iter();
         while let Some(a) = it.next() {
             match a.as_str() {
                 "--self-test" => self_test = true,
+                "--result" => match it.next() {
+                    Some(p) => result = Some(PathBuf::from(p)),
+                    None => {
+                        eprint!("xtask hosted: --result needs a path\n{USAGE}");
+                        return EXIT_USAGE;
+                    }
+                },
                 "--arm" => match it.next().and_then(|n| Arm::from_name(n)) {
                     Some(x) => arm = Some(x),
                     None => {
@@ -111,25 +124,82 @@ mod imp {
             }
         }
         if self_test {
-            if arm.is_some() {
-                eprint!("xtask hosted: --self-test takes no --arm\n{USAGE}");
+            if arm.is_some() || result.is_some() {
+                eprint!("xtask hosted: --self-test takes no --arm and no --result\n{USAGE}");
                 return EXIT_USAGE;
             }
             return report("hosted two-tenant --self-test", &self_test_run(root));
         }
-        match arm {
+        let mut runs: Vec<(Arm, Run, bool)> = Vec::new();
+        let (title, v) = match arm {
             Some(a) => {
                 let v = match run_arm(root, a) {
                     Ok(run) => {
                         println!("{}", run.describe(a));
-                        judge(a, expectation(a), &run)
+                        let v = judge(a, expectation(a), &run);
+                        runs.push((a, run, matches!(v, Verdict::Pass(_))));
+                        v
                     }
                     Err(e) => Verdict::Refused(e),
                 };
-                report(&format!("hosted two-tenant --arm {}", a.name()), &v)
+                (format!("hosted two-tenant --arm {}", a.name()), v)
             }
-            None => report("hosted two-tenant", &all_arms(root)),
+            None => ("hosted two-tenant".to_string(), all_arms(root, &mut runs)),
+        };
+        // The result file is written whatever the verdict, so a red run can be held
+        // to a declaration too; it is never written for a run that could not start.
+        if let Some(p) = result {
+            if !matches!(v, Verdict::Refused(_)) {
+                let json = result_json(&runs);
+                if let Err(e) = std::fs::write(&p, json) {
+                    eprintln!("xtask hosted: cannot write {}: {e}", p.display());
+                    return report(&title, &v).max(EXIT_REFUSED);
+                }
+                println!("wrote {}", p.display());
+            }
         }
+        report(&title, &v)
+    }
+
+    /// The machine-readable result `check platform-decl --result` reads: per arm,
+    /// the REPORT verdict word, step marker, fault record and tenant B's read-back,
+    /// plus the observer's own judgement of that arm. An arm whose REPORT was
+    /// unreadable carries `error` instead of words, which the reader rejects.
+    pub fn result_json(runs: &[(Arm, Run, bool)]) -> String {
+        let arms: Vec<String> = runs
+            .iter()
+            .map(|(a, run, pass)| {
+                let judged = if *pass { "pass" } else { "fail" };
+                match &run.words {
+                    Ok(w) if w.len() >= WORDS => format!(
+                        "{{\"arm\":\"{}\",\"verdict\":\"{:#010x}\",\"step\":\"{:#010x}\",\"faulted\":{},\"landed\":\"{:#010x}\",\"ended\":\"{}\",\"judged\":\"{judged}\"}}",
+                        a.name(),
+                        w[slot::VERDICT],
+                        w[slot::STEP],
+                        w[slot::FAULTED] == FAULTED_MAGIC,
+                        w[user::LANDED],
+                        crate::verdict::escape(&format!("{:?}", run.ended)),
+                    ),
+                    Ok(w) => format!(
+                        "{{\"arm\":\"{}\",\"error\":\"REPORT has {} words\",\"judged\":\"{judged}\"}}",
+                        a.name(),
+                        w.len()
+                    ),
+                    Err(e) => format!(
+                        "{{\"arm\":\"{}\",\"error\":\"{}\",\"judged\":\"{judged}\"}}",
+                        a.name(),
+                        crate::verdict::escape(e)
+                    ),
+                }
+            })
+            .collect();
+        format!(
+            "{{\"schema\":1,\"source\":\"cargo xtask hosted two-tenant\",\"port\":\"posix\",\"os\":\"{}\",\"arch\":\"{}\",\"page_size\":{},\"arms\":[{}]}}\n",
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            page_size(),
+            arms.join(",")
+        )
     }
 
     // ---- what each arm must show -------------------------------------------------
@@ -557,7 +627,7 @@ mod imp {
         })
     }
 
-    fn all_arms(root: &Path) -> Verdict {
+    fn all_arms(root: &Path, runs: &mut Vec<(Arm, Run, bool)>) -> Verdict {
         let mut lines = Vec::new();
         let mut bad = Vec::new();
         for arm in Arm::ALL {
@@ -567,6 +637,10 @@ mod imp {
             };
             lines.push(run.describe(arm));
             let v = judge(arm, expectation(arm), &run);
+            let run = {
+                runs.push((arm, run, matches!(v, Verdict::Pass(_))));
+                &runs.last().expect("just pushed").1
+            };
             match (arm, &v) {
                 (Arm::GrantHole, Verdict::Fail(why)) => {
                     // RED is required, and for the right reason: the escape landed in B.
