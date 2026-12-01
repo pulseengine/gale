@@ -371,6 +371,30 @@ jobs:
       - name: Vacuous and assumed proofs only ever decrease
         run: cargo xtask check vacuous-lemmas
 
+  # Step 4 (POSIX port), lane L1: the hosted port and the bare-metal image must
+  # report with the same words, so the words live once in os/gust-verdict and
+  # the image's own copies are compared with it until the image imports it.
+  verdict-words:
+    name: "the two-tenant verdict words agree between the image and os/gust-verdict"
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","light"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Self-hosted `light` runners do not promise a preinstalled toolchain.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
+        with:
+          toolchain: 1.100.0
+
+      - name: Negative control -- a planted word, a removed word and zero words must be caught
+        run: cargo xtask check verdict-words --self-test
+
+      - name: The image's verdict words equal os/gust-verdict's
+        run: cargo xtask check verdict-words
+
+      - name: os/gust-verdict unit tests
+        run: cargo test --locked --no-fail-fast
+        working-directory: os/gust-verdict
+
   # Required context (.github/required-contexts.txt).
   trusted-base:
     name: "the honesty doc states the measured trusted base (gale#467)"

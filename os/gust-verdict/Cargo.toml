@@ -1,0 +1,24 @@
+# The two-tenant verdict words and the one function that picks among them.
+#
+# Shared by every platform that runs the two-tenant kill-criterion: the bare-metal
+# image (os/gust/src/bin/gust_two_tenant.rs, once it imports this crate) and the
+# hosted POSIX port. Platform code supplies the inputs; this crate decides.
+#
+# Its own [workspace]: not a member of any root workspace, the same idiom as
+# drivers/os-time-math and tools/xtask. No dependencies, so the lock is trivial
+# and `cargo --locked` builds offline.
+[package]
+name = "gust-verdict"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Two-tenant verdict words and the pure decision function shared by gust's platforms. Kani-checked over all inputs."
+publish = false
+
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }

@@ -203,6 +203,13 @@ jobs:
         working-directory: drivers/wdg-thin
         timeout-minutes: 30
 
+      # Not a driver: the two-tenant verdict crate (step 4, lane L1). Here
+      # because this is the job that runs standalone crates' harnesses.
+      - name: Kani os/gust-verdict
+        run: cargo kani
+        working-directory: os/gust-verdict
+        timeout-minutes: 30
+
   rocq:
     name: Rocq Proofs
     runs-on: ubuntu-24.04

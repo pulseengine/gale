@@ -30,6 +30,7 @@ pub mod toolchain_pin;
 pub mod trust_ledger;
 pub mod trusted_base;
 pub mod vacuous_lemmas;
+pub mod verdict_words;
 pub mod verus_strip_wasm;
 pub mod wasi_component;
 pub mod wit_resolve;
@@ -208,6 +209,12 @@ pub const GATES: &[Gate] = &[
         about: "no proof fn proves nothing (ratchet over a ledger, gale#462)",
         run: vacuous_lemmas::run,
         self_test: vacuous_lemmas::self_test,
+    },
+    Gate {
+        name: verdict_words::NAME,
+        about: "the two-tenant verdict words in the bare-metal image equal os/gust-verdict's (step 4, L1)",
+        run: verdict_words::run,
+        self_test: verdict_words::self_test,
     },
     Gate {
         name: verus_strip_wasm::NAME,
