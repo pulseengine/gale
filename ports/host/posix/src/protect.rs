@@ -5,7 +5,8 @@
 //! - [`grant`] / [`revoke`]: set the protection of an arena range directly.
 //! - `mpu_write(rnr, rbar, rasr)`: the seam `gale::mpu_switch` declares and calls from
 //!   its verified `apply_program` loop. This crate keeps a shadow of the 8 region
-//!   registers and commits them as `mprotect` calls on the MPU_CTRL write, so
+//!   registers and commits them as `mprotect` calls on the MPU_CTRL write (and on
+//!   every region write while the MPU is enabled, as ARMv7-M applies one), so
 //!   `RegionTable::switch_to_partition` runs unchanged on the host. `rbar` is an
 //!   arena-relative offset: `RegionTable.base` is a `u32`, host pointers are not.
 //!
@@ -15,6 +16,8 @@
 //! |---|---|
 //! | CTRL = 0 (disabled, default map) | whole window `PROT_READ | PROT_WRITE` |
 //! | CTRL = ENABLE | window `PROT_NONE`, then each enabled region in slot order 0..8 (a higher slot wins an overlap, as on ARMv7-M) |
+//! | region write while CTRL = ENABLE | applied at once: the window is recommitted from all 8 slots, as on ARMv7-M |
+//! | region write while CTRL = 0 | held in the shadow until the next enable |
 //! | region AP grants the unprivileged tenant RW (0b011) | `PROT_READ | PROT_WRITE` |
 //! | region AP grants the unprivileged tenant RO (0b010, 0b110, 0b111) | `PROT_READ` |
 //! | region AP denies the unprivileged tenant (0b000, 0b001, 0b101) | `PROT_NONE` |
@@ -38,7 +41,7 @@
 //! Kani harness can check it exhaustively later.
 
 use core::fmt::Write as _;
-use core::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 use crate::arena::Arena;
 use crate::{os_error, page_size, Error};
@@ -194,6 +197,8 @@ static BOUND_BASE: AtomicUsize = AtomicUsize::new(0);
 static BOUND_WINDOW: AtomicUsize = AtomicUsize::new(0);
 static SHADOW_RBAR: [AtomicU32; REGIONS] = [const { AtomicU32::new(0) }; REGIONS];
 static SHADOW_RASR: [AtomicU32; REGIONS] = [const { AtomicU32::new(0) }; REGIONS];
+/// The shadow MPU_CTRL.ENABLE: set by a successful enable commit, cleared by a disable.
+static ENABLED: AtomicBool = AtomicBool::new(false);
 
 /// Make `arena` the memory `mpu_write` governs. The shadow registers are cleared.
 pub fn bind(arena: &Arena) {
@@ -201,6 +206,7 @@ pub fn bind(arena: &Arena) {
         SHADOW_RBAR[r].store(0, Ordering::SeqCst);
         SHADOW_RASR[r].store(0, Ordering::SeqCst);
     }
+    ENABLED.store(false, Ordering::SeqCst);
     BOUND_WINDOW.store(arena.window(), Ordering::SeqCst);
     BOUND_BASE.store(arena.base() as usize, Ordering::SeqCst);
 }
@@ -220,7 +226,9 @@ fn bound() -> Result<(usize, usize), Error> {
 /// MPU_CTRL := 0: the whole window read-write (ARMv7-M's default map).
 fn commit_disabled() -> Result<(), Error> {
     let (base, window) = bound()?;
-    mprotect_raw(base, 0, window as u64, Access::ReadWrite)
+    mprotect_raw(base, 0, window as u64, Access::ReadWrite)?;
+    ENABLED.store(false, Ordering::SeqCst);
+    Ok(())
 }
 
 /// MPU_CTRL := ENABLE: decode and check every slot first, touch nothing if any is
@@ -240,6 +248,7 @@ fn commit_enabled() -> Result<(), Error> {
     for reg in regions.iter().flatten() {
         mprotect_raw(base, u64::from(reg.base), reg.size, reg.access)?;
     }
+    ENABLED.store(true, Ordering::SeqCst);
     Ok(())
 }
 
@@ -258,7 +267,15 @@ pub fn mpu_write_checked(rnr: u32, rbar: u32, rasr: u32) -> Result<(), Error> {
     } else if (rnr as usize) < REGIONS {
         SHADOW_RBAR[rnr as usize].store(rbar, Ordering::SeqCst);
         SHADOW_RASR[rnr as usize].store(rasr, Ordering::SeqCst);
-        Ok(())
+        // ARMv7-M: a region write while the MPU is enabled takes effect at once (after
+        // the barrier the seam's contract asks for). The host does the same: it
+        // recommits every region. Latching the write until the next CTRL write would
+        // leave the host enforcing a map the registers no longer describe.
+        if ENABLED.load(Ordering::SeqCst) {
+            commit_enabled()
+        } else {
+            Ok(())
+        }
     } else {
         Err(Error::Unrepresentable {
             what: "region number >= 8",
