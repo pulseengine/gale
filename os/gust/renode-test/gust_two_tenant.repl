@@ -1,0 +1,17 @@
+// Cortex-M3 with the v7-M PMSA MPU (8 regions) + 256 KiB flash / 320 KiB SRAM, for
+// gust_two_tenant (REQ-OS-MPU-001's kill-criterion). The SRAM size is the image's
+// layout, not a device class: tenant A's memory at 0x2001_0000, tenant B's at
+// 0x2003_0000 (build.rs, --section-start), the stack in its own 64 KiB region at
+// 0x2004_0000..0x2005_0000. two_tenant_memory.x is the matching linker map.
+// Renode enforces the MPU for UNPRIVILEGED accesses but ignores MPU_CTRL.PRIVDEFENA
+// on privileged ones, which is why the image drops to CONTROL.nPRIV=1 before the escape.
+// No UART: the verdict is the REPORT words, read by symbol from the monitor.
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m3"
+    nvic: nvic
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    -> cpu@0
+flash: Memory.MappedMemory @ sysbus 0x0
+    size: 0x40000
+sram: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x50000

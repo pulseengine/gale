@@ -1,0 +1,16 @@
+# The recorded Renode reference for gust_two_tenant (REQ-OS-MPU-001's kill-criterion).
+#
+# Each word was read from a run, not typed: `cargo xtask renode-two-tenant build` (synth
+# 0.90.0 from the varve pin, layer 2026.11.7), then both arms on Renode 1.17.0 through
+# gust_two_tenant.robot, which writes the image's REPORT words to a record.
+# `cargo xtask renode-two-tenant check` (and `cargo xtask check renode-two-tenant`)
+# holds every later run to these words. Change a word only with a run that shows it.
+#
+#   on      REPORT[0], regions programmed: R_CONTAINED, the escape faulted
+#   off     REPORT[0], feature no-regions: R_ESCAPED, the escape did not fault
+#   step    REPORT[1] in both arms: STEP_ESCAPE_ISSUED, the escape was actually issued
+#   landed  REPORT[3] in the off arm: b_load(0), tenant B holding tenant A's write
+on      0x600D1145
+off     0xBADD1145
+step    0x51AE0012
+landed  0xBADDBADD

@@ -108,6 +108,26 @@ jobs:
         working-directory: .
         run: cargo xtask renode-elfs
 
+      # gust_two_tenant (REQ-OS-MPU-001) is built from the PINNED synth, resolved only
+      # through `varve which synth`: an older synth emits no region table and the
+      # no-regions verdict would then be the toolchain's, not the image's.
+      - name: Install the pinned toolchain (varve)
+        working-directory: .
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-connrefused --retry-delay 2 \
+               -o /tmp/varve-install.sh \
+               https://raw.githubusercontent.com/pulseengine/varve/main/install.sh
+          sh /tmp/varve-install.sh
+          echo "$HOME/.varve/bin" >> "$GITHUB_PATH"
+
+      - name: Build both gust_two_tenant arms from the pinned synth
+        working-directory: .
+        run: |
+          set -euo pipefail
+          varve install
+          cargo xtask renode-two-tenant build
+
       # ubuntu-22.04 ships bazelisk as `bazel`; it reads the root .bazelversion (9.1.0).
       - name: Run the M3 device-class + driver Renode tests
         run: |
@@ -129,7 +149,18 @@ jobs:
             //:gust-dma-renode \
             //:gust-breadth-renode \
             //:gust-switch-2core-renode \
+            //:gust-two-tenant-renode \
+            //:gust-two-tenant-noregions-renode \
+            --nozip_undeclared_test_outputs \
             --test_output=all
+
+      # The robot only records REPORT; the verdict is here. The self-test first: its
+      # planted inputs (the two words swapped, among others) must each come out red.
+      - name: gust_two_tenant against the recorded reference (two_tenant.expected)
+        working-directory: .
+        run: |
+          cargo xtask check renode-two-tenant --self-test
+          cargo xtask check renode-two-tenant
 
       - name: Upload Renode test logs
         if: always()

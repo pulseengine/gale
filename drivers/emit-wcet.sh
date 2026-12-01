@@ -16,8 +16,7 @@
 # NO partition budget may be sized from raw DWT high-water-marks (the build-gate
 # this track exists to enforce); DWT only ever falsifies the model.
 set -euo pipefail
-# VARVE IS THE BASE, same resolution order as run-two-tenant.sh and
-# check-cross-arch.py: $TOOL override, else the varve pin, else PATH. This used
+# VARVE IS THE BASE, same resolution order as check-cross-arch.py: $TOOL override, else the varve pin, else PATH. This used
 # to hard-code $HOME/pe-toolchain/synth-0.46.0 -- a path that exists on one
 # laptop and on no CI runner, so the job that ran this would have died on "no
 # such file" rather than on a verdict.
