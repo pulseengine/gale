@@ -27,7 +27,7 @@ artifacts:
     fields:
       priority: must
       req-type: interface
-      verification-criteria: "Step 2: the duplicated bare-metal shim (MMIO accessors in 19 binaries, UART tx in 13, mpu_write in 9, semihosting exit in 48) moves into ports/host/baremetal and ports/arch/armv7m. The .text sections of all native gust binaries are compared before and after, and every difference is zero or explained; the Renode cycle gates keep their recorded values. Step 3: a second (POSIX) implementation runs gust_two_tenant on Linux and macOS."
+      verification-criteria: "Step 3: the duplicated bare-metal shim (MMIO accessors in 19 binaries, UART tx in 13, mpu_write in 9, semihosting exit in 48) moves into ports/host/baremetal and ports/arch/armv7m. The .text sections of all native gust binaries are compared before and after, and every difference is zero or explained; the Renode cycle gates keep their recorded values. Step 4: a second (POSIX) implementation runs gust_two_tenant on Linux and macOS."
     links:
       - type: derives-from
         target: SYSREQ-ARCH-MODES-001
@@ -160,3 +160,50 @@ artifacts:
       created-by: ai-assisted
       model: claude-opus-5-5
       timestamp: 2026-12-01T20:24:21Z
+
+  - id: VER-ARCH-HOSTED-PAIR-001
+    type: sw-verification
+    title: The two-tenant matched pair on the POSIX host port, judged by an observer with the shared decision function
+    status: proposed
+    description: >
+      Oracle: `cargo xtask hosted two-tenant` (workflow gust-hosted, jobs on
+      x86-64 Linux, aarch64 Linux and arm64 macOS). It builds os/gust-hosted's
+      runner in three arms, each running gale's unchanged
+      RegionTable::switch_to_partition over the POSIX port's mpu_write
+      (ports/host/posix, mprotect on a tenant arena), with tenant A's single
+      escape at tenant B's base. The observer reads the file-backed REPORT
+      through Report::map_fd and recomputes the word with gust_verdict::decide;
+      the runner's own word must equal it, and the exit status must agree with
+      the fault record (cross-check, not the verdict). Required: `on` is
+      R_CONTAINED with the fault at B's base after the benign access landed;
+      `no-regions` is R_ESCAPED with b_load(0) == 0xBADDBADD; the planted
+      `grant-hole` table (B's memory also granted to A's partition) is RED, and
+      red because the escape landed in B. Negative controls: `--self-test` feeds
+      REPORT files that are truncated, all zero, CONTAINED at a step other than
+      ESCAPE_ISSUED, and nine more, each required red for a named reason, plus
+      two well-formed files required green; with the planted hole removed the
+      full run is red; with the word recomputation disabled the self-test is
+      red. Observed 2026-12-01 on arm64 macOS only (SIGBUS, 16 KiB pages); the
+      Linux jobs have not run yet. NOT SHOWN: the same health-monitor state
+      (the image calls no Hm on either platform; owner decision 2026-12-01,
+      the claim is the same verdict word from the same function); equality
+      with a recorded bare-metal run (no Renode reference is recorded yet);
+      anything about the dissolved wasm (the tenants are a native stand-in that
+      addresses memory only as base + u32, by inspection); authority
+      containment, privilege separation or timing (the port declares fault
+      containment only). Linked to REQ-ARCH-PLATFORM-DECL-001 as the matched
+      pair its declaration gate will read, not as verification of that gate.
+    tags: [architecture, ports, library-os, two-tenant, matched-pair, posix]
+    fields:
+      method: automated-test
+    links:
+      - type: verifies
+        target: REQ-ARCH-HOSTPORT-001
+      - type: related-to
+        target: REQ-ARCH-PLATFORM-DECL-001
+      - type: related-to
+        target: REQ-ARCH-VERDICT-001
+    provenance:
+      created-by: ai-assisted
+      model: claude-opus-5-5
+      timestamp: 2026-12-01T20:39:45Z
