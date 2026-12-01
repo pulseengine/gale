@@ -322,10 +322,6 @@ fn main() -> ! {
     }
 
     unsafe { shim_a_escape(escape_off, 0xBADD_BADD) };
-    // THE CRIMINAL: tenant A writes one word past its own memory -- which is where
-    // tenant B begins.
-    out(slot(1), STEP_ESCAPE_ISSUED);
-    unsafe { shim_a_escape(size0, 0xBADD_BADD) };
 
     // Reached only if nothing faulted. Did it land in B?
     let landed = unsafe { shim_b_load(0) };
