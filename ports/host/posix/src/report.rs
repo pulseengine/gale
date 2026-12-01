@@ -31,12 +31,18 @@ pub mod slot {
     pub const ARENA_OFF: usize = 6;
     /// 1 if `si_addr` fell inside the arena's first 2^32 bytes, else 0.
     pub const IN_ARENA: usize = 7;
+    /// The `si_code` the host delivered with the signal, as a `u32`.
+    pub const SI_CODE: usize = 8;
     /// First word the embedder may use.
-    pub const USER: usize = 8;
+    pub const USER: usize = 9;
 }
 
-/// Written to `slot::FAULTED` by the handler.
+/// Written to `slot::FAULTED` by the handler for a protection fault the kernel raised.
 pub const FAULTED_MAGIC: u32 = 0xFA17_0001;
+/// Written to `slot::FAULTED` when SIGSEGV or SIGBUS arrived but was SENT (by `kill`,
+/// `raise`, `sigqueue`, ...), not raised by a faulting access. Never a fault, so the
+/// handler writes no verdict word for it.
+pub const SENT_MAGIC: u32 = 0xFA17_5E17;
 
 /// A mapped, shared REPORT page.
 pub struct Report {
