@@ -7,7 +7,10 @@
 //! (`gust-posix`), has tenant A store and load in its own memory, then issues ONE
 //! escape at tenant B's base. The observer (`cargo xtask hosted two-tenant`) reads
 //! the REPORT page after the process exits and decides the verdict with
-//! `gust_verdict::decide`, the same function the bare-metal words come from.
+//! `gust_verdict::decide`. The bare-metal image does not call `decide`: it has its own
+//! copies of the words, held equal to `gust_verdict`'s by `cargo xtask check
+//! verdict-words`, and writes them in branches that `decide` is argued (not proven)
+//! to mirror.
 //!
 //! This library holds only what the runner and the observer must agree on: the
 //! REPORT words the runner adds after the port's header, the arm ids, and the
@@ -16,8 +19,9 @@
 //!
 //! What the result claims, and what it does not (owner decisions, 2026-12-01):
 //!
-//! - It claims the SAME verdict word from the SAME decision function as the
-//!   bare-metal image. It does not claim the same health-monitor state: the
+//! - The hosted run reports with the shared words and `decide` (os/gust-verdict). The
+//!   bare-metal image uses its own constants, held equal to those words by the
+//!   verdict-words gate; it does not call `decide` until lane L5. It does not claim the same health-monitor state: the
 //!   two-tenant image does not call `Hm` on either platform.
 //! - The hosted port declares FAULT containment only. Tenant code shares the
 //!   process's address space and system-call authority; the containment rests on
