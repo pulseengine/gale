@@ -82,8 +82,8 @@ static mut READ_BACK: u32 = 0;
 static mut RESUME_PC: u32 = 0;
 
 // The verified core's `mpu_write` seam: the ARMv7-M port supplies it
-// (gust_armv7m::mpu); naming the crate links it.
-use gust_armv7m as _;
+// (gust_armv7m_mpu); naming the crate links it.
+use gust_armv7m_mpu as _;
 
 // Naked MemManage handler: on entry MSP points at the hardware-stacked frame
 // {r0,r1,r2,r3,r12,lr,pc,xpsr}. Hand that pointer to the Rust recorder, which

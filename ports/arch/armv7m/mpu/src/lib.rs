@@ -1,15 +1,21 @@
-//! The platform side of the verified core's `mpu_write` seam (gale `mpu_switch`).
+//! ARMv7-M port layer for gust: the platform side of the verified core's `mpu_write`
+//! seam (gale `mpu_switch`). Rework step 3, docs/architecture/three-modes-two-axes.md.
 //!
 //! The verified region-programming core (`gale::mpu_switch`) ends at one trusted
 //! extern, `mpu_write(rnr, rbar, rasr)`, and every image that links the core must
-//! supply it. Until this module existed, nine gust binaries each carried their own
+//! supply it. Until this crate existed, nine gust binaries each carried their own
 //! copy of the same body; they now link this one.
 //!
 //! The MPU registers are architectural (the ARMv7-M PPB, the same on every part), so
 //! their addresses live here, not in the SoC target model.
 //!
-//! A binary that links the core must name this crate (`use gust_armv7m as _;`) so
+//! It is its own crate, not a module of gust-armv7m (the `gust:hal/mmio` bridge), because
+//! rustc links per crate: a binary that defines its own `read32`/`write32` (a logging
+//! bridge) would otherwise get a second definition of each and fail to link.
+//!
+//! A binary that links the core must name this crate (`use gust_armv7m_mpu as _;`) so
 //! rustc links it; otherwise `mpu_write` is undefined at link time.
+#![no_std]
 
 use core::ptr::write_volatile;
 use gale::mpu_switch::MPU_CTRL_ID;

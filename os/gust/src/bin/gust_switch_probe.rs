@@ -157,8 +157,8 @@ macro_rules! fail {
 }
 
 // The verified core's `mpu_write` seam: the ARMv7-M port supplies it
-// (gust_armv7m::mpu); naming the crate links it.
-use gust_armv7m as _;
+// (gust_armv7m_mpu); naming the crate links it.
+use gust_armv7m_mpu as _;
 
 // ---------------------------------------------------------------------------
 // The partition_switch trusted seams (ctx_save / region_swap / ctx_resume) —

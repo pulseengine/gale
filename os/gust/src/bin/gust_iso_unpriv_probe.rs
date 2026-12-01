@@ -39,10 +39,10 @@ const MPU_CTRL: *mut u32 = 0xE000_ED94 as *mut u32;
 const SHCSR: *mut u32 = 0xE000_ED24 as *mut u32;
 
 // The verified core's `mpu_write` seam: the ARMv7-M port supplies it
-// (gust_armv7m::mpu); naming the crate links it. That this probe would not LINK
+// (gust_armv7m_mpu); naming the crate links it. That this probe would not LINK
 // without it is the point REQ-OS-MPUSHIP-001 makes to a downstream: the verified
 // core ships with exactly one undefined symbol, and every consumer must supply it.
-use gust_armv7m as _;
+use gust_armv7m_mpu as _;
 
 // The shared-bench boards (gale#397) take their memory map from the GENERATED target
 // constants — measured on each board — instead of a hand-written per-board cfg arm.

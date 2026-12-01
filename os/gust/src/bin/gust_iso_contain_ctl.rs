@@ -25,13 +25,9 @@ use panic_halt as _;
 
 const MPU_TYPE: *mut u32 = 0xE000_ED90 as *mut u32;
 const MPU_CTRL: *mut u32 = 0xE000_ED94 as *mut u32;
-const MPU_RNR: *mut u32 = 0xE000_ED98 as *mut u32;
-const MPU_RBAR: *mut u32 = 0xE000_ED9C as *mut u32;
-const MPU_RASR: *mut u32 = 0xE000_EDA0 as *mut u32;
 const SHCSR: *mut u32 = 0xE000_ED24 as *mut u32;
 const CFSR: *mut u32 = 0xE000_ED28 as *mut u32;
 const MMFAR: *mut u32 = 0xE000_ED34 as *mut u32;
-const MPU_CTRL_ID: u32 = 0xFFFF_FFFF;
 
 const STALE_DATA_VMA: u32 = 0x2000_BFF0;
 const UART_DR: u32 = 0x4001_3804;
@@ -59,20 +55,10 @@ pub extern "C" fn write32(addr: u32, val: u32) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn mpu_write(rnr: u32, rbar: u32, rasr: u32) {
-    unsafe {
-        if rnr == MPU_CTRL_ID {
-            write_volatile(MPU_CTRL, rasr);
-            cortex_m::asm::dsb();
-            cortex_m::asm::isb();
-        } else {
-            write_volatile(MPU_RNR, rnr);
-            write_volatile(MPU_RBAR, rbar);
-            write_volatile(MPU_RASR, rasr);
-        }
-    }
-}
+// The verified core's `mpu_write` seam: the ARMv7-M port supplies it
+// (gust_armv7m_mpu); naming the crate links it. Only the MPU crate: this control
+// supplies its own read32/write32 above, so it does not link gust_armv7m.
+use gust_armv7m_mpu as _;
 
 fn mpu_bridge_init_check() {
     let dregion = (unsafe { read_volatile(MPU_TYPE) } >> 8) & 0xFF;

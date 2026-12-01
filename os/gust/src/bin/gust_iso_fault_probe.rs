@@ -62,8 +62,8 @@ const MMFAR: *mut u32 = 0xE000_ED34 as *mut u32;
 const DENIED_ADDR: u32 = 0x2000_8000;
 
 // The verified core's `mpu_write` seam: the ARMv7-M port supplies it
-// (gust_armv7m::mpu); naming the crate links it.
-use gust_armv7m as _;
+// (gust_armv7m_mpu); naming the crate links it.
+use gust_armv7m_mpu as _;
 
 /// Init-time platform check (contract item 2): refuse to start unless
 /// `MPU_TYPE.DREGION == REQUIRED_DREGION` — on a 16-region part the verified

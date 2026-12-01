@@ -127,6 +127,7 @@ ports/host/
   posix/          Linux + macOS                                   — new
 ports/arch/
   armv7m/         context switch, PMSAv7 MPU (M3, M4, M7)         — extracted from gust
+    mpu/          PMSAv7 MPU writes (its own crate: links without the MMIO bridge)
   armv8m/         PMSAv8 (M33)                                    — later
   riscv32/        PMP (ESP32-C3)                                  — later
 targets/          AADL: cores, SoCs, boards → generated/          — moved (step 2a)
@@ -154,6 +155,10 @@ markers) and the committed Renode fixtures at once, under a 2-PR CI ceiling. So:
    `mmio_read32`/`mmio_write32` are defined in 19 gust binaries, a UART `tx` in 13, `mpu_write` in 9,
    and 48 carry their own semihosting exit. This step moves that into `ports/host/baremetal` (boot,
    exit, fault entry) and `ports/arch/armv7m` (MMIO, barriers, MPU writes), and the binaries call it.
+   The arch port is two crates, because rustc links per crate: `ports/arch/armv7m` (the
+   `gust:hal/mmio` bridge) and `ports/arch/armv7m/mpu` (`mpu_write`), so a binary that supplies
+   its own `read32`/`write32` still links the shared `mpu_write`. The 9 binaries that had a copy now
+   link the one in `ports/arch/armv7m/mpu`.
    Oracle: build all native gust binaries before and after and compare their `.text` sections; every
    difference is either zero or explained. The Renode cycle gates must keep their recorded values
    (e.g. control `0x162CB6`). The committed synth objects come from the wasm side, which this step

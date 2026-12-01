@@ -81,6 +81,7 @@ dependencies = [
  "cortex-m-semihosting",
  "gale",
  "gust-armv7m",
+ "gust-armv7m-mpu",
  "gust-baremetal",
  "kiln-async",
  "panic-halt",
@@ -88,6 +89,10 @@ dependencies = [
 
 [[package]]
 name = "gust-armv7m"
+version = "0.1.0"
+
+[[package]]
+name = "gust-armv7m-mpu"
 version = "0.1.0"
 dependencies = [
  "cortex-m",

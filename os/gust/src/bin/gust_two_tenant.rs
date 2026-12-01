@@ -169,8 +169,8 @@ static mut GLOBALS: [u8; 256] = [0; 256];
 fn out(p: *mut u32, v: u32) { unsafe { write_volatile(p, v) } }
 
 // The verified core's `mpu_write` seam: the ARMv7-M port supplies it
-// (gust_armv7m::mpu); naming the crate links it.
-use gust_armv7m as _;
+// (gust_armv7m_mpu); naming the crate links it.
+use gust_armv7m_mpu as _;
 
 /// Any fault after the escape is issued means the MPU contained it.
 macro_rules! contained {
