@@ -25,6 +25,15 @@ on:
       - "os/gust-hosted/**"
       - "os/gust-verdict/**"
       - "tools/xtask/**"
+      # The runner builds the root gale crate, whose lib is plain/src: the switch
+      # under test is plain/src/mpu_switch.rs (src/ is its verified source).
+      - "plain/src/**"
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".cargo/config.toml"
+      # The bare-metal image the hosted runner mirrors.
+      - "os/gust/src/bin/gust_two_tenant.rs"
       - ".github/workflows/gust-hosted.yml"
   pull_request:
     branches: [main]
@@ -33,6 +42,15 @@ on:
       - "os/gust-hosted/**"
       - "os/gust-verdict/**"
       - "tools/xtask/**"
+      # The runner builds the root gale crate, whose lib is plain/src: the switch
+      # under test is plain/src/mpu_switch.rs (src/ is its verified source).
+      - "plain/src/**"
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".cargo/config.toml"
+      # The bare-metal image the hosted runner mirrors.
+      - "os/gust/src/bin/gust_two_tenant.rs"
       - ".github/workflows/gust-hosted.yml"
 
 permissions:
