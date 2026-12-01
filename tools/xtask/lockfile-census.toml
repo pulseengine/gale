@@ -20,7 +20,7 @@
 [[lockfree]]
 manifest = "ports/arch/armv7m/Cargo.toml"
 issue = "#534"
-reason = "A dependency-free library linked only as a path dependency of os/gust, whose committed os/gust/Cargo.lock resolves it. Never built on its own."
+reason = "A library linked only as a path dependency of os/gust, whose committed os/gust/Cargo.lock resolves it and its two dependencies (gale, cortex-m). Never built on its own."
 
 [[lockfree]]
 manifest = "ports/host/baremetal/Cargo.toml"

@@ -2,9 +2,15 @@
 name = "gust-armv7m"
 version = "0.1.0"
 edition = "2021"
-description = "ARMv7-M port layer for gust: the gust:hal/mmio bridge (read32/write32) every dissolved driver links against."
+description = "ARMv7-M port layer for gust: the gust:hal/mmio bridge (read32/write32) every dissolved driver links against, and the platform side of the verified core's mpu_write seam."
 license = "Apache-2.0"
 publish = false
 
 [lib]
 path = "src/lib.rs"
+
+[dependencies]
+# mpu_write implements gale::mpu_switch's seam and takes its MPU_CTRL_ID from there.
+gale = { path = "../../.." }
+# DSB/ISB after an MPU_CTRL write (seam contract item 1), as the copies used.
+cortex-m = "0.7"

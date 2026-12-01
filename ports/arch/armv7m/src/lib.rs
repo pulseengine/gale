@@ -4,12 +4,15 @@
 //! undefined symbols named after the interface FIELDS, `read32` and `write32` (not the
 //! older `mmio_*` extern names), and the binary that links the object supplies them.
 //! Until this crate existed, 19 gust binaries each carried their own copy of the same
-//! two functions; they now link this one.
+//! two functions; they now link this one. The `mpu` module is the platform side of the
+//! verified core's `mpu_write` seam, likewise once copied into nine binaries.
 //!
 //! A binary that links a dissolved driver must name this crate (`use gust_armv7m as _;`)
 //! so rustc links it: an unreferenced dependency is not linked, and the object's
 //! `read32`/`write32` would then be undefined at link time.
 #![no_std]
+
+pub mod mpu;
 
 use core::ptr::{read_volatile, write_volatile};
 

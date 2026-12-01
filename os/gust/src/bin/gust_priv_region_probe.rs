@@ -80,25 +80,9 @@ static mut READ_BACK: u32 = 0;
 /// MemManage is unexpected and fails the probe from inside the handler.
 static mut RESUME_PC: u32 = 0;
 
-/// The verified core's trusted `mpu_write` seam. Contract item 1: DSB+ISB after
-/// every MPU_CTRL write, so the proven ordering (P4a/P4b) reaches hardware.
-#[no_mangle]
-pub extern "C" fn mpu_write(rnr: u32, rbar: u32, rasr: u32) {
-    const MPU_RNR: *mut u32 = 0xE000_ED98 as *mut u32;
-    const MPU_RBAR: *mut u32 = 0xE000_ED9C as *mut u32;
-    const MPU_RASR: *mut u32 = 0xE000_EDA0 as *mut u32;
-    unsafe {
-        if rnr == gale::mpu_switch::MPU_CTRL_ID {
-            write_volatile(MPU_CTRL, rasr);
-            cortex_m::asm::dsb();
-            cortex_m::asm::isb();
-        } else {
-            write_volatile(MPU_RNR, rnr);
-            write_volatile(MPU_RBAR, rbar);
-            write_volatile(MPU_RASR, rasr);
-        }
-    }
-}
+// The verified core's `mpu_write` seam: the ARMv7-M port supplies it
+// (gust_armv7m::mpu); naming the crate links it.
+use gust_armv7m as _;
 
 // Naked MemManage handler: on entry MSP points at the hardware-stacked frame
 // {r0,r1,r2,r3,r12,lr,pc,xpsr}. Hand that pointer to the Rust recorder, which

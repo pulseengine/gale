@@ -44,8 +44,6 @@ const MPU_RBAR: *mut u32 = 0xE000_ED9C as *mut u32;
 const MPU_RASR: *mut u32 = 0xE000_EDA0 as *mut u32;
 const SHCSR: *mut u32 = 0xE000_ED24 as *mut u32;
 
-const MPU_CTRL_ID: u32 = 0xFFFF_FFFF;
-
 /// The estimator partition's id in ITS OWN core-local table.
 const EST_PART: u32 = 0;
 
@@ -128,23 +126,9 @@ macro_rules! fail {
     }};
 }
 
-// ---------------------------------------------------------------------------
-// The `mpu_write` trusted-seam bridge (same contract as the core-0 image).
-// ---------------------------------------------------------------------------
-#[no_mangle]
-pub extern "C" fn mpu_write(rnr: u32, rbar: u32, rasr: u32) {
-    unsafe {
-        if rnr == MPU_CTRL_ID {
-            write_volatile(MPU_CTRL, rasr);
-            cortex_m::asm::dsb();
-            cortex_m::asm::isb();
-        } else {
-            write_volatile(MPU_RNR, rnr);
-            write_volatile(MPU_RBAR, rbar);
-            write_volatile(MPU_RASR, rasr);
-        }
-    }
-}
+// The verified core's `mpu_write` seam: the ARMv7-M port supplies it
+// (gust_armv7m::mpu); naming the crate links it.
+use gust_armv7m as _;
 
 // ---------------------------------------------------------------------------
 // Faults: nothing may fault here — any exception is a demo failure.

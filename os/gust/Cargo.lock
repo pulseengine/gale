@@ -89,6 +89,10 @@ dependencies = [
 [[package]]
 name = "gust-armv7m"
 version = "0.1.0"
+dependencies = [
+ "cortex-m",
+ "gale",
+]
 
 [[package]]
 name = "gust-baremetal"

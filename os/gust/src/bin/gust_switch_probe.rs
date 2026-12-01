@@ -89,13 +89,9 @@ const MPU_TYPE: *mut u32 = 0xE000_ED90 as *mut u32;
 const MPU_CTRL: *mut u32 = 0xE000_ED94 as *mut u32;
 const MPU_RNR: *mut u32 = 0xE000_ED98 as *mut u32;
 const MPU_RBAR: *mut u32 = 0xE000_ED9C as *mut u32;
-const MPU_RASR: *mut u32 = 0xE000_EDA0 as *mut u32;
 const SHCSR: *mut u32 = 0xE000_ED24 as *mut u32;
 const CFSR: *mut u32 = 0xE000_ED28 as *mut u32;
 const MMFAR: *mut u32 = 0xE000_ED34 as *mut u32;
-
-/// Sentinel the verified core uses for MPU_CTRL writes (mpu_switch::MPU_CTRL_ID).
-const MPU_CTRL_ID: u32 = 0xFFFF_FFFF;
 
 /// Number of partitions the demo schedules (windows map P0->P1->P2->P0).
 const N_PARTS: usize = 3;
@@ -159,31 +155,9 @@ macro_rules! fail {
     }};
 }
 
-// ---------------------------------------------------------------------------
-// The `mpu_write` trusted-seam bridge — the only path through which the verified
-// core PROGRAMS region registers (RBAR/RASR/MPU_CTRL enable), exactly per the
-// seam's platform contract in src/mpu_switch.rs. (The probe also writes MPU_RNR
-// as a readback selector in ctx_resume, and MPU_CTRL:=0 on a fail path — neither
-// programs a region.)
-// ---------------------------------------------------------------------------
-
-/// Platform implementation of the verified core's trusted extern seam.
-/// `rnr == MPU_CTRL_ID` → MPU_CTRL := rasr, then DSB+ISB (contract item 1);
-/// otherwise RNR := rnr, RBAR := rbar, RASR := rasr.
-#[no_mangle]
-pub extern "C" fn mpu_write(rnr: u32, rbar: u32, rasr: u32) {
-    unsafe {
-        if rnr == MPU_CTRL_ID {
-            write_volatile(MPU_CTRL, rasr);
-            cortex_m::asm::dsb();
-            cortex_m::asm::isb();
-        } else {
-            write_volatile(MPU_RNR, rnr);
-            write_volatile(MPU_RBAR, rbar);
-            write_volatile(MPU_RASR, rasr);
-        }
-    }
-}
+// The verified core's `mpu_write` seam: the ARMv7-M port supplies it
+// (gust_armv7m::mpu); naming the crate links it.
+use gust_armv7m as _;
 
 // ---------------------------------------------------------------------------
 // The partition_switch trusted seams (ctx_save / region_swap / ctx_resume) —

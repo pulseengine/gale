@@ -30,38 +30,18 @@
 use core::ptr::{read_volatile, write_volatile};
 use cortex_m_rt::{entry, exception, ExceptionFrame};
 use cortex_m_semihosting::{debug, hprintln};
-use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, MPU_CTRL_ID, REQUIRED_DREGION};
+use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, REQUIRED_DREGION};
 use panic_halt as _;
 
 const MPU_TYPE: *mut u32 = 0xE000_ED90 as *mut u32;
 const MPU_CTRL: *mut u32 = 0xE000_ED94 as *mut u32;
-const MPU_RNR: *mut u32 = 0xE000_ED98 as *mut u32;
-const MPU_RBAR: *mut u32 = 0xE000_ED9C as *mut u32;
-const MPU_RASR: *mut u32 = 0xE000_EDA0 as *mut u32;
 const SHCSR: *mut u32 = 0xE000_ED24 as *mut u32;
 
-/// Platform implementation of the verified core's trusted `mpu_write` seam,
-/// identical to gust_iso_fault_probe's and carrying the same contract item 1
-/// (DSB+ISB after every MPU_CTRL write, so the proven ordering reaches hardware).
-///
-/// That this probe would not LINK without it is the point REQ-OS-MPUSHIP-001
-/// makes to a downstream: the verified core ships with exactly one undefined
-/// symbol, and every consumer must supply it. `rust-lld: error: undefined symbol:
-/// mpu_write` is the embedder obligation stated by the linker.
-#[no_mangle]
-pub extern "C" fn mpu_write(rnr: u32, rbar: u32, rasr: u32) {
-    unsafe {
-        if rnr == MPU_CTRL_ID {
-            write_volatile(MPU_CTRL, rasr);
-            cortex_m::asm::dsb();
-            cortex_m::asm::isb();
-        } else {
-            write_volatile(MPU_RNR, rnr);
-            write_volatile(MPU_RBAR, rbar);
-            write_volatile(MPU_RASR, rasr);
-        }
-    }
-}
+// The verified core's `mpu_write` seam: the ARMv7-M port supplies it
+// (gust_armv7m::mpu); naming the crate links it. That this probe would not LINK
+// without it is the point REQ-OS-MPUSHIP-001 makes to a downstream: the verified
+// core ships with exactly one undefined symbol, and every consumer must supply it.
+use gust_armv7m as _;
 
 // The shared-bench boards (gale#397) take their memory map from the GENERATED target
 // constants — measured on each board — instead of a hand-written per-board cfg arm.
