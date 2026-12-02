@@ -16,7 +16,8 @@
 #![no_main]
 use cortex_m::peripheral::{Peripherals, DWT};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // native (LLVM) Q8 mixer — identical source to gust_codegen_bench / the dissolved.
@@ -85,6 +86,6 @@ fn main() -> ! {
     let _ = hprintln!("silicon_bench,ratio_x1000,,{}", ratio);
     let _ = hprintln!("silicon_bench: done");
 
-    debug::exit(if mismatch == 0 { debug::EXIT_SUCCESS } else { debug::EXIT_FAILURE });
+    exit::exit(if mismatch == 0 { exit::SUCCESS } else { exit::FAILURE });
     loop {}
 }

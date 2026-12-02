@@ -13,7 +13,7 @@
 # The gate FAILS on a listing that is malformed, duplicated, or STALE (the
 # manifest gained a lock, or is no longer tracked): the ledger only shrinks.
 #
-# Decided 2026-11-20 on evidence: none of the six crates below is built by any
+# Decided 2026-11-20 on evidence: none of the seven crates below is built by any
 # workflow in .github/, nor by any script a workflow runs (checked against every
 # `bash *.sh` a workflow invokes, transitively, and the xtask gates).
 
@@ -23,9 +23,14 @@ issue = "#534"
 reason = "A dependency-free library linked only as a path dependency of os/gust, whose committed os/gust/Cargo.lock resolves it. Never built on its own."
 
 [[lockfree]]
+manifest = "ports/arch/armv7m/mpu/Cargo.toml"
+issue = "#534"
+reason = "A library linked only as a path dependency of os/gust, whose committed os/gust/Cargo.lock resolves it and its two dependencies (gale, cortex-m). Never built on its own."
+
+[[lockfree]]
 manifest = "ports/host/baremetal/Cargo.toml"
 issue = "#534"
-reason = "A dependency-free library linked only as a path dependency of os/gust, whose committed os/gust/Cargo.lock resolves it. Never built on its own."
+reason = "A library linked only as a path dependency of os/gust, whose committed os/gust/Cargo.lock resolves it and its one dependency (cortex-m-semihosting). Never built on its own."
 
 [[lockfree]]
 manifest = "docs/research/sem-full-rust-poc/Cargo.toml"

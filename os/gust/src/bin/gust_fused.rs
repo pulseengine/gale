@@ -19,7 +19,8 @@
 #![no_std]
 #![no_main]
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 extern "C" {
@@ -39,10 +40,10 @@ fn main() -> ! {
     // 53 = take(0,true)=would-block(1) | give(0,3,false)=increment(1)<<2
     //      | put(0,4,4,_,true)=full(3)<<4 — identical to the wasmtime run-demo().
     let _ = hprintln!("gust-fused: run-demo() = {} (expect 53)", r);
-    debug::exit(if r == 53 {
-        debug::EXIT_SUCCESS
+    exit::exit(if r == 53 {
+        exit::SUCCESS
     } else {
-        debug::EXIT_FAILURE
+        exit::FAILURE
     });
     loop {}
 }

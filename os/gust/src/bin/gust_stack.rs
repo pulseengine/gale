@@ -15,7 +15,8 @@
 #![no_main]
 use core::sync::atomic::{AtomicU32, Ordering};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use kiln_async::{SchedConfig, Scheduler, TaskOutcome};
 use panic_halt as _;
 
@@ -64,10 +65,10 @@ fn main() -> ! {
     let _ = hprintln!(
         "gust-stack: the verified gale CM composition ran on the kiln/gust stack (dissolved to native, no runtime)"
     );
-    debug::exit(if last == 53 && bad == 0 {
-        debug::EXIT_SUCCESS
+    exit::exit(if last == 53 && bad == 0 {
+        exit::SUCCESS
     } else {
-        debug::EXIT_FAILURE
+        exit::FAILURE
     });
     loop {}
 }

@@ -9,7 +9,8 @@
 #![no_main]
 use core::ptr::addr_of_mut;
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // RAM-backed peripheral store: every driver register access routes here, indexed
@@ -91,7 +92,7 @@ fn main() -> ! {
 
     // keep MEM live so the linker can't drop the bridge store.
     let _ = unsafe { addr_of_mut!(MEM) };
-    if ok { hprintln!("breadth-probe ALL OK: 4 drivers live from one fused .o"); debug::exit(debug::EXIT_SUCCESS); }
-    else { debug::exit(debug::EXIT_FAILURE); }
+    if ok { hprintln!("breadth-probe ALL OK: 4 drivers live from one fused .o"); exit::exit(exit::SUCCESS); }
+    else { exit::exit(exit::FAILURE); }
     loop {}
 }

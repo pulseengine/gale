@@ -44,7 +44,8 @@
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 use core::sync::atomic::{compiler_fence, Ordering};
 use cortex_m_rt::{entry, exception};
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, REQUIRED_DREGION};
 use panic_halt as _;
 
@@ -53,41 +54,16 @@ use panic_halt as _;
 // ---------------------------------------------------------------------------
 const MPU_TYPE: *mut u32 = 0xE000_ED90 as *mut u32;
 const MPU_CTRL: *mut u32 = 0xE000_ED94 as *mut u32;
-const MPU_RNR: *mut u32 = 0xE000_ED98 as *mut u32;
-const MPU_RBAR: *mut u32 = 0xE000_ED9C as *mut u32;
-const MPU_RASR: *mut u32 = 0xE000_EDA0 as *mut u32;
 const SHCSR: *mut u32 = 0xE000_ED24 as *mut u32;
 const CFSR: *mut u32 = 0xE000_ED28 as *mut u32;
 const MMFAR: *mut u32 = 0xE000_ED34 as *mut u32;
 
-/// Sentinel the verified core uses for MPU_CTRL writes (mpu_switch::MPU_CTRL_ID).
-const MPU_CTRL_ID: u32 = 0xFFFF_FFFF;
-
 /// Physically-backed SRAM word partition 0's table grants to nobody.
 const DENIED_ADDR: u32 = 0x2000_8000;
 
-// ---------------------------------------------------------------------------
-// The `mpu_write` trusted-seam bridge — the ONLY register-store path, exactly
-// per the seam's platform contract in src/mpu_switch.rs.
-// ---------------------------------------------------------------------------
-
-/// Platform implementation of the verified core's trusted extern seam.
-/// `rnr == MPU_CTRL_ID` → MPU_CTRL := rasr, then DSB+ISB (contract item 1);
-/// otherwise RNR := rnr, RBAR := rbar, RASR := rasr.
-#[no_mangle]
-pub extern "C" fn mpu_write(rnr: u32, rbar: u32, rasr: u32) {
-    unsafe {
-        if rnr == MPU_CTRL_ID {
-            write_volatile(MPU_CTRL, rasr);
-            cortex_m::asm::dsb();
-            cortex_m::asm::isb();
-        } else {
-            write_volatile(MPU_RNR, rnr);
-            write_volatile(MPU_RBAR, rbar);
-            write_volatile(MPU_RASR, rasr);
-        }
-    }
-}
+// The verified core's `mpu_write` seam: the ARMv7-M port supplies it
+// (gust_armv7m_mpu); naming the crate links it.
+use gust_armv7m_mpu as _;
 
 /// Init-time platform check (contract item 2): refuse to start unless
 /// `MPU_TYPE.DREGION == REQUIRED_DREGION` — on a 16-region part the verified
@@ -100,7 +76,7 @@ fn mpu_bridge_init_check() {
             dregion,
             REQUIRED_DREGION
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 }
 
@@ -156,7 +132,7 @@ extern "C" fn iso_memmanage(frame: *mut u32) {
                 cfsr,
                 mmfar
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
             loop {}
         }
         write_volatile(addr_of_mut!(RESUME_PC), 0);
@@ -181,7 +157,7 @@ unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
         unsafe { read_volatile(CFSR) },
         unsafe { read_volatile(MMFAR) }
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }
 
@@ -207,7 +183,7 @@ extern "C" fn denied_write_faulted() -> ! {
             mmfar,
             cfsr
         );
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "gust-iso-fault-probe FAIL: fault recorded but wrong shape (inside_ok={} faults={} MMFAR={:#010x} want {:#010x} CFSR={:#010x})",
@@ -217,7 +193,7 @@ extern "C" fn denied_write_faulted() -> ! {
             DENIED_ADDR,
             cfsr
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }
@@ -287,7 +263,7 @@ fn main() -> ! {
             ctrl,
             MPU_CTRL_ENABLE
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 
     unsafe {
@@ -295,7 +271,7 @@ fn main() -> ! {
         write_volatile(addr_of_mut!(INSIDE_OK), 1);
         if read_volatile(addr_of!(INSIDE_OK)) != 1 {
             hprintln!("gust-iso-fault-probe FAIL: inside-write did not land");
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
         }
 
         // Direction 2: arm the resume continuation, then write the denied
@@ -318,6 +294,6 @@ fn main() -> ! {
         "gust-iso-fault-probe FAIL: write to denied {:#010x} fell through — MPU not enforcing",
         DENIED_ADDR
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }

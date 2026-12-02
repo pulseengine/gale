@@ -25,7 +25,8 @@
 #![no_main]
 use core::ptr::{addr_of_mut, read_volatile, write_volatile};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // gust:hal/mmio bridge (read32/write32): linked from ports/arch/armv7m (rework step 3).
@@ -213,9 +214,9 @@ fn main() -> ! {
 
     if ok {
         hprintln!("dac-probe ALL OK");
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }

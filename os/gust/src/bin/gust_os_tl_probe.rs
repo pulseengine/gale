@@ -14,7 +14,8 @@
 #![no_main]
 use core::ptr::addr_of_mut;
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 const UART_DR: u32 = 0x4001_3804; // USART1 data register (via gust:hal/mmio)
@@ -72,13 +73,13 @@ fn main() -> ! {
     let log_ok = len == want.len() && &captured[..len] == want;
     if log_ok && r == 0xA {
         hprintln!("gust-os-tl-probe OK: log==\"gust:os up\\n\", run()=0xA");
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "gust-os-tl-probe FAIL: log_len={} log_bytes={:?} run()={:#x} (want log==\"gust:os up\\n\" and 0xA)",
             len, &captured[..len], r
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }

@@ -26,7 +26,8 @@
 #![no_main]
 use core::ptr::{read_volatile, write_volatile};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // ── the four trusted seams ──────────────────────────────────────────────────────
@@ -246,10 +247,10 @@ fn main() -> ! {
         let failed = core::ptr::read_volatile(&raw const FAILED);
         if failed == 0 {
             hprintln!("iso-probe: ALL CHECKS PASSED");
-            debug::exit(debug::EXIT_SUCCESS);
+            exit::exit(exit::SUCCESS);
         } else {
             hprintln!("iso-probe: {} CHECK(S) FAILED", failed);
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
         }
     }
     loop {

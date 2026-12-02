@@ -34,7 +34,8 @@
 #![no_main]
 
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use cortex_m_rt::entry;
 use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, REQUIRED_DREGION};
 #[cfg(feature = "priv-private")]
@@ -80,25 +81,9 @@ static mut READ_BACK: u32 = 0;
 /// MemManage is unexpected and fails the probe from inside the handler.
 static mut RESUME_PC: u32 = 0;
 
-/// The verified core's trusted `mpu_write` seam. Contract item 1: DSB+ISB after
-/// every MPU_CTRL write, so the proven ordering (P4a/P4b) reaches hardware.
-#[no_mangle]
-pub extern "C" fn mpu_write(rnr: u32, rbar: u32, rasr: u32) {
-    const MPU_RNR: *mut u32 = 0xE000_ED98 as *mut u32;
-    const MPU_RBAR: *mut u32 = 0xE000_ED9C as *mut u32;
-    const MPU_RASR: *mut u32 = 0xE000_EDA0 as *mut u32;
-    unsafe {
-        if rnr == gale::mpu_switch::MPU_CTRL_ID {
-            write_volatile(MPU_CTRL, rasr);
-            cortex_m::asm::dsb();
-            cortex_m::asm::isb();
-        } else {
-            write_volatile(MPU_RNR, rnr);
-            write_volatile(MPU_RBAR, rbar);
-            write_volatile(MPU_RASR, rasr);
-        }
-    }
-}
+// The verified core's `mpu_write` seam: the ARMv7-M port supplies it
+// (gust_armv7m_mpu); naming the crate links it.
+use gust_armv7m_mpu as _;
 
 // Naked MemManage handler: on entry MSP points at the hardware-stacked frame
 // {r0,r1,r2,r3,r12,lr,pc,xpsr}. Hand that pointer to the Rust recorder, which
@@ -144,7 +129,7 @@ extern "C" fn priv_memmanage(frame: *mut u32) {
                 cfsr,
                 mmfar
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
             loop {}
         }
         write_volatile(addr_of_mut!(RESUME_PC), 0);
@@ -204,7 +189,7 @@ fn main() -> ! {
                 "gust-priv-region-probe FAIL({}): MPU_TYPE.DREGION={} — the model is proven for {}",
                 arm, dregion, REQUIRED_DREGION
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
             loop {}
         }
 
@@ -239,7 +224,7 @@ fn main() -> ! {
             "gust-priv-region-probe FAIL({}): builder rejected a grant (code={} ram={} target={}) — the experiment never ran",
             arm, ok_code, ok_ram, ok_tgt
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
 
@@ -249,7 +234,7 @@ fn main() -> ! {
     let ctrl = unsafe { read_volatile(MPU_CTRL) };
     if ctrl & MPU_CTRL_ENABLE == 0 {
         hprintln!("gust-priv-region-probe FAIL({}): MPU_CTRL={:#x} — not enabled", arm, ctrl);
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
 
@@ -286,13 +271,13 @@ fn main() -> ! {
                 "gust-priv-region-probe OK(private): unprivileged read of a UNPRIV_NONE region FAULTED — MemManage at {:#010x}, CFSR={:#010x}, read-back {:#010x} (unwritten)",
                 mmfar, cfsr, got
             );
-            debug::exit(debug::EXIT_SUCCESS);
+            exit::exit(exit::SUCCESS);
         } else {
             hprintln!(
                 "gust-priv-region-probe FAIL(private): want exactly 1 MemManage with MMARVALID and MMFAR={:#010x}; got faults={} CFSR={:#010x} MMFAR={:#010x} read-back={:#010x}",
                 TARGET_BASE, faults, cfsr, mmfar, got
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
         }
     }
 
@@ -303,13 +288,13 @@ fn main() -> ! {
                 "gust-priv-region-probe OK(shared): unprivileged read of the SAME region marked UNPRIV_SAME SUCCEEDED — got {:#010x}, 0 faults. This is the control: the private arm's fault is the permission, not the mapping.",
                 got
             );
-            debug::exit(debug::EXIT_SUCCESS);
+            exit::exit(exit::SUCCESS);
         } else {
             hprintln!(
                 "gust-priv-region-probe FAIL(shared): want 0 faults and {:#010x}; got faults={} value={:#010x} CFSR={:#010x} MMFAR={:#010x}",
                 MAGIC, faults, got, cfsr, mmfar
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
         }
     }
 

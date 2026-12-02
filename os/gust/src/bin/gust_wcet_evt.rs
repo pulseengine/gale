@@ -94,7 +94,8 @@
 use core::hint::black_box;
 use core::ptr::{addr_of, read_volatile, write_volatile};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 #[cfg(not(feature = "target-f100"))]
@@ -372,7 +373,7 @@ fn main() -> ! {
             bad,
             NIN
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
     let _ = hprintln!("# correctness: deadline==now+ticks, elapsed==now>=deadline over {} pairs — IDENTICAL ok", NIN);
@@ -403,7 +404,7 @@ fn main() -> ! {
             unsafe { read_volatile(DWT_CTRL as *const u32) },
             cyc()
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }
 
@@ -472,6 +473,6 @@ fn main() -> ! {
     }
     let _ = hprintln!("WCET-EVT DONE");
 
-    debug::exit(debug::EXIT_SUCCESS);
+    exit::exit(exit::SUCCESS);
     loop {}
 }

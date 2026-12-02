@@ -7,7 +7,8 @@
 #![no_std]
 #![no_main]
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // The whole TCB the gust:os/time node needs: one mmio read atom (the timer CNT).
@@ -51,10 +52,10 @@ fn main() -> ! {
     let used = window.iter().any(|b| *b != 0);
     if r == 0xA && used {
         hprintln!("gust-os-probe OK: app ran on gust:os/time (run()={:#x}, data window {:02x?})", r, &window[8..16]);
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!("gust-os-probe FAIL: run()={:#x} (want 0xA), data window used={}", r, used);
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }

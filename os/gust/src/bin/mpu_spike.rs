@@ -15,7 +15,8 @@
 
 use core::ptr::{read_volatile, write_volatile};
 use cortex_m_rt::{entry, exception};
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 const MPU_TYPE: *mut u32 = 0xE000_ED90 as *mut u32;
@@ -51,7 +52,7 @@ fn MemoryManagement() {
             cfsr,
             mmfar
         );
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "mpu-spike FAIL: unexpected MemManage (inside_ok={} CFSR={:#010x} MMFAR={:#010x})",
@@ -59,7 +60,7 @@ fn MemoryManagement() {
             cfsr,
             mmfar
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }
@@ -77,7 +78,7 @@ unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
         unsafe { read_volatile(CFSR) },
         unsafe { read_volatile(MMFAR) }
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }
 
@@ -93,7 +94,7 @@ fn main() -> ! {
     let dregion = (unsafe { read_volatile(MPU_TYPE) } >> 8) & 0xFF;
     if dregion != 8 {
         hprintln!("mpu-spike FAIL: MPU_TYPE.DREGION={} (want 8) -> no usable MPU on this qemu machine", dregion);
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     unsafe {
         // Enable the MemManage fault (else it escalates to HardFault).
@@ -131,7 +132,7 @@ fn main() -> ! {
         if !read_volatile(&INSIDE_OK as *const bool) {
             write_volatile(MPU_CTRL, 0);
             hprintln!("mpu-spike FAIL: inside-write did not land");
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
         }
 
         // Direction 2: write into the physically-backed but ungranted hole.
@@ -143,6 +144,6 @@ fn main() -> ! {
         cortex_m::asm::isb();
     }
     hprintln!("mpu-spike FAIL: denied write FELL THROUGH -> qemu does NOT enforce the v7-M MPU on this machine");
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }

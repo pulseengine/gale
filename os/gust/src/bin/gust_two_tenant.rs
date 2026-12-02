@@ -26,7 +26,7 @@
 
 use core::ptr::{read_volatile, write_volatile};
 use cortex_m_rt::{entry, exception, ExceptionFrame};
-use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, MPU_CTRL_ID, REQUIRED_DREGION};
+use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, REQUIRED_DREGION};
 use panic_halt as _;
 
 // ---- synth's region table (#1145). SHN_ABS symbols: the ADDRESS is the value. ----
@@ -79,7 +79,6 @@ unsafe extern "C" {
 const MPU_TYPE: *mut u32 = 0xE000_ED90 as *mut u32;
 const MPU_CTRL: *mut u32 = 0xE000_ED94 as *mut u32;
 const MPU_RNR: *mut u32 = 0xE000_ED98 as *mut u32;
-const MPU_RBAR: *mut u32 = 0xE000_ED9C as *mut u32;
 const MPU_RASR: *mut u32 = 0xE000_EDA0 as *mut u32;
 const SHCSR: *mut u32 = 0xE000_ED24 as *mut u32;
 
@@ -169,21 +168,9 @@ static mut GLOBALS: [u8; 256] = [0; 256];
 
 fn out(p: *mut u32, v: u32) { unsafe { write_volatile(p, v) } }
 
-/// The verified core's trusted seam, per its documented platform contract.
-#[unsafe(no_mangle)]
-pub extern "C" fn mpu_write(rnr: u32, rbar: u32, rasr: u32) {
-    unsafe {
-        if rnr == MPU_CTRL_ID {
-            write_volatile(MPU_CTRL, rasr);
-            cortex_m::asm::dsb();
-            cortex_m::asm::isb();
-        } else {
-            write_volatile(MPU_RNR, rnr);
-            write_volatile(MPU_RBAR, rbar);
-            write_volatile(MPU_RASR, rasr);
-        }
-    }
-}
+// The verified core's `mpu_write` seam: the ARMv7-M port supplies it
+// (gust_armv7m_mpu); naming the crate links it.
+use gust_armv7m_mpu as _;
 
 /// Any fault after the escape is issued means the MPU contained it.
 macro_rules! contained {

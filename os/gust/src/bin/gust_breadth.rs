@@ -10,7 +10,7 @@
 #![no_main]
 use core::ptr::{read_volatile, write_volatile};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::debug;
+use gust_baremetal::exit;
 #[cfg(feature = "target-f100")]
 use cortex_m_semihosting::hprintln;
 use panic_halt as _;
@@ -210,12 +210,12 @@ fn main() -> ! {
                 hprintln!("gust-breadth OK: gpio CRH nibble={:#x}, tim2 PSC={:#x} ARR={:#x} CEN=1, spi1 CR1={:#x} FSM complete, uart TXE cleared by the dissolved write then returned, data window {:02x?} — 4 dissolved drivers on real STM32F100 registers", c, p, a, scr1, &window[12..18]);
             } else {
                 hprintln!("gust-breadth FAIL: {} check(s) failed (gpio CRH nibble={:#x}, tim2 PSC={:#x} ARR={:#x} CR1={:#x}, spi1 CR1={:#x}, uart TXE-cleared-by-driver={} returned={}, data window used={})", fails, c, p, a, cr1, scr1, txe_cleared_by_driver, uart_ok, window_used);
-                debug::exit(debug::EXIT_FAILURE);
+                exit::exit(exit::FAILURE);
                 loop {}
             }
         }
         let _ = fails;
     }
-    debug::exit(debug::EXIT_SUCCESS);
+    exit::exit(exit::SUCCESS);
     loop {}
 }

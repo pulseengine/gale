@@ -17,7 +17,7 @@
 #![no_main]
 use core::ptr::{read_volatile, write_volatile};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::debug;
+use gust_baremetal::exit;
 use panic_halt as _;
 
 // gust:hal/mmio bridge (read32/write32): linked from ports/arch/armv7m (rework step 3).
@@ -179,6 +179,6 @@ fn main() -> ! {
 
         tx(b"dac-gate done\n");
     }
-    debug::exit(debug::EXIT_SUCCESS);
+    exit::exit(exit::SUCCESS);
     loop {}
 }

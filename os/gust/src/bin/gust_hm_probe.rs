@@ -67,14 +67,15 @@
 #![no_main]
 
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use gale::health_monitor::{all_clear, gate_eval, Fault, Hm, HmState, Obs, MAX_RESTARTS};
 use panic_halt as _;
 
 macro_rules! fail {
     ($($t:tt)*) => {{
         hprintln!($($t)*);
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
         loop {}
     }};
 }
@@ -355,6 +356,6 @@ fn main() -> ! {
         STEPS_TO_FAILSAFE,
         STEPS_TO_TRIP
     );
-    debug::exit(debug::EXIT_SUCCESS);
+    exit::exit(exit::SUCCESS);
     loop {}
 }

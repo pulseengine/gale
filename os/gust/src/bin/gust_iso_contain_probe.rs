@@ -35,8 +35,8 @@
 //!
 //! The MPU is programmed EXCLUSIVELY through the verified path
 //! (RegionTable::switch_to_partition → program_partition [P1–P4 proven] →
-//! apply_program → this probe's contract-faithful mpu_write seam: DSB+ISB
-//! after MPU_CTRL writes, init-time MPU_TYPE.DREGION==8 refusal).
+//! apply_program → the ARMv7-M port's mpu_write seam (gust_armv7m_mpu: DSB+ISB
+//! after MPU_CTRL writes); this probe keeps the init-time MPU_TYPE.DREGION==8 refusal).
 //!
 //! Oracle: run() must MemManage-FAULT with the recorded MMFAR ==
 //! __synth_wasm_seg_0+8 (the stale bind, physically denied) and ZERO bytes
@@ -50,7 +50,8 @@
 use core::ptr::{addr_of, addr_of_mut, read_volatile, write_volatile};
 use core::sync::atomic::{compiler_fence, Ordering};
 use cortex_m_rt::{entry, exception};
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use gale::mpu_switch::{RegionTable, MPU_CTRL_ENABLE, REQUIRED_DREGION};
 use panic_halt as _;
 
@@ -59,13 +60,9 @@ use panic_halt as _;
 // ---------------------------------------------------------------------------
 const MPU_TYPE: *mut u32 = 0xE000_ED90 as *mut u32;
 const MPU_CTRL: *mut u32 = 0xE000_ED94 as *mut u32;
-const MPU_RNR: *mut u32 = 0xE000_ED98 as *mut u32;
-const MPU_RBAR: *mut u32 = 0xE000_ED9C as *mut u32;
-const MPU_RASR: *mut u32 = 0xE000_EDA0 as *mut u32;
 const SHCSR: *mut u32 = 0xE000_ED24 as *mut u32;
 const CFSR: *mut u32 = 0xE000_ED28 as *mut u32;
 const MMFAR: *mut u32 = 0xE000_ED34 as *mut u32;
-const MPU_CTRL_ID: u32 = 0xFFFF_FFFF;
 
 /// The MPU guard hole partition 0 grants to NOBODY (physically-backed SRAM).
 const GUARD_START: u32 = 0x2000_8000;
@@ -102,24 +99,10 @@ pub extern "C" fn write32(addr: u32, val: u32) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The `mpu_write` trusted-seam bridge (contract item 1: DSB+ISB after every
-// MPU_CTRL write) — identical to gust_iso_fault_probe's.
-// ---------------------------------------------------------------------------
-#[no_mangle]
-pub extern "C" fn mpu_write(rnr: u32, rbar: u32, rasr: u32) {
-    unsafe {
-        if rnr == MPU_CTRL_ID {
-            write_volatile(MPU_CTRL, rasr);
-            cortex_m::asm::dsb();
-            cortex_m::asm::isb();
-        } else {
-            write_volatile(MPU_RNR, rnr);
-            write_volatile(MPU_RBAR, rbar);
-            write_volatile(MPU_RASR, rasr);
-        }
-    }
-}
+// The verified core's `mpu_write` seam: the ARMv7-M port supplies it
+// (gust_armv7m_mpu); naming the crate links it. Only the MPU crate: this probe
+// supplies its own read32/write32 above, so it does not link gust_armv7m.
+use gust_armv7m_mpu as _;
 
 /// Contract item 2: refuse to start unless MPU_TYPE.DREGION == 8.
 fn mpu_bridge_init_check() {
@@ -130,7 +113,7 @@ fn mpu_bridge_init_check() {
             dregion,
             REQUIRED_DREGION
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 }
 
@@ -172,7 +155,7 @@ extern "C" fn iso_memmanage(frame: *mut u32) {
                 cfsr,
                 mmfar
             );
-            debug::exit(debug::EXIT_FAILURE);
+            exit::exit(exit::FAILURE);
             loop {}
         }
         write_volatile(addr_of_mut!(RESUME_PC), 0);
@@ -195,7 +178,7 @@ unsafe fn HardFault(ef: &cortex_m_rt::ExceptionFrame) -> ! {
         unsafe { read_volatile(CFSR) },
         unsafe { read_volatile(MMFAR) }
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }
 
@@ -245,7 +228,7 @@ extern "C" fn contained() -> ! {
             mmfar,
             cfsr
         );
-        debug::exit(debug::EXIT_SUCCESS);
+        exit::exit(exit::SUCCESS);
     } else {
         hprintln!(
             "gust-iso-contain-probe FAIL: fault recorded but wrong shape (faults={} MMFAR={:#010x} want {:#010x} CFSR={:#010x} log_len={})",
@@ -255,7 +238,7 @@ extern "C" fn contained() -> ! {
             cfsr,
             log_len
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
     loop {}
 }
@@ -304,7 +287,7 @@ fn main() -> ! {
             seg2,
             string_ok
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 
     // Partition 0 — the same deny-by-default map as gust_iso_fault_probe,
@@ -334,7 +317,7 @@ fn main() -> ! {
             ctrl,
             MPU_CTRL_ENABLE
         );
-        debug::exit(debug::EXIT_FAILURE);
+        exit::exit(exit::FAILURE);
     }
 
     // Arm the containment continuation and run the miscompiled tenant.
@@ -358,6 +341,6 @@ fn main() -> ! {
         len,
         &captured[..len]
     );
-    debug::exit(debug::EXIT_FAILURE);
+    exit::exit(exit::FAILURE);
     loop {}
 }

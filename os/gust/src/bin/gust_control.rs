@@ -13,7 +13,8 @@
 #![no_main]
 use core::sync::atomic::{AtomicU32, Ordering};
 use cortex_m_rt::entry;
-use cortex_m_semihosting::{debug, hprintln};
+use cortex_m_semihosting::hprintln;
+use gust_baremetal::exit;
 use kiln_async::{SchedConfig, Scheduler, TaskOutcome};
 use panic_halt as _;
 
@@ -98,6 +99,6 @@ fn main() -> ! {
             (known >> 16) as i16, known & 0xFFFF, (WANT >> 16) as i16, WANT & 0xFFFF
         );
     }
-    debug::exit(if ok { debug::EXIT_SUCCESS } else { debug::EXIT_FAILURE });
+    exit::exit(if ok { exit::SUCCESS } else { exit::FAILURE });
     loop {}
 }
