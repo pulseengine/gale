@@ -29,10 +29,12 @@ assumes = [
 
 [fault_pair]
 # The same stray write as the hosted pair, on the bare-metal image
-# (os/gust/src/bin/gust_two_tenant.rs). Its Renode reference is lane L0 and is
-# not recorded in the tree yet, so this pair is declared but not shown here.
+# (os/gust/src/bin/gust_two_tenant.rs). Its Renode reference is recorded
+# (os/gust/renode-test/two_tenant.expected) and gust-renode.yml holds both arms
+# to it, but that check does not yet write a result file in the shape this gate
+# reads, so the pair stays "pending" here until it does.
 gate = "renode two-tenant"
-command = "gust_two_tenant on Renode, both arms (reference not recorded yet: step 4, lane L0)"
+command = "cargo xtask check renode-two-tenant (both arms against two_tenant.expected)"
 on = "0x600d1145"
 off = "0xbadd1145"
 evidence = "pending"
