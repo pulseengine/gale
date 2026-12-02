@@ -245,3 +245,31 @@ renode_test(
     },
 )
 
+
+# REQ-OS-MPU-001's kill-criterion, both arms (step 4, the Renode reference). The same
+# gust_two_tenant source: tenant A (unprivileged) writes at tenant B's base. Regions
+# programmed by the verified switch_to_partition -> the write faults (CONTAINED); feature
+# `no-regions` -> it lands in B (ESCAPED). Both images are built by
+# `cargo xtask renode-two-tenant build` from the pinned synth. The robot only records
+# REPORT; `cargo xtask renode-two-tenant check` holds the record to two_tenant.expected.
+renode_test(
+    name = "gust-two-tenant-renode",
+    timeout = "short",
+    robot_test = "gust_two_tenant.robot",
+    additional_arguments = ["--variable", "ARM:on"],
+    variables_with_label = {
+        "ELF": ":gust_two_tenant.elf",
+        "REPL": ":gust_two_tenant.repl",
+    },
+)
+
+renode_test(
+    name = "gust-two-tenant-noregions-renode",
+    timeout = "short",
+    robot_test = "gust_two_tenant.robot",
+    additional_arguments = ["--variable", "ARM:off"],
+    variables_with_label = {
+        "ELF": ":gust_two_tenant_noregions.elf",
+        "REPL": ":gust_two_tenant.repl",
+    },
+)

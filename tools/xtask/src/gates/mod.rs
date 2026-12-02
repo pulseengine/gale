@@ -162,6 +162,12 @@ pub const GATES: &[Gate] = &[
         self_test: renode_targets::self_test,
     },
     Gate {
+        name: crate::two_tenant::NAME,
+        about: "gust_two_tenant on Renode equals the recorded reference, two_tenant.expected (both arms)",
+        run: crate::two_tenant::gate_run,
+        self_test: crate::two_tenant::self_test,
+    },
+    Gate {
         name: retry_loops::NAME,
         about: "no CI retry loop can swallow its own failure",
         run: retry_loops::run,

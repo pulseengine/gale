@@ -45,6 +45,10 @@ pub fn elf_stems(build: &str) -> Vec<String> {
 pub fn bin_for(stem: &str) -> &str {
     if stem == "gust_wasm" {
         "gust"
+    } else if crate::two_tenant::owns(stem) {
+        // Both arms of the matched pair are the one bin, built with and without
+        // `no-regions` by `cargo xtask renode-two-tenant build`.
+        "gust_two_tenant"
     } else {
         stem
     }
@@ -55,7 +59,7 @@ pub fn source_for(stem: &str) -> PathBuf {
     if stem == "gust_wasm" {
         PathBuf::from(BENCH).join("src/main.rs")
     } else {
-        PathBuf::from(BENCH).join("src/bin").join(format!("{stem}.rs"))
+        PathBuf::from(BENCH).join("src/bin").join(format!("{}.rs", bin_for(stem)))
     }
 }
 
@@ -67,7 +71,9 @@ pub fn run(repo: &Path) -> i32 {
             return 3;
         }
     };
-    let stems = elf_stems(&build);
+    // The two gust_two_tenant arms need the pinned synth and their own memory map:
+    // `cargo xtask renode-two-tenant build` makes them.
+    let stems: Vec<String> = elf_stems(&build).into_iter().filter(|s| !crate::two_tenant::owns(s)).collect();
     if stems.is_empty() {
         eprintln!("renode-elfs: BUILD.bazel names no ELF -- nothing to build would mean a vacuous gate");
         return 3;
@@ -137,5 +143,6 @@ mod tests {
         assert_eq!(source_for("gust_wasm"), PathBuf::from("os/gust/src/main.rs"));
         assert_eq!(bin_for("gust_iso"), "gust_iso");
         assert_eq!(source_for("gust_iso"), PathBuf::from("os/gust/src/bin/gust_iso.rs"));
+        assert_eq!(source_for("gust_two_tenant_noregions"), PathBuf::from("os/gust/src/bin/gust_two_tenant.rs"));
     }
 }
