@@ -85,6 +85,8 @@ pub mod zms;
 pub mod systick;
 pub mod mpu;
 pub mod mpu_switch;
+#[allow(clippy::many_single_char_names)]
+pub mod partition_check;
 pub mod mmu;
 pub mod usage;
 pub mod net_buf;

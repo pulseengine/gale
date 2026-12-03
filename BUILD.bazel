@@ -72,6 +72,7 @@ VERUS_SRCS = [
     "src/systick.rs",
     "src/mpu.rs",
     "src/mpu_switch.rs",
+    "src/partition_check.rs",
     "src/usage.rs",
     "src/mmu.rs",
     "src/net_buf.rs",
