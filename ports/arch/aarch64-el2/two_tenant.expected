@@ -1,0 +1,20 @@
+# The recorded QEMU reference for el2_two_tenant (REQ-OS-EL2-001's kill criterion).
+#
+# Each word was read from a run, not typed: `cargo xtask el2-two-tenant build`, then
+# both arms on QEMU 11.1.1 (`-machine virt,virtualization=on -cpu cortex-a53`).
+# `cargo xtask el2-two-tenant check` (and `cargo xtask check el2-two-tenant`) holds
+# every later run to these words. Change a word only with a run that shows it.
+#
+# The first four are the ARMv7-M words (os/gust/renode-test/two_tenant.expected), same
+# meaning:
+#   on      report0, stage-2 on: R_CONTAINED, the escape took a stage-2 abort at the target
+#   off     report0, feature stage2-off: R_ESCAPED, the escape did not fault
+#   step    report1 in both arms: STEP_ESCAPE_ISSUED, the escape was actually issued
+#   landed  report3 in the off arm: tenant B holding tenant A's write
+# EL2 only (ARMv7-M's contained arm never re-reads tenant B):
+#   intact  report3 in the on arm: tenant B still holding its own value
+on      0x600D1145
+off     0xBADD1145
+step    0x51AE0012
+landed  0xBADDBADD
+intact  0x0B0B5AFE

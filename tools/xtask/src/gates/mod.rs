@@ -168,6 +168,12 @@ pub const GATES: &[Gate] = &[
         self_test: crate::two_tenant::self_test,
     },
     Gate {
+        name: crate::el2_two_tenant::NAME,
+        about: "el2_two_tenant on QEMU virt equals its recorded reference (stage-2 on contains, stage-2 off lands)",
+        run: crate::el2_two_tenant::gate_run,
+        self_test: crate::el2_two_tenant::self_test,
+    },
+    Gate {
         name: retry_loops::NAME,
         about: "no CI retry loop can swallow its own failure",
         run: retry_loops::run,

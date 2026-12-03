@@ -1,0 +1,31 @@
+# Standalone (empty [workspace]), like tools/xtask: built on its own for
+# aarch64-unknown-none by `cargo xtask el2-two-tenant build`, with its own
+# committed Cargo.lock. Dependency-free.
+[package]
+name = "gale-aarch64-el2"
+version = "0.1.0"
+edition = "2021"
+description = "AArch64 EL2 port of gale: the first milestone of a separation monitor (stage-2 containment of two bare tenants on QEMU virt). Not verified."
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "el2_two_tenant"
+path = "src/bin/el2_two_tenant.rs"
+test = false
+bench = false
+
+[features]
+# The negative control: HCR_EL2.VM=0, no stage-2 tables. The escape must land.
+stage2-off = []
+
+[dependencies]
+
+[profile.release]
+overflow-checks = true
+debug = true

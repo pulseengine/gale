@@ -165,7 +165,7 @@ fn check_files(on: &Path, off: &Path, exp: &Path) -> Verdict {
 /// (the verdict word each arm must leave in REPORT[0]), `step` (the marker both
 /// arms must have reached: the escape was issued), `landed` (what tenant B must
 /// read at offset 0 when the escape was not contained).
-fn parse_words(text: &str, what: &str, sep: char) -> Result<BTreeMap<String, u32>, String> {
+pub(crate) fn parse_words(text: &str, what: &str, sep: char) -> Result<BTreeMap<String, u32>, String> {
     let mut m = BTreeMap::new();
     for (i, raw) in text.lines().enumerate() {
         let line = raw.split('#').next().unwrap_or("").trim();

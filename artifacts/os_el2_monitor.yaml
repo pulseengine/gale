@@ -1,0 +1,71 @@
+# AArch64 EL2 separation monitor, first milestone (gale#574: owner decision
+# 2026-12-03, the monitor is a port inside gale at ports/arch/aarch64-el2).
+#
+# SCOPE OF THIS FILE: stage-2 containment of two BARE tenants on QEMU `virt`.
+# Not claimed: any board or silicon, Linux or RTOS guests,
+# DMA or IOMMU containment, interrupts or devices, time partitioning, partition
+# tables generated from a model (the tables are hand-built), or any formal proof of
+# the monitor. The monitor is NOT verified.
+artifacts:
+  - id: REQ-OS-EL2-001
+    type: sw-req
+    title: "EL2 stage-2 containment: a bare tenant's write to another tenant's physical memory faults to EL2"
+    status: proposed
+    description: >
+      The AArch64 EL2 port SHALL give each tenant its own stage-2 translation
+      (VTTBR_EL2/VTCR_EL2, HCR_EL2.VM=1) that maps only that tenant's physical
+      memory, run the tenants at EL1, and contain a tenant's store to another
+      tenant's physical address: the store SHALL be a stage-2 data abort taken to
+      EL2, recorded by the monitor, and the other tenant's memory SHALL be
+      unchanged. Kill-criterion, the same as REQ-OS-MPU-001's: tenant A writes
+      outside its memory and the write lands in tenant B's memory instead of
+      faulting. The image SHALL report with the ARMv7-M two-tenant words
+      (0x600D1145 contained, 0xBADD1145 escaped, 0x51AE0012 escape issued,
+      0xBADDBADD tenant B holding the escape) with the same meaning, and SHALL
+      carry a negative control (stage-2 off) in which the same write is observed
+      landing in tenant B. SCOPE: two bare tenants on QEMU `virt`
+      (virtualization=on) only. Not in scope here: silicon, Linux or RTOS guests,
+      DMA/IOMMU, interrupts and devices, scheduling, and tables generated from a
+      partition model (gale#574's generator path).
+    tags: [el2, aarch64, stage2, isolation, multi-tenant, monitor, qemu]
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+      - type: related-to
+        target: REQ-OS-MPU-001
+
+  - id: VER-OS-EL2-001
+    type: sw-verification
+    title: "EL2 two-tenant kill criterion on QEMU virt: stage-2 on contains, stage-2 off lands (matched pair, recorded reference)"
+    status: draft
+    description: >
+      `cargo xtask el2-two-tenant build` compiles ports/arch/aarch64-el2 twice for
+      aarch64-unknown-none: the stage-2 arm and the negative control (feature
+      stage2-off, HCR_EL2.VM=0), and refuses identical images. `cargo xtask
+      el2-two-tenant check` boots both under qemu-system-aarch64 -machine
+      virt,virtualization=on -cpu cortex-a53 with semihosting and a 60 s timeout,
+      and holds each arm's record to ports/arch/aarch64-el2/two_tenant.expected.
+      MEASURED 2026-12-03 on QEMU 11.1.1 (cortex-a53; cortex-a72 gives the same
+      verdicts): stage-2 arm report0=0x600D1145, tenant A's store to tenant B's
+      physical address 0x40601000 trapped with ESR_EL2 0x93810046 (EC 0x24 data
+      abort from a lower EL, write, translation fault level 2) at IPA 0x40601000
+      from ELR 0x40000030 (A executing at its IPA window, not its physical
+      address), tenant B still reads its own 0x0B0B5AFE, QEMU exit 0. Control arm
+      report0=0xBADD1145, no fault (tenant A's HVC, ESR 0x5A000000), tenant B
+      reads 0xBADDBADD, QEMU exit 0. Both arms reach step 0x51AE0012 from EL1h.
+      NEGATIVE CONTROLS OF THE GATE: `cargo xtask el2-two-tenant self-test` plants
+      17 wrong records or references (swapped words, escaped stage-2 arm, faulting
+      control, fault at the wrong IPA, VM bit wrong, escape not from EL1, non-zero
+      exit, truncation, swapped arms) and each comes out red or refused; a mutant
+      monitor whose tenant A table also maps tenant B's block made `check` FAIL
+      (on arm 0xBADD1145, B read 0xBADDBADD); the control image in the stage-2
+      slot was refused. The escape decision (escape_landed) is one function in
+      src/verdict.rs compiled into both the image and the gate, with unit tests.
+      LIMITS: emulation only; QEMU's stage-2 model is the oracle, not silicon. The
+      monitor (vectors, tenant entry, table construction) is unverified Rust and
+      assembly; no Verus, Rocq or Kani proof covers it. Not yet run in CI (a job is
+      proposed, workflow edits are the owner's). Status draft until it runs there.
+    tags: [el2, aarch64, stage2, qemu, kill-criterion, negative-control]
+    links:
+      - type: verifies
+        target: REQ-OS-EL2-001

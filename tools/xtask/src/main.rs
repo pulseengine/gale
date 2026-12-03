@@ -5,6 +5,7 @@
 //! exits 2 with usage on stderr, and structured output is `--format json`.
 
 mod cargo_locked;
+mod el2_two_tenant;
 mod axioms_oracle;
 mod gates;
 mod observe;
@@ -34,6 +35,8 @@ fn usage() -> String {
            cargo xtask renode-elfs              build the Renode test images from source (os/gust/renode-test)\n  \
            cargo xtask renode-two-tenant build|run|check|self-test\n  \
                                         gust_two_tenant on Renode against two_tenant.expected\n  \
+           cargo xtask el2-two-tenant build|run|check|self-test\n  \
+                                        el2_two_tenant (stage-2, two tenants) on QEMU virt against its expected file\n  \
            cargo xtask trusted-base [--out PATH | --write-doc]\n  \
                                         the trusted-base inventory as JSON (gale#467)\n  \
            cargo xtask freshness-record         the measured sha256/inputs/toolchain of each gated object (gale#506)\n  \
@@ -104,6 +107,13 @@ fn main() {
             exit(EXIT_USAGE);
         };
         exit(two_tenant::main(&root, &args[1..]));
+    }
+    if args[0] == "el2-two-tenant" {
+        let Some(root) = repo_root() else {
+            eprintln!("xtask: not a git repository");
+            exit(EXIT_USAGE);
+        };
+        exit(el2_two_tenant::main(&root, &args[1..]));
     }
     if args[0] == "trusted-base" {
         let Some(root) = repo_root() else {
