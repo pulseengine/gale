@@ -23,8 +23,9 @@ use gale::mpu_switch::{
 use gale::partition_check::{
     ChannelSet, DeviceSet, FORMAT_VERSION, IMAGE_SLOTS, ImageSet, KIND_CHANNEL, KIND_COMMON,
     KIND_DEVICE, KIND_MEMORY, KIND_WINDOW, MAX_CHANNELS, MAX_DEVICES, MAX_GRANTS, MAX_SEGMENTS,
-    MAX_WINDOWS, ModelExport, PERM_R, PERM_W, PERM_X, Provenance, Reason, Schedule, check_model,
-    check_p0, check_p1, check_p2, check_p3, check_p4, check_p5, check_partition_table, stage_of,
+    MAX_WINDOWS, MODE_NONE, MODE_PRIVILEGED, MODE_UNPRIVILEGED, ModelExport, PERM_R, PERM_W,
+    PERM_X, Provenance, Reason, Schedule, check_model, check_p0, check_p1, check_p2, check_p3,
+    check_p4, check_p5, check_partition_table, stage_of,
 };
 
 const RX: u32 = PERM_R | PERM_X;
@@ -78,6 +79,7 @@ impl Cfg {
             m: ModelExport {
                 format_version: FORMAT_VERSION,
                 major_frame: 1000,
+                part_mode: [MODE_NONE; MAX_PARTITIONS],
                 count: 0,
                 elem_id: [0; MAX_GRANTS],
                 kind: [0; MAX_GRANTS],
@@ -241,6 +243,9 @@ fn valid() -> Cfg {
     c.pv.window_elem[1] = 302;
     c.grant(301, KIND_WINDOW, 0, 0, 500, 0, 0);
     c.grant(302, KIND_WINDOW, 1, 500, 500, 0, 0);
+    // The model declares both partitions unprivileged.
+    c.m.part_mode[0] = MODE_UNPRIVILEGED;
+    c.m.part_mode[1] = MODE_UNPRIVILEGED;
     // Images: unprivileged; text (exec) + data (writable) + stack.
     for (p, code, ram, stack) in [
         (0usize, P0_CODE, P0_RAM, P0_STACK),
@@ -276,7 +281,10 @@ fn with(f: impl FnOnce(&mut Cfg)) -> Reason {
 fn valid_two_partition_table_with_channel_is_accepted() {
     let c = valid();
     assert!(c.consistent());
-    assert_eq!(check_p5(&c.t, &c.dev, &c.s, &c.ch, &c.m, &c.pv), Reason::Ok);
+    assert_eq!(
+        check_p5(&c.t, &c.dev, &c.s, &c.ch, &c.img, &c.m, &c.pv),
+        Reason::Ok
+    );
     assert_eq!(c.verdict(), Reason::Ok);
     assert_eq!(stage_of(Reason::Ok), 7);
 }
@@ -312,6 +320,16 @@ fn first_failure_wins_in_stage_order() {
 #[test]
 fn m_rejects_format_version_1() {
     assert_eq!(with(|c| c.m.format_version = 1), Reason::ModelVersion);
+}
+
+#[test]
+fn m_rejects_format_version_2() {
+    assert_eq!(with(|c| c.m.format_version = 2), Reason::ModelVersion);
+}
+
+#[test]
+fn m_rejects_undefined_partition_mode() {
+    assert_eq!(with(|c| c.m.part_mode[2] = 3), Reason::ModelPartitionMode);
 }
 
 #[test]
@@ -509,6 +527,7 @@ fn gust_switch_renode(kernel_unpriv: u32) -> Cfg {
         );
         let k = p * MAX_SEGMENTS;
         c.img.unprivileged[p] = false;
+        c.m.part_mode[p] = MODE_PRIVILEGED;
         c.img.seg_count[p] = 2;
         c.img.seg_addr[k] = G_FLASH;
         c.img.seg_size[k] = G_FLASH_SIZE;
@@ -753,13 +772,78 @@ fn p4_rejects_unprivileged_code_in_supervisor_only_region() {
 }
 
 /// The axis matters: the same supervisor-only stack region is fine for a
-/// PRIVILEGED partition.
+/// partition the MODEL declares privileged (and the image agrees).
 #[test]
 fn p4_privileged_partition_may_use_supervisor_only_stack() {
     let mut c = valid();
     c.t.unpriv[slot(0, 4)] = UNPRIV_NONE;
     c.img.unprivileged[0] = false;
+    c.m.part_mode[0] = MODE_PRIVILEGED;
     assert_eq!(c.verdict(), Reason::Ok);
+}
+
+/// The escalation control: the model says unprivileged, the table side
+/// claims privileged. P4 then checks the privileged axis and passes; P5
+/// must not.
+#[test]
+fn p5_rejects_image_claiming_privilege_the_model_does_not_grant() {
+    let mut c = valid();
+    c.img.unprivileged[0] = false;
+    assert!(c.consistent(), "stages M..P4 accept the privileged claim");
+    assert_eq!(c.verdict(), Reason::P5PrivilegeMismatch);
+}
+
+#[test]
+fn p5_rejects_image_claiming_unprivileged_against_privileged_model() {
+    assert_eq!(
+        with(|c| c.m.part_mode[0] = MODE_PRIVILEGED),
+        Reason::P5PrivilegeMismatch
+    );
+}
+
+#[test]
+fn p5_rejects_partition_with_regions_the_model_does_not_declare() {
+    assert_eq!(
+        with(|c| c.m.part_mode[1] = MODE_NONE),
+        Reason::P5PartitionModeMissing
+    );
+}
+
+#[test]
+fn p4_rejects_executable_segment_in_a_channel() {
+    // Partition 0's text moved into the channel it writes (readable and
+    // executable there under XN = 0, so placement alone would pass).
+    assert_eq!(
+        with(|c| {
+            c.img.seg_addr[0] = CHAN;
+            c.img.seg_size[0] = CHAN_SIZE;
+        }),
+        Reason::P4SegInChannel
+    );
+}
+
+#[test]
+fn p4_rejects_writable_segment_in_a_channel() {
+    // Partition 0's data moved into the channel it writes.
+    assert_eq!(
+        with(|c| {
+            c.img.seg_addr[1] = CHAN;
+            c.img.seg_size[1] = CHAN_SIZE;
+        }),
+        Reason::P4SegInChannel
+    );
+}
+
+#[test]
+fn p4_rejects_reader_segment_in_a_channel() {
+    // Partition 1's text placed in the channel partition 0 writes.
+    assert_eq!(
+        with(|c| {
+            c.img.seg_addr[MAX_SEGMENTS] = CHAN;
+            c.img.seg_size[MAX_SEGMENTS] = CHAN_SIZE;
+        }),
+        Reason::P4SegInChannel
+    );
 }
 
 #[test]
@@ -805,7 +889,7 @@ fn p5_rejects_consistent_table_wider_than_model() {
     c.m.size[g] = RAM_SIZE / 2;
     assert!(c.consistent(), "the consistency stages alone admit it");
     assert_eq!(
-        check_p5(&c.t, &c.dev, &c.s, &c.ch, &c.m, &c.pv),
+        check_p5(&c.t, &c.dev, &c.s, &c.ch, &c.img, &c.m, &c.pv),
         Reason::P5RangeNotContained
     );
     assert_eq!(c.verdict(), Reason::P5RangeNotContained);
