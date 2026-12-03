@@ -3,95 +3,105 @@
 //! gale loads a partition table only if THIS checker accepts it. The
 //! checker does not trust the generator that produced the table, and it
 //! does not check a certificate: it recomputes every safety property from
-//! the table itself, plus one containment check against the model export
-//! the table claims to come from. [REQ-OS-PTCHECK-001]
+//! the table itself, plus a containment check against the model export the
+//! table claims to come from. [REQ-OS-PTCHECK-001]
 //!
-//! Scope: the ARMv7-M PMSA table shape only — `crate::mpu_switch`'s
-//! `RegionTable` (`MAX_PARTITIONS` × `MAX_REGIONS` RBAR/RASR-shaped region
-//! pairs). Region well-formedness and same-partition disjointness are NOT
-//! re-derived here: P0 checks exactly `RegionTable::table_inv` (B1).
+//! Scope: the ARMv7-M PMSA table shape — `crate::mpu_switch`'s ABSTRACT
+//! `RegionTable` (`MAX_PARTITIONS` × `MAX_REGIONS` slots of base, size,
+//! enabled, privileged-writable and unprivileged-access code). The checker
+//! does NOT read raw RBAR/RASR words, so it is blind to everything below
+//! that abstraction: the RASR SIZE encoding, SRD (sub-region disable) bits,
+//! TEX/C/B/S attributes and XN. Those are `table_inv`'s and `mpu_switch`'s
+//! job (`program_partition` is proven to emit exactly the table, with SRD
+//! and attributes zero). P0 reuses `RegionTable::table_inv` (B1) unchanged.
 //!
 //! # Inputs (all flat scalar arrays — no heap, no trait objects, no closures)
 //!
 //! 1. `RegionTable` — the region table itself.
-//! 2. `ChannelSet`, `DeviceSet`, `Schedule` — per-partition channel
-//!    endpoints (shared region + the single writer + the reader), device
-//!    grants (MMIO windows), and the ARINC 653 CPU schedule.
-//! 3. `ImageSet` — per-partition image metadata: load segments (address,
-//!    size, writable, executable) and the stack.
+//! 2. `ChannelSet`, `DeviceSet`, `Schedule` — channel endpoints (shared
+//!    region, its single writer and its reader), device grants (MMIO
+//!    windows), and the ARINC 653 CPU schedule.
+//! 3. `ImageSet` — per-partition image metadata: load segments, the stack,
+//!    and whether the partition runs UNPRIVILEGED (the axis its own code is
+//!    checked on).
 //! 4. `ModelExport` + `Provenance` — the model export (format below) and
-//!    the record mapping each table entry to a model element id.
+//!    the record mapping each table entry and channel to a model element id.
 //!
-//! # Properties (checked in this order; the FIRST failure is the verdict)
+//! # Stages (checked in this order; the first non-`Ok` reason is returned)
 //!
+//! * M  the model export is well-formed: format version 2, count in
+//!   bounds, nonzero major frame, element ids nonzero and unique.
 //! * P0 `table_inv` holds (reused from `mpu_switch`).
-//! * P1 no memory is shared between partitions except inside a declared
-//!   channel region, a region touching a channel lies wholly inside it and
-//!   belongs to one of its two endpoints, only the declared writer may map
-//!   it writable, and the writer does.
-//! * P2 no device window is granted to two partitions, and no partition
-//!   maps a region over another partition's device window.
+//! * P1 no memory shared between partitions except inside a declared
+//!   channel (writable only by its declared writer, who maps it writable)
+//!   or as a COMMON mapping every sharing slot cites by the same
+//!   `KIND_COMMON` grant; a writable common region must be
+//!   unprivileged-inaccessible (kernel only).
+//! * P2 device windows: no window in two partitions, no region over
+//!   another partition's window, every window mapped by its own partition,
+//!   and every region over a model `KIND_DEVICE` grant cites that grant and
+//!   lies in a `DeviceSet` window of its own partition — so `DeviceSet` and
+//!   the regions agree both ways and dropping a device from `DeviceSet`
+//!   cannot make P2 vacuous.
 //! * P3 the schedule: major frame > 0, every window non-empty, inside the
-//!   frame, and no two windows overlap.
-//! * P4 image placement: every load segment and the stack lie inside one
-//!   enabled region of their own partition, with permissions that cover
-//!   them (writable needs a writable region, executable an executable one).
-//! * P5 containment: every enabled region, device window and schedule
-//!   window lies inside the model grant its provenance entry cites, with
-//!   permissions no wider; a missing (`ELEM_NONE`) or unknown citation
-//!   rejects.
+//!   frame, no two windows overlap.
+//! * P4 image placement on the axis the partition runs on: every segment
+//!   and the stack lie inside one enabled region of their own partition that
+//!   grants that axis read (and write for writable segments and the stack,
+//!   execute for executable segments); the stack lies outside every channel.
+//! * P5 containment: the table's major frame equals the model's; every
+//!   enabled region, device window, schedule window and channel lies inside
+//!   the model grant its provenance entry cites, of a matching kind and
+//!   partition (channels: writer and reader), with permissions no wider on
+//!   BOTH axes; a missing or unknown citation rejects.
 //!
-//! P0–P4 are internal consistency. A generator that grants MORE than the
-//! model allows still produces a consistent table; P5 is what catches it.
-//! What nothing here catches is a model that is itself too generous (the
-//! table and the containment check derive from the same model).
+//! What is proven (Verus): every stage before the returned reason holds,
+//! so `Reason::Ok` implies all seven. That the returned reason's own
+//! property is in fact violated is exercised by tests and Kani, NOT
+//! proven. A model that is itself too generous passes (the table and the
+//! containment check derive from the same model).
 //!
-//! # Model export format, version 1 (`FORMAT_VERSION`)
+//! # Model export format, version 2 (`FORMAT_VERSION`)
 //!
-//! A gale-defined, deliberately small format the model tool adapts to.
-//! One flat list of at most `MAX_GRANTS` grants; grant `g < count` is:
+//! A gale-defined, deliberately small format the model tool adapts to. A
+//! header `major_frame` (ticks), then at most `MAX_GRANTS` grants; grant
+//! `g < count` is:
 //!
 //! | field        | meaning                                                   |
 //! |--------------|-----------------------------------------------------------|
-//! | `elem_id[g]` | model element id, nonzero (`ELEM_NONE` = 0 is reserved), unique in the export |
-//! | `kind[g]`    | `KIND_MEMORY`, `KIND_DEVICE` or `KIND_WINDOW`             |
-//! | `part[g]`    | the partition the grant belongs to                        |
+//! | `elem_id[g]` | model element id, nonzero (`ELEM_NONE` = 0 is reserved), unique |
+//! | `kind[g]`    | `KIND_MEMORY`, `KIND_DEVICE`, `KIND_WINDOW`, `KIND_CHANNEL` or `KIND_COMMON` |
+//! | `part[g]`    | owning partition; the WRITER for a channel; ignored for common |
+//! | `peer[g]`    | the READER for a channel; otherwise ignored                |
 //! | `base[g]`    | start address, or start tick for `KIND_WINDOW`            |
 //! | `size[g]`    | length in bytes, or in ticks for `KIND_WINDOW`            |
-//! | `perm[g]`    | `PERM_R` / `PERM_W` / `PERM_X` bits (memory grants only)  |
+//! | `perm[g]`    | privileged `PERM_R`/`PERM_W`/`PERM_X` bits allowed        |
+//! | `uperm[g]`   | unprivileged `PERM_R`/`PERM_W`/`PERM_X` bits allowed      |
 //!
-//! The provenance record cites one element id per enabled table slot, per
-//! device window and per schedule window. A citation must name a grant of
-//! the matching kind and partition.
+//! Version 1 (no `uperm`, no `major_frame`, no channel or common kinds) is
+//! rejected, not migrated: a version-1 export cannot state the unprivileged
+//! axis, and guessing it would be the generator trusting itself.
 //!
 //! # Known limits (stated, not hidden)
 //!
-//! * XN = 0: `mpu_switch` emits every region EXECUTABLE. The checker uses
-//!   the region's real effective permission, so a region's permission
-//!   always includes `PERM_X`, and P5 rejects it against a model grant
-//!   without `PERM_X`. A writable region is therefore W+X, and the model
-//!   must say so to be accepted. Adding an XN bit to the region model is
-//!   the named follow-on in `mpu_switch`.
-//! * Permissions are compared on the PRIVILEGED axis (`writable`), the
-//!   widest one. Today's tenants run privileged (gale#408).
-//! * A segment or stack must lie inside ONE region; spanning two adjacent
-//!   regions of the same partition is rejected (conservative).
-//! * Channel regions are pairwise disjoint and have exactly two endpoints.
+//! * XN = 0: `mpu_switch` emits every region EXECUTABLE wherever it is
+//!   readable, so a region's effective permission includes `PERM_X` on every
+//!   axis that can read it, and P5 rejects it against a grant without X.
+//! * A segment or stack must lie inside ONE region (conservative).
+//! * Channels are pairwise disjoint and have exactly two endpoints.
+//! * A privileged partition can reach a writable common region; that is the
+//!   declared fault-containment posture for privileged tenants (gale#408).
 use vstd::prelude::*;
 use crate::mpu_switch::{
-    MAX_PARTITIONS, MAX_REGIONS, RegionTable, TABLE_SLOTS, UNPRIV_MAX, UNPRIV_RO,
+    MAX_PARTITIONS, MAX_REGIONS, RegionTable, TABLE_SLOTS, UNPRIV_MAX, UNPRIV_NONE, UNPRIV_RO,
+    UNPRIV_SAME,
 };
 use crate::mpu::MIN_REGION_SIZE;
-
-// NOTE: spec-only items of `mpu_switch` (`regions_disjoint`,
-// `same_partition`, `slot_of`) are referenced fully qualified below — a
-// top-level `use` of them would survive `verus-strip` while their
-// definitions do not (breaking the plain mirror).
 
 verus! {
 
 /// Version of the model-export format this checker reads.
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 /// Maximum declared channel regions.
 pub const MAX_CHANNELS: usize = 4;
 /// Maximum device windows (MMIO grants).
@@ -106,12 +116,16 @@ pub const IMAGE_SLOTS: usize = 16;
 pub const MAX_GRANTS: usize = 48;
 /// Reserved element id: "no citation".
 pub const ELEM_NONE: u32 = 0;
-/// Grant kind: a memory range.
+/// Grant kind: a partition's memory range.
 pub const KIND_MEMORY: u32 = 1;
-/// Grant kind: a device (MMIO) window.
+/// Grant kind: a partition's device (MMIO) window.
 pub const KIND_DEVICE: u32 = 2;
 /// Grant kind: a schedule window (base = offset, size = length, in ticks).
 pub const KIND_WINDOW: u32 = 3;
+/// Grant kind: a channel region (`part` = writer, `peer` = reader).
+pub const KIND_CHANNEL: u32 = 4;
+/// Grant kind: a common (kernel) mapping any partition may carry.
+pub const KIND_COMMON: u32 = 5;
 /// Permission bit: read.
 pub const PERM_R: u32 = 1;
 /// Permission bit: write.
@@ -122,25 +136,172 @@ pub const PERM_X: u32 = 4;
 /// bound `mpu_switch::region_wf` uses).
 pub const ADDR_END_MAX: u64 = 0xFFFF_FFFF;
 
-/// The checker's verdict. `Accept`, or the FIRST property that failed, in
-/// the fixed order P0, P1, P2, P3, P4, P5.
+/// The checker's result: `Ok`, or the reason given by the first stage
+/// that rejected. Each reason belongs to exactly one stage (`stage`).
+/// Proven: every earlier stage holds. Not proven: that this reason's own
+/// property is violated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Verdict {
-    /// Every property holds; the table may be loaded.
-    Accept,
-    /// P0: `table_inv` does not hold.
-    RejectP0TableInv,
-    /// P1: memory shared outside a channel, or a channel's single-writer
-    /// rule broken.
-    RejectP1SharedMemory,
-    /// P2: a device window granted to two partitions.
-    RejectP2DeviceShared,
-    /// P3: the schedule is malformed or overlapping.
-    RejectP3Schedule,
-    /// P4: a load segment or stack not covered by its own partition.
-    RejectP4ImagePlacement,
-    /// P5: an entry not contained in the model grant it cites.
-    RejectP5Containment,
+pub enum Reason {
+    /// Every stage passed; the table may be loaded.
+    Ok,
+    // ---- M: model export header -------------------------------------
+    /// The export's format version is not `FORMAT_VERSION`.
+    ModelVersion,
+    /// More grants than `MAX_GRANTS`.
+    ModelCount,
+    /// The model's major frame is zero.
+    ModelFrameZero,
+    /// A grant carries the reserved id `ELEM_NONE`.
+    ModelElemNone,
+    /// Two grants carry the same element id.
+    ModelDuplicateId,
+    // ---- P0: table_inv ----------------------------------------------
+    /// An enabled region is malformed (size, alignment, wrap, permission code).
+    P0RegionMalformed,
+    /// Two enabled regions of one partition overlap.
+    P0RegionOverlap,
+    // ---- P1: sharing --------------------------------------------------
+    /// More channels than `MAX_CHANNELS`.
+    P1ChannelCount,
+    /// A channel range is empty or wraps.
+    P1ChannelRange,
+    /// A channel endpoint is not a partition.
+    P1ChannelPartition,
+    /// A channel's writer is its reader.
+    P1ChannelWriterIsReader,
+    /// The writer does not map its channel writable.
+    P1NoWriterMapping,
+    /// Two channels overlap.
+    P1ChannelOverlap,
+    /// A region touches a channel but is not inside it.
+    P1RegionStraddlesChannel,
+    /// A partition that is not an endpoint maps a channel.
+    P1NonEndpointOnChannel,
+    /// A non-writer maps a channel writable.
+    P1ReaderWritable,
+    /// A writable common region is reachable unprivileged.
+    P1CommonWritableUnprivileged,
+    /// Two partitions share memory outside a channel and a common grant.
+    P1SharedOutsideChannel,
+    // ---- P2: devices --------------------------------------------------
+    /// More device windows than `MAX_DEVICES`.
+    P2DeviceCount,
+    /// A device window is empty or wraps.
+    P2DeviceRange,
+    /// A device window's partition is not a partition.
+    P2DevicePartition,
+    /// One device window granted to two partitions.
+    P2DeviceShared,
+    /// A region overlaps another partition's device window.
+    P2RegionOverOtherDevice,
+    /// A device window no region of its own partition maps.
+    P2DeviceUnmapped,
+    /// A region over a model device grant does not cite that grant.
+    P2RegionDeviceNotCited,
+    /// A region over a model device grant has no `DeviceSet` window.
+    P2DeviceNotInDeviceSet,
+    // ---- P3: schedule -------------------------------------------------
+    /// The table's major frame is zero.
+    P3FrameZero,
+    /// More windows than `MAX_WINDOWS`.
+    P3WindowCount,
+    /// A window has zero length.
+    P3WindowEmpty,
+    /// A window ends past the major frame.
+    P3WindowPastFrame,
+    /// A window's partition is not a partition.
+    P3WindowPartition,
+    /// Two windows overlap.
+    P3WindowOverlap,
+    // ---- P4: image placement -------------------------------------------
+    /// More segments than `MAX_SEGMENTS`.
+    P4SegCount,
+    /// A segment has zero size.
+    P4SegEmpty,
+    /// A segment is not inside one region granting what it needs.
+    P4SegUnplaced,
+    /// A partition with an image has no stack.
+    P4StackMissing,
+    /// The stack is not inside one region writable on the partition's axis.
+    P4StackUnplaced,
+    /// The stack overlaps a channel.
+    P4StackInChannel,
+    // ---- P5: containment -----------------------------------------------
+    /// The table's major frame differs from the model's.
+    P5FrameMismatch,
+    /// An entry cites `ELEM_NONE`.
+    P5Uncited,
+    /// An entry cites an id the model does not have.
+    P5UnknownCitation,
+    /// An entry cites a grant of the wrong kind.
+    P5KindMismatch,
+    /// An entry cites a grant of another partition.
+    P5PartitionMismatch,
+    /// An entry is not inside the grant it cites.
+    P5RangeNotContained,
+    /// A region's privileged permission is wider than its grant's.
+    P5PermWider,
+    /// A region's unprivileged permission is wider than its grant's.
+    P5UnprivPermWider,
+    /// A channel cites no model channel element (missing or unknown id).
+    P5ChannelUndeclared,
+    /// A channel's writer or reader differs from its model element's.
+    P5ChannelEndpoints,
+}
+
+/// Stage of a reason: M = 0, P0 = 1, …, P5 = 6, `Ok` = 7.
+pub open spec fn stage(r: Reason) -> int {
+    match r {
+        Reason::Ok => 7,
+        Reason::ModelVersion | Reason::ModelCount | Reason::ModelFrameZero
+        | Reason::ModelElemNone | Reason::ModelDuplicateId => 0,
+        Reason::P0RegionMalformed | Reason::P0RegionOverlap => 1,
+        Reason::P1ChannelCount | Reason::P1ChannelRange | Reason::P1ChannelPartition
+        | Reason::P1ChannelWriterIsReader | Reason::P1NoWriterMapping
+        | Reason::P1ChannelOverlap | Reason::P1RegionStraddlesChannel
+        | Reason::P1NonEndpointOnChannel | Reason::P1ReaderWritable
+        | Reason::P1CommonWritableUnprivileged | Reason::P1SharedOutsideChannel => 2,
+        Reason::P2DeviceCount | Reason::P2DeviceRange | Reason::P2DevicePartition
+        | Reason::P2DeviceShared | Reason::P2RegionOverOtherDevice | Reason::P2DeviceUnmapped
+        | Reason::P2RegionDeviceNotCited | Reason::P2DeviceNotInDeviceSet => 3,
+        Reason::P3FrameZero | Reason::P3WindowCount | Reason::P3WindowEmpty
+        | Reason::P3WindowPastFrame | Reason::P3WindowPartition | Reason::P3WindowOverlap => 4,
+        Reason::P4SegCount | Reason::P4SegEmpty | Reason::P4SegUnplaced
+        | Reason::P4StackMissing | Reason::P4StackUnplaced | Reason::P4StackInChannel => 5,
+        Reason::P5FrameMismatch | Reason::P5Uncited | Reason::P5UnknownCitation
+        | Reason::P5KindMismatch | Reason::P5PartitionMismatch | Reason::P5RangeNotContained
+        | Reason::P5PermWider | Reason::P5UnprivPermWider | Reason::P5ChannelUndeclared
+        | Reason::P5ChannelEndpoints => 6,
+    }
+}
+
+/// Exec mirror of `stage`.
+pub fn stage_of(r: Reason) -> (n: u32)
+    ensures
+        n as int == stage(r),
+{
+    match r {
+        Reason::Ok => 7,
+        Reason::ModelVersion | Reason::ModelCount | Reason::ModelFrameZero
+        | Reason::ModelElemNone | Reason::ModelDuplicateId => 0,
+        Reason::P0RegionMalformed | Reason::P0RegionOverlap => 1,
+        Reason::P1ChannelCount | Reason::P1ChannelRange | Reason::P1ChannelPartition
+        | Reason::P1ChannelWriterIsReader | Reason::P1NoWriterMapping
+        | Reason::P1ChannelOverlap | Reason::P1RegionStraddlesChannel
+        | Reason::P1NonEndpointOnChannel | Reason::P1ReaderWritable
+        | Reason::P1CommonWritableUnprivileged | Reason::P1SharedOutsideChannel => 2,
+        Reason::P2DeviceCount | Reason::P2DeviceRange | Reason::P2DevicePartition
+        | Reason::P2DeviceShared | Reason::P2RegionOverOtherDevice | Reason::P2DeviceUnmapped
+        | Reason::P2RegionDeviceNotCited | Reason::P2DeviceNotInDeviceSet => 3,
+        Reason::P3FrameZero | Reason::P3WindowCount | Reason::P3WindowEmpty
+        | Reason::P3WindowPastFrame | Reason::P3WindowPartition | Reason::P3WindowOverlap => 4,
+        Reason::P4SegCount | Reason::P4SegEmpty | Reason::P4SegUnplaced
+        | Reason::P4StackMissing | Reason::P4StackUnplaced | Reason::P4StackInChannel => 5,
+        Reason::P5FrameMismatch | Reason::P5Uncited | Reason::P5UnknownCitation
+        | Reason::P5KindMismatch | Reason::P5PartitionMismatch | Reason::P5RangeNotContained
+        | Reason::P5PermWider | Reason::P5UnprivPermWider | Reason::P5ChannelUndeclared
+        | Reason::P5ChannelEndpoints => 6,
+    }
 }
 
 /// Declared channel regions: shared memory with one writer and one reader.
@@ -174,6 +335,9 @@ pub struct Schedule {
 /// flat index `p * MAX_SEGMENTS + s`. A partition with no segments and a
 /// zero-size stack has no image and is not checked by P4.
 pub struct ImageSet {
+    /// Does partition `p`'s code run unprivileged? Its segments and stack
+    /// are then checked against the regions' UNPRIVILEGED access.
+    pub unprivileged: [bool; MAX_PARTITIONS],
     pub seg_count: [u32; MAX_PARTITIONS],
     pub seg_addr: [u32; IMAGE_SLOTS],
     pub seg_size: [u32; IMAGE_SLOTS],
@@ -186,16 +350,19 @@ pub struct ImageSet {
 /// The model export, format version `FORMAT_VERSION` (see module docs).
 pub struct ModelExport {
     pub format_version: u32,
+    pub major_frame: u32,
     pub count: u32,
     pub elem_id: [u32; MAX_GRANTS],
     pub kind: [u32; MAX_GRANTS],
     pub part: [u32; MAX_GRANTS],
+    pub peer: [u32; MAX_GRANTS],
     pub base: [u32; MAX_GRANTS],
     pub size: [u32; MAX_GRANTS],
     pub perm: [u32; MAX_GRANTS],
+    pub uperm: [u32; MAX_GRANTS],
 }
 
-/// The provenance record: the model element id each table entry cites.
+/// The provenance record: the model element id each entry cites.
 pub struct Provenance {
     /// Per region-table slot (only enabled slots are checked).
     pub region_elem: [u32; TABLE_SLOTS],
@@ -203,10 +370,12 @@ pub struct Provenance {
     pub device_elem: [u32; MAX_DEVICES],
     /// Per schedule window.
     pub window_elem: [u32; MAX_WINDOWS],
+    /// Per channel.
+    pub channel_elem: [u32; MAX_CHANNELS],
 }
 
 // ===========================================================================
-// Range helpers
+// Helpers
 // ===========================================================================
 
 /// `[b1, b1+s1)` and `[b2, b2+s2)` share at least one address.
@@ -248,8 +417,13 @@ pub fn range_wf(b: u32, s: u32) -> (r: bool)
     s > 0 && (b as u64) + (s as u64) <= ADDR_END_MAX
 }
 
-/// The effective permission of an enabled region on the privileged axis.
-/// Always includes `PERM_X`: `mpu_switch` emits XN = 0 (see module docs).
+/// Partition index of flat region slot `i`.
+pub open spec fn slot_part(i: int) -> int {
+    i / (MAX_REGIONS as int)
+}
+
+/// Effective PRIVILEGED permission of an enabled region: R, W if
+/// writable, X always (XN = 0).
 pub open spec fn region_perm_spec(writable: bool) -> u32 {
     if writable { 7u32 } else { 5u32 }
 }
@@ -262,10 +436,22 @@ pub fn region_perm(writable: bool) -> (p: u32)
     if writable { 7u32 } else { 5u32 }
 }
 
-/// Is an enabled region executable? Always, under the XN = 0 emission
-/// model. Kept as one named predicate so adding an XN bit changes one place.
-pub open spec fn region_exec_spec(t: &RegionTable, i: int) -> bool {
-    true
+/// Effective UNPRIVILEGED permission of an enabled region: the privileged
+/// one for `UNPRIV_SAME`, R+X for `UNPRIV_RO`, nothing otherwise.
+pub open spec fn region_uperm_spec(writable: bool, unpriv: u32) -> u32 {
+    if unpriv == UNPRIV_SAME { region_perm_spec(writable) }
+    else if unpriv == UNPRIV_RO { 5u32 }
+    else { 0u32 }
+}
+
+/// Exec mirror of `region_uperm_spec`.
+pub fn region_uperm(writable: bool, unpriv: u32) -> (p: u32)
+    ensures
+        p == region_uperm_spec(writable, unpriv),
+{
+    if unpriv == UNPRIV_SAME { region_perm(writable) }
+    else if unpriv == UNPRIV_RO { 5u32 }
+    else { 0u32 }
 }
 
 /// `have` grants nothing `allowed` does not.
@@ -273,21 +459,209 @@ pub open spec fn perm_no_wider_spec(have: u32, allowed: u32) -> bool {
     have & !allowed == 0u32
 }
 
-/// Partition index of flat region slot `i`.
-pub open spec fn slot_part(i: int) -> int {
-    i / (MAX_REGIONS as int)
+/// May code on axis `u` (true = unprivileged) read region slot `i`?
+pub open spec fn acc_r_spec(t: &RegionTable, i: int, u: bool) -> bool {
+    !u || t.unpriv[i] == UNPRIV_SAME || t.unpriv[i] == UNPRIV_RO
+}
+
+/// May code on axis `u` write region slot `i`?
+pub open spec fn acc_w_spec(t: &RegionTable, i: int, u: bool) -> bool {
+    if u { t.unpriv[i] == UNPRIV_SAME && t.writable[i] } else { t.writable[i] }
+}
+
+/// May code on axis `u` execute from region slot `i`? Wherever it may
+/// read (XN = 0).
+pub open spec fn acc_x_spec(t: &RegionTable, i: int, u: bool) -> bool {
+    acc_r_spec(t, i, u)
+}
+
+fn acc_r(t: &RegionTable, i: usize, u: bool) -> (b: bool)
+    requires
+        i < TABLE_SLOTS,
+    ensures
+        b == acc_r_spec(t, i as int, u),
+{
+    !u || t.unpriv[i] == UNPRIV_SAME || t.unpriv[i] == UNPRIV_RO
+}
+
+fn acc_w(t: &RegionTable, i: usize, u: bool) -> (b: bool)
+    requires
+        i < TABLE_SLOTS,
+    ensures
+        b == acc_w_spec(t, i as int, u),
+{
+    if u { t.unpriv[i] == UNPRIV_SAME && t.writable[i] } else { t.writable[i] }
+}
+
+/// Grants the checker reads: `count`, clamped to `MAX_GRANTS`.
+pub open spec fn gcount(m: &ModelExport) -> int {
+    if m.count as int <= MAX_GRANTS as int { m.count as int } else { MAX_GRANTS as int }
+}
+
+fn grant_n(m: &ModelExport) -> (n: usize)
+    ensures
+        n as int == gcount(m),
+        n <= MAX_GRANTS,
+{
+    if (m.count as usize) <= MAX_GRANTS { m.count as usize } else { MAX_GRANTS }
+}
+
+/// Channels the checker reads: `count`, clamped to `MAX_CHANNELS`.
+pub open spec fn ccount(ch: &ChannelSet) -> int {
+    if ch.count as int <= MAX_CHANNELS as int { ch.count as int } else { MAX_CHANNELS as int }
+}
+
+fn channel_n(ch: &ChannelSet) -> (n: usize)
+    ensures
+        n as int == ccount(ch),
+        n <= MAX_CHANNELS,
+{
+    if (ch.count as usize) <= MAX_CHANNELS { ch.count as usize } else { MAX_CHANNELS }
+}
+
+/// Device windows the checker reads, clamped to `MAX_DEVICES`.
+pub open spec fn dcount(dev: &DeviceSet) -> int {
+    if dev.count as int <= MAX_DEVICES as int { dev.count as int } else { MAX_DEVICES as int }
+}
+
+fn device_n(dev: &DeviceSet) -> (n: usize)
+    ensures
+        n as int == dcount(dev),
+        n <= MAX_DEVICES,
+{
+    if (dev.count as usize) <= MAX_DEVICES { dev.count as usize } else { MAX_DEVICES }
+}
+
+/// Schedule windows the checker reads, clamped to `MAX_WINDOWS`.
+pub open spec fn wcount(s: &Schedule) -> int {
+    if s.count as int <= MAX_WINDOWS as int { s.count as int } else { MAX_WINDOWS as int }
+}
+
+fn window_n(s: &Schedule) -> (n: usize)
+    ensures
+        n as int == wcount(s),
+        n <= MAX_WINDOWS,
+{
+    if (s.count as usize) <= MAX_WINDOWS { s.count as usize } else { MAX_WINDOWS }
+}
+
+/// Grant `g` has element id `e` and kind `k`.
+pub open spec fn grant_is(m: &ModelExport, g: int, e: u32, k: u32) -> bool {
+    m.elem_id[g] == e && m.kind[g] == k
+}
+
+/// Index of the first grant with element id `e`, or `MAX_GRANTS`.
+fn find_grant(m: &ModelExport, e: u32) -> (g: usize)
+    ensures
+        g == MAX_GRANTS || (g < MAX_GRANTS && (g as int) < gcount(m) && m.elem_id[g as int] == e),
+{
+    let n = grant_n(m);
+    let mut g: usize = 0;
+    while g < n
+        invariant
+            n as int == gcount(m),
+            n <= MAX_GRANTS,
+            0 <= g <= n,
+        decreases n - g,
+    {
+        if m.elem_id[g] == e {
+            return g;
+        }
+        g += 1;
+    }
+    MAX_GRANTS
+}
+
+// ===========================================================================
+// M — the model export header
+// ===========================================================================
+
+/// Grants `g` and `h` carry different element ids.
+pub open spec fn ids_distinct(m: &ModelExport, g: int, h: int) -> bool {
+    m.elem_id[g] != m.elem_id[h]
+}
+
+/// The export is version 2, in bounds, frame nonzero, ids nonzero and unique.
+pub open spec fn model_wf(m: &ModelExport) -> bool {
+    m.format_version == FORMAT_VERSION
+    && m.count as int <= MAX_GRANTS as int
+    && m.major_frame > 0
+    && (forall|g: int| 0 <= g < m.count as int ==> #[trigger] m.elem_id[g] != ELEM_NONE)
+    && (forall|g: int, h: int| 0 <= g < m.count as int && 0 <= h < m.count as int && g != h
+        ==> #[trigger] ids_distinct(m, g, h))
+}
+
+/// Stage M. Proven: `Ok` implies `model_wf`.
+pub fn check_model(m: &ModelExport) -> (r: Reason)
+    ensures
+        r == Reason::Ok ==> model_wf(m),
+        r != Reason::Ok ==> stage(r) == 0,
+{
+    if m.format_version != FORMAT_VERSION {
+        return Reason::ModelVersion;
+    }
+    if m.count as usize > MAX_GRANTS {
+        return Reason::ModelCount;
+    }
+    if m.major_frame == 0 {
+        return Reason::ModelFrameZero;
+    }
+    let n = m.count as usize;
+    let mut g: usize = 0;
+    while g < n
+        invariant
+            n == m.count as usize,
+            n <= MAX_GRANTS,
+            0 <= g <= n,
+            forall|k: int| 0 <= k < g ==> #[trigger] m.elem_id[k] != ELEM_NONE,
+        decreases n - g,
+    {
+        if m.elem_id[g] == ELEM_NONE {
+            return Reason::ModelElemNone;
+        }
+        g += 1;
+    }
+    let mut g1: usize = 0;
+    while g1 < n
+        invariant
+            n == m.count as usize,
+            n <= MAX_GRANTS,
+            0 <= g1 <= n,
+            forall|x: int, y: int| 0 <= x < g1 && 0 <= y < n && x != y ==> #[trigger] ids_distinct(m, x, y),
+        decreases n - g1,
+    {
+        let mut g2: usize = 0;
+        while g2 < n
+            invariant
+                n == m.count as usize,
+                n <= MAX_GRANTS,
+                0 <= g1 < n,
+                0 <= g2 <= n,
+                forall|x: int, y: int| 0 <= x < g1 && 0 <= y < n && x != y ==> #[trigger] ids_distinct(m, x, y),
+                forall|y: int| 0 <= y < g2 && g1 as int != y ==> #[trigger] ids_distinct(m, g1 as int, y),
+            decreases n - g2,
+        {
+            if g1 != g2 && m.elem_id[g1] == m.elem_id[g2] {
+                return Reason::ModelDuplicateId;
+            }
+            g2 += 1;
+        }
+        g1 += 1;
+    }
+    Reason::Ok
 }
 
 // ===========================================================================
 // P0 — table_inv
 // ===========================================================================
 
-/// P0: does `table_inv` (B1) hold? The same per-slot checks
+/// Stage P0: does `table_inv` (B1) hold? The same per-slot checks
 /// `try_add_region_perm` applies, then pairwise same-partition
-/// disjointness. Proven: acceptance implies `t.table_inv()`.
-pub fn check_p0(t: &RegionTable) -> (ok: bool)
+/// disjointness. Proven: `Ok` implies `t.table_inv()`.
+pub fn check_p0(t: &RegionTable) -> (r: Reason)
     ensures
-        ok ==> t.table_inv(),
+        r == Reason::Ok ==> t.table_inv(),
+        r != Reason::Ok ==> stage(r) == 1,
 {
     let mut i: usize = 0;
     while i < TABLE_SLOTS
@@ -299,23 +673,12 @@ pub fn check_p0(t: &RegionTable) -> (ok: bool)
         if t.enabled[i] {
             let b = t.base[i];
             let s = t.size[i];
-            if !crate::mpu::is_power_of_two(s) {
-                return false;
-            }
-            if s < MIN_REGION_SIZE {
-                return false;
-            }
-            if b % s != 0 {
-                return false;
-            }
-            if (b as u64) + (s as u64) > ADDR_END_MAX {
-                return false;
-            }
-            if t.unpriv[i] >= UNPRIV_MAX {
-                return false;
-            }
-            if t.unpriv[i] == UNPRIV_RO && !t.writable[i] {
-                return false;
+            if !crate::mpu::is_power_of_two(s) || s < MIN_REGION_SIZE || b % s != 0
+                || (b as u64) + (s as u64) > ADDR_END_MAX
+                || t.unpriv[i] >= UNPRIV_MAX
+                || (t.unpriv[i] == UNPRIV_RO && !t.writable[i])
+            {
+                return Reason::P0RegionMalformed;
             }
         }
         assert(t.slot_wf(i as int));
@@ -353,18 +716,18 @@ pub fn check_p0(t: &RegionTable) -> (ok: bool)
         {
             if a != b && a / MAX_REGIONS == b / MAX_REGIONS && t.enabled[a] && t.enabled[b] {
                 if overlaps(t.base[a], t.size[a], t.base[b], t.size[b]) {
-                    return false;
+                    return Reason::P0RegionOverlap;
                 }
             }
             b += 1;
         }
         a += 1;
     }
-    true
+    Reason::Ok
 }
 
 // ===========================================================================
-// P1 — sharing only through channels, single writer
+// P1 — sharing only through channels and common grants
 // ===========================================================================
 
 /// Channel `c` is well-formed: a non-empty non-wrapping range, two
@@ -409,26 +772,45 @@ pub open spec fn writer_present_spec(t: &RegionTable, ch: &ChannelSet, c: int) -
     exists|r: int| 0 <= r < MAX_REGIONS as int && #[trigger] writer_maps(t, ch, c, r)
 }
 
-/// Two enabled regions of DIFFERENT partitions that overlap both lie inside
-/// one declared channel.
-pub open spec fn cross_share_ok(t: &RegionTable, ch: &ChannelSet, i: int, j: int) -> bool {
+/// A writable region citing a common grant is unprivileged-inaccessible.
+pub open spec fn common_ok(t: &RegionTable, m: &ModelExport, pv: &Provenance, i: int, g: int) -> bool {
+    (t.enabled[i] && t.writable[i] && grant_is(m, g, pv.region_elem[i], KIND_COMMON))
+    ==> t.unpriv[i] == UNPRIV_NONE
+}
+
+/// Region slots `i` and `j` cite the same (nonzero) id, and that id names
+/// a common grant.
+pub open spec fn shared_common(m: &ModelExport, pv: &Provenance, i: int, j: int) -> bool {
+    pv.region_elem[i] != ELEM_NONE
+    && pv.region_elem[i] == pv.region_elem[j]
+    && exists|g: int| 0 <= g < gcount(m) && #[trigger] grant_is(m, g, pv.region_elem[i], KIND_COMMON)
+}
+
+/// Two enabled regions of DIFFERENT partitions that overlap lie inside one
+/// declared channel, or are the same common mapping.
+pub open spec fn cross_share_ok(
+    t: &RegionTable, ch: &ChannelSet, m: &ModelExport, pv: &Provenance, i: int, j: int,
+) -> bool {
     (t.enabled[i] && t.enabled[j] && !crate::mpu_switch::same_partition(i, j)
         && overlaps_spec(t.base[i], t.size[i], t.base[j], t.size[j]))
-    ==> exists|c: int| 0 <= c < ch.count as int
-        && #[trigger] region_in_channel(t, ch, i, c) && region_in_channel(t, ch, j, c)
+    ==> ((exists|c: int| 0 <= c < ch.count as int
+            && #[trigger] region_in_channel(t, ch, i, c) && region_in_channel(t, ch, j, c))
+        || shared_common(m, pv, i, j))
 }
 
 /// P1, stated.
-pub open spec fn p1_holds(t: &RegionTable, ch: &ChannelSet) -> bool {
+pub open spec fn p1_holds(t: &RegionTable, ch: &ChannelSet, m: &ModelExport, pv: &Provenance) -> bool {
     ch.count as int <= MAX_CHANNELS as int
     && (forall|c: int| 0 <= c < ch.count as int ==> #[trigger] channel_wf(ch, c))
+    && (forall|c: int| 0 <= c < ch.count as int ==> #[trigger] writer_present_spec(t, ch, c))
     && (forall|c: int, d: int| 0 <= c < ch.count as int && 0 <= d < ch.count as int && c != d
         ==> #[trigger] channels_disjoint(ch, c, d))
     && (forall|i: int, c: int| 0 <= i < TABLE_SLOTS as int && 0 <= c < ch.count as int
         ==> #[trigger] region_channel_ok(t, ch, i, c))
-    && (forall|c: int| 0 <= c < ch.count as int ==> #[trigger] writer_present_spec(t, ch, c))
+    && (forall|i: int, g: int| 0 <= i < TABLE_SLOTS as int && 0 <= g < gcount(m)
+        ==> #[trigger] common_ok(t, m, pv, i, g))
     && (forall|i: int, j: int| 0 <= i < TABLE_SLOTS as int && 0 <= j < TABLE_SLOTS as int
-        ==> #[trigger] cross_share_ok(t, ch, i, j))
+        ==> #[trigger] cross_share_ok(t, ch, m, pv, i, j))
 }
 
 /// Does the writer of (well-formed) channel `c` map it writable?
@@ -437,7 +819,7 @@ fn writer_present(t: &RegionTable, ch: &ChannelSet, c: usize) -> (ok: bool)
         c < MAX_CHANNELS,
         ch.writer[c as int] < MAX_PARTITIONS as u32,
     ensures
-        ok ==> exists|r: int| 0 <= r < MAX_REGIONS as int && #[trigger] writer_maps(t, ch, c as int, r),
+        ok ==> writer_present_spec(t, ch, c as int),
 {
     let w = ch.writer[c] as usize;
     let mut r: usize = 0;
@@ -491,14 +873,49 @@ fn common_channel(t: &RegionTable, ch: &ChannelSet, i: usize, j: usize) -> (ok: 
     false
 }
 
-/// P1: sharing only through declared channels; each channel writable by
-/// exactly its declared writer. Proven: acceptance implies `p1_holds`.
-pub fn check_p1(t: &RegionTable, ch: &ChannelSet) -> (ok: bool)
+/// Do region slots `i` and `j` cite the same common grant?
+fn same_common(m: &ModelExport, pv: &Provenance, i: usize, j: usize) -> (ok: bool)
+    requires
+        i < TABLE_SLOTS,
+        j < TABLE_SLOTS,
     ensures
-        ok ==> p1_holds(t, ch),
+        ok ==> shared_common(m, pv, i as int, j as int),
+{
+    let e = pv.region_elem[i];
+    if e == ELEM_NONE || e != pv.region_elem[j] {
+        return false;
+    }
+    let n = grant_n(m);
+    let mut g: usize = 0;
+    while g < n
+        invariant
+            n as int == gcount(m),
+            n <= MAX_GRANTS,
+            i < TABLE_SLOTS,
+            e == pv.region_elem[i as int],
+            j < TABLE_SLOTS,
+            e != ELEM_NONE,
+            e == pv.region_elem[j as int],
+            0 <= g <= n,
+        decreases n - g,
+    {
+        if m.elem_id[g] == e && m.kind[g] == KIND_COMMON {
+            assert(grant_is(m, g as int, e, KIND_COMMON));
+            return true;
+        }
+        g += 1;
+    }
+    false
+}
+
+/// Stage P1. Proven: `Ok` implies `p1_holds`.
+pub fn check_p1(t: &RegionTable, ch: &ChannelSet, m: &ModelExport, pv: &Provenance) -> (r: Reason)
+    ensures
+        r == Reason::Ok ==> p1_holds(t, ch, m, pv),
+        r != Reason::Ok ==> stage(r) == 2,
 {
     if ch.count as usize > MAX_CHANNELS {
-        return false;
+        return Reason::P1ChannelCount;
     }
     let n = ch.count as usize;
     // Channels well-formed, the writer present.
@@ -513,17 +930,17 @@ pub fn check_p1(t: &RegionTable, ch: &ChannelSet) -> (ok: bool)
         decreases n - c,
     {
         if !range_wf(ch.base[c], ch.size[c]) {
-            return false;
+            return Reason::P1ChannelRange;
         }
         if ch.writer[c] >= MAX_PARTITIONS as u32 || ch.reader[c] >= MAX_PARTITIONS as u32 {
-            return false;
+            return Reason::P1ChannelPartition;
         }
         if ch.writer[c] == ch.reader[c] {
-            return false;
+            return Reason::P1ChannelWriterIsReader;
         }
         assert(channel_wf(ch, c as int));
         if !writer_present(t, ch, c) {
-            return false;
+            return Reason::P1NoWriterMapping;
         }
         c += 1;
     }
@@ -552,7 +969,7 @@ pub fn check_p1(t: &RegionTable, ch: &ChannelSet) -> (ok: bool)
             decreases n - c2,
         {
             if c1 != c2 && overlaps(ch.base[c1], ch.size[c1], ch.base[c2], ch.size[c2]) {
-                return false;
+                return Reason::P1ChannelOverlap;
             }
             c2 += 1;
         }
@@ -583,14 +1000,14 @@ pub fn check_p1(t: &RegionTable, ch: &ChannelSet) -> (ok: bool)
         {
             if t.enabled[i] && overlaps(t.base[i], t.size[i], ch.base[k], ch.size[k]) {
                 if !within(t.base[i], t.size[i], ch.base[k], ch.size[k]) {
-                    return false;
+                    return Reason::P1RegionStraddlesChannel;
                 }
-                let p = (i / MAX_REGIONS) as u32;
-                if p != ch.writer[k] && p != ch.reader[k] {
-                    return false;
+                let p = i / MAX_REGIONS;
+                if p != ch.writer[k] as usize && p != ch.reader[k] as usize {
+                    return Reason::P1NonEndpointOnChannel;
                 }
-                if t.writable[i] && p != ch.writer[k] {
-                    return false;
+                if t.writable[i] && p != ch.writer[k] as usize {
+                    return Reason::P1ReaderWritable;
                 }
             }
             assert(region_channel_ok(t, ch, i as int, k as int));
@@ -598,7 +1015,39 @@ pub fn check_p1(t: &RegionTable, ch: &ChannelSet) -> (ok: bool)
         }
         i += 1;
     }
-    // Cross-partition overlap only inside a common channel.
+    // A writable common region is kernel-only.
+    let gn = grant_n(m);
+    let mut i2: usize = 0;
+    while i2 < TABLE_SLOTS
+        invariant
+            gn as int == gcount(m),
+            gn <= MAX_GRANTS,
+            0 <= i2 <= TABLE_SLOTS,
+            forall|x: int, y: int| 0 <= x < i2 && 0 <= y < gn ==> #[trigger] common_ok(t, m, pv, x, y),
+        decreases TABLE_SLOTS - i2,
+    {
+        let mut g: usize = 0;
+        while g < gn
+            invariant
+                gn as int == gcount(m),
+                gn <= MAX_GRANTS,
+                0 <= i2 < TABLE_SLOTS,
+                0 <= g <= gn,
+                forall|x: int, y: int| 0 <= x < i2 && 0 <= y < gn ==> #[trigger] common_ok(t, m, pv, x, y),
+                forall|y: int| 0 <= y < g ==> #[trigger] common_ok(t, m, pv, i2 as int, y),
+            decreases gn - g,
+        {
+            if t.enabled[i2] && t.writable[i2] && m.elem_id[g] == pv.region_elem[i2]
+                && m.kind[g] == KIND_COMMON && t.unpriv[i2] != UNPRIV_NONE
+            {
+                return Reason::P1CommonWritableUnprivileged;
+            }
+            assert(common_ok(t, m, pv, i2 as int, g as int));
+            g += 1;
+        }
+        i2 += 1;
+    }
+    // Cross-partition overlap only inside a channel or a common mapping.
     let mut a: usize = 0;
     while a < TABLE_SLOTS
         invariant
@@ -606,7 +1055,7 @@ pub fn check_p1(t: &RegionTable, ch: &ChannelSet) -> (ok: bool)
             n <= MAX_CHANNELS,
             0 <= a <= TABLE_SLOTS,
             forall|x: int, y: int| 0 <= x < a && 0 <= y < TABLE_SLOTS
-                ==> #[trigger] cross_share_ok(t, ch, x, y),
+                ==> #[trigger] cross_share_ok(t, ch, m, pv, x, y),
         decreases TABLE_SLOTS - a,
     {
         let mut b: usize = 0;
@@ -617,27 +1066,27 @@ pub fn check_p1(t: &RegionTable, ch: &ChannelSet) -> (ok: bool)
                 0 <= a < TABLE_SLOTS,
                 0 <= b <= TABLE_SLOTS,
                 forall|x: int, y: int| 0 <= x < a && 0 <= y < TABLE_SLOTS
-                    ==> #[trigger] cross_share_ok(t, ch, x, y),
-                forall|y: int| 0 <= y < b ==> #[trigger] cross_share_ok(t, ch, a as int, y),
+                    ==> #[trigger] cross_share_ok(t, ch, m, pv, x, y),
+                forall|y: int| 0 <= y < b ==> #[trigger] cross_share_ok(t, ch, m, pv, a as int, y),
             decreases TABLE_SLOTS - b,
         {
             if t.enabled[a] && t.enabled[b] && a / MAX_REGIONS != b / MAX_REGIONS
                 && overlaps(t.base[a], t.size[a], t.base[b], t.size[b])
             {
-                if !common_channel(t, ch, a, b) {
-                    return false;
+                if !common_channel(t, ch, a, b) && !same_common(m, pv, a, b) {
+                    return Reason::P1SharedOutsideChannel;
                 }
             }
-            assert(cross_share_ok(t, ch, a as int, b as int));
+            assert(cross_share_ok(t, ch, m, pv, a as int, b as int));
             b += 1;
         }
         a += 1;
     }
-    true
+    Reason::Ok
 }
 
 // ===========================================================================
-// P2 — no device window granted to two partitions
+// P2 — devices
 // ===========================================================================
 
 /// Device window `d` is well-formed.
@@ -651,29 +1100,116 @@ pub open spec fn devices_ok(dev: &DeviceSet, d: int, e: int) -> bool {
     ==> crate::mpu_switch::regions_disjoint(dev.base[d], dev.size[d], dev.base[e], dev.size[e])
 }
 
-/// No enabled region of a partition overlaps another partition's device.
+/// No enabled region of a partition overlaps another partition's window.
 pub open spec fn region_device_ok(t: &RegionTable, dev: &DeviceSet, i: int, d: int) -> bool {
     (t.enabled[i] && slot_part(i) != dev.part[d] as int)
     ==> crate::mpu_switch::regions_disjoint(t.base[i], t.size[i], dev.base[d], dev.size[d])
 }
 
+/// Region slot `r` of device `d`'s partition maps the whole window.
+pub open spec fn device_mapped_by(t: &RegionTable, dev: &DeviceSet, d: int, r: int) -> bool {
+    let i = crate::mpu_switch::slot_of(dev.part[d], r);
+    t.enabled[i] && within_spec(dev.base[d], dev.size[d], t.base[i], t.size[i])
+}
+
+/// Device window `d` is mapped by its own partition.
+pub open spec fn device_mapped(t: &RegionTable, dev: &DeviceSet, d: int) -> bool {
+    exists|r: int| 0 <= r < MAX_REGIONS as int && #[trigger] device_mapped_by(t, dev, d, r)
+}
+
+/// `DeviceSet` window `d` belongs to region slot `i`'s partition and holds it.
+pub open spec fn device_holds_region(t: &RegionTable, dev: &DeviceSet, i: int, d: int) -> bool {
+    dev.part[d] as int == slot_part(i)
+    && within_spec(t.base[i], t.size[i], dev.base[d], dev.size[d])
+}
+
+/// A region over model device grant `g` cites `g` and lies in a
+/// `DeviceSet` window of its own partition.
+pub open spec fn model_device_ok(
+    t: &RegionTable, dev: &DeviceSet, m: &ModelExport, pv: &Provenance, i: int, g: int,
+) -> bool {
+    (t.enabled[i] && m.kind[g] == KIND_DEVICE
+        && overlaps_spec(t.base[i], t.size[i], m.base[g], m.size[g]))
+    ==> (m.elem_id[g] == pv.region_elem[i]
+        && exists|d: int| 0 <= d < dev.count as int && #[trigger] device_holds_region(t, dev, i, d))
+}
+
 /// P2, stated.
-pub open spec fn p2_holds(t: &RegionTable, dev: &DeviceSet) -> bool {
+pub open spec fn p2_holds(t: &RegionTable, dev: &DeviceSet, m: &ModelExport, pv: &Provenance) -> bool {
     dev.count as int <= MAX_DEVICES as int
     && (forall|d: int| 0 <= d < dev.count as int ==> #[trigger] device_wf(dev, d))
     && (forall|d: int, e: int| 0 <= d < dev.count as int && 0 <= e < dev.count as int
         ==> #[trigger] devices_ok(dev, d, e))
     && (forall|i: int, d: int| 0 <= i < TABLE_SLOTS as int && 0 <= d < dev.count as int
         ==> #[trigger] region_device_ok(t, dev, i, d))
+    && (forall|d: int| 0 <= d < dev.count as int ==> #[trigger] device_mapped(t, dev, d))
+    && (forall|i: int, g: int| 0 <= i < TABLE_SLOTS as int && 0 <= g < gcount(m)
+        ==> #[trigger] model_device_ok(t, dev, m, pv, i, g))
 }
 
-/// P2: device windows exclusive. Proven: acceptance implies `p2_holds`.
-pub fn check_p2(t: &RegionTable, dev: &DeviceSet) -> (ok: bool)
+fn find_device_mapping(t: &RegionTable, dev: &DeviceSet, d: usize) -> (ok: bool)
+    requires
+        d < MAX_DEVICES,
+        dev.part[d as int] < MAX_PARTITIONS as u32,
     ensures
-        ok ==> p2_holds(t, dev),
+        ok ==> device_mapped(t, dev, d as int),
+{
+    let p = dev.part[d] as usize;
+    let mut r: usize = 0;
+    while r < MAX_REGIONS
+        invariant
+            d < MAX_DEVICES,
+            p == dev.part[d as int] as usize,
+            p < MAX_PARTITIONS,
+            0 <= r <= MAX_REGIONS,
+        decreases MAX_REGIONS - r,
+    {
+        let i = p * MAX_REGIONS + r;
+        if t.enabled[i] && within(dev.base[d], dev.size[d], t.base[i], t.size[i]) {
+            assert(device_mapped_by(t, dev, d as int, r as int));
+            return true;
+        }
+        r += 1;
+    }
+    false
+}
+
+fn find_device_for_region(t: &RegionTable, dev: &DeviceSet, i: usize) -> (ok: bool)
+    requires
+        i < TABLE_SLOTS,
+        dev.count as int <= MAX_DEVICES as int,
+    ensures
+        ok ==> exists|d: int| 0 <= d < dev.count as int && #[trigger] device_holds_region(t, dev, i as int, d),
+{
+    let n = dev.count as usize;
+    let mut d: usize = 0;
+    while d < n
+        invariant
+            n == dev.count as usize,
+            n <= MAX_DEVICES,
+            i < TABLE_SLOTS,
+            0 <= d <= n,
+        decreases n - d,
+    {
+        if dev.part[d] as usize == i / MAX_REGIONS
+            && within(t.base[i], t.size[i], dev.base[d], dev.size[d])
+        {
+            assert(device_holds_region(t, dev, i as int, d as int));
+            return true;
+        }
+        d += 1;
+    }
+    false
+}
+
+/// Stage P2. Proven: `Ok` implies `p2_holds`.
+pub fn check_p2(t: &RegionTable, dev: &DeviceSet, m: &ModelExport, pv: &Provenance) -> (r: Reason)
+    ensures
+        r == Reason::Ok ==> p2_holds(t, dev, m, pv),
+        r != Reason::Ok ==> stage(r) == 3,
 {
     if dev.count as usize > MAX_DEVICES {
-        return false;
+        return Reason::P2DeviceCount;
     }
     let n = dev.count as usize;
     let mut d: usize = 0;
@@ -685,8 +1221,11 @@ pub fn check_p2(t: &RegionTable, dev: &DeviceSet) -> (ok: bool)
             forall|k: int| 0 <= k < d ==> #[trigger] device_wf(dev, k),
         decreases n - d,
     {
-        if !range_wf(dev.base[d], dev.size[d]) || dev.part[d] >= MAX_PARTITIONS as u32 {
-            return false;
+        if !range_wf(dev.base[d], dev.size[d]) {
+            return Reason::P2DeviceRange;
+        }
+        if dev.part[d] >= MAX_PARTITIONS as u32 {
+            return Reason::P2DevicePartition;
         }
         d += 1;
     }
@@ -713,7 +1252,7 @@ pub fn check_p2(t: &RegionTable, dev: &DeviceSet) -> (ok: bool)
             if dev.part[d1] != dev.part[d2]
                 && overlaps(dev.base[d1], dev.size[d1], dev.base[d2], dev.size[d2])
             {
-                return false;
+                return Reason::P2DeviceShared;
             }
             d2 += 1;
         }
@@ -739,25 +1278,82 @@ pub fn check_p2(t: &RegionTable, dev: &DeviceSet) -> (ok: bool)
                 forall|y: int| 0 <= y < k ==> #[trigger] region_device_ok(t, dev, i as int, y),
             decreases n - k,
         {
-            if t.enabled[i] && (i / MAX_REGIONS) as u32 != dev.part[k]
+            if t.enabled[i] && i / MAX_REGIONS != dev.part[k] as usize
                 && overlaps(t.base[i], t.size[i], dev.base[k], dev.size[k])
             {
-                return false;
+                return Reason::P2RegionOverOtherDevice;
             }
             assert(region_device_ok(t, dev, i as int, k as int));
             k += 1;
         }
         i += 1;
     }
-    true
+    let mut d3: usize = 0;
+    while d3 < n
+        invariant
+            n == dev.count as usize,
+            n <= MAX_DEVICES,
+            0 <= d3 <= n,
+            forall|k: int| 0 <= k < n ==> #[trigger] device_wf(dev, k),
+            forall|k: int| 0 <= k < d3 ==> #[trigger] device_mapped(t, dev, k),
+        decreases n - d3,
+    {
+        assert(device_wf(dev, d3 as int));
+        if !find_device_mapping(t, dev, d3) {
+            return Reason::P2DeviceUnmapped;
+        }
+        d3 += 1;
+    }
+    let gn = grant_n(m);
+    let mut i2: usize = 0;
+    while i2 < TABLE_SLOTS
+        invariant
+            n == dev.count as usize,
+            n <= MAX_DEVICES,
+            gn as int == gcount(m),
+            gn <= MAX_GRANTS,
+            0 <= i2 <= TABLE_SLOTS,
+            forall|x: int, y: int| 0 <= x < i2 && 0 <= y < gn
+                ==> #[trigger] model_device_ok(t, dev, m, pv, x, y),
+        decreases TABLE_SLOTS - i2,
+    {
+        let mut g: usize = 0;
+        while g < gn
+            invariant
+                n == dev.count as usize,
+                n <= MAX_DEVICES,
+                gn as int == gcount(m),
+                gn <= MAX_GRANTS,
+                0 <= i2 < TABLE_SLOTS,
+                0 <= g <= gn,
+                forall|x: int, y: int| 0 <= x < i2 && 0 <= y < gn
+                    ==> #[trigger] model_device_ok(t, dev, m, pv, x, y),
+                forall|y: int| 0 <= y < g ==> #[trigger] model_device_ok(t, dev, m, pv, i2 as int, y),
+            decreases gn - g,
+        {
+            if t.enabled[i2] && m.kind[g] == KIND_DEVICE
+                && overlaps(t.base[i2], t.size[i2], m.base[g], m.size[g])
+            {
+                if m.elem_id[g] != pv.region_elem[i2] {
+                    return Reason::P2RegionDeviceNotCited;
+                }
+                if !find_device_for_region(t, dev, i2) {
+                    return Reason::P2DeviceNotInDeviceSet;
+                }
+            }
+            assert(model_device_ok(t, dev, m, pv, i2 as int, g as int));
+            g += 1;
+        }
+        i2 += 1;
+    }
+    Reason::Ok
 }
 
 // ===========================================================================
 // P3 — the schedule
 // ===========================================================================
 
-/// Window `w` is non-empty, inside the major frame, owned by a real
-/// partition.
+/// Window `w` is non-empty, inside the major frame, owned by a partition.
 pub open spec fn window_wf(s: &Schedule, w: int) -> bool {
     s.length[w] > 0
     && s.offset[w] as int + s.length[w] as int <= s.major_frame as int
@@ -778,16 +1374,17 @@ pub open spec fn p3_holds(s: &Schedule) -> bool {
         ==> #[trigger] windows_disjoint(s, w, v))
 }
 
-/// P3: schedule well-formed. Proven: acceptance implies `p3_holds`.
-pub fn check_p3(s: &Schedule) -> (ok: bool)
+/// Stage P3. Proven: `Ok` implies `p3_holds`.
+pub fn check_p3(s: &Schedule) -> (r: Reason)
     ensures
-        ok ==> p3_holds(s),
+        r == Reason::Ok ==> p3_holds(s),
+        r != Reason::Ok ==> stage(r) == 4,
 {
     if s.major_frame == 0 {
-        return false;
+        return Reason::P3FrameZero;
     }
     if s.count as usize > MAX_WINDOWS {
-        return false;
+        return Reason::P3WindowCount;
     }
     let n = s.count as usize;
     let mut w: usize = 0;
@@ -800,13 +1397,13 @@ pub fn check_p3(s: &Schedule) -> (ok: bool)
         decreases n - w,
     {
         if s.length[w] == 0 {
-            return false;
+            return Reason::P3WindowEmpty;
         }
         if (s.offset[w] as u64) + (s.length[w] as u64) > (s.major_frame as u64) {
-            return false;
+            return Reason::P3WindowPastFrame;
         }
         if s.part[w] >= MAX_PARTITIONS as u32 {
-            return false;
+            return Reason::P3WindowPartition;
         }
         w += 1;
     }
@@ -834,17 +1431,17 @@ pub fn check_p3(s: &Schedule) -> (ok: bool)
             decreases n - w2,
         {
             if w1 != w2 && overlaps(s.offset[w1], s.length[w1], s.offset[w2], s.length[w2]) {
-                return false;
+                return Reason::P3WindowOverlap;
             }
             w2 += 1;
         }
         w1 += 1;
     }
-    true
+    Reason::Ok
 }
 
 // ===========================================================================
-// P4 — image placement
+// P4 — image placement, on the partition's own privilege axis
 // ===========================================================================
 
 /// Flat index of partition `p`'s segment `s`.
@@ -852,15 +1449,17 @@ pub open spec fn seg_of(p: int, s: int) -> int {
     p * (MAX_SEGMENTS as int) + s
 }
 
-/// Segment `s` of partition `p` lies inside `p`'s region slot `r`, whose
-/// permissions cover the segment's.
+/// Segment `s` of partition `p` lies inside `p`'s region slot `r`, which
+/// grants `p`'s axis read, and write / execute where the segment needs it.
 pub open spec fn seg_placed(t: &RegionTable, img: &ImageSet, p: int, s: int, r: int) -> bool {
     let k = seg_of(p, s);
     let i = p * (MAX_REGIONS as int) + r;
+    let u = img.unprivileged[p];
     t.enabled[i]
     && within_spec(img.seg_addr[k], img.seg_size[k], t.base[i], t.size[i])
-    && (img.seg_writable[k] ==> t.writable[i])
-    && (img.seg_exec[k] ==> region_exec_spec(t, i))
+    && acc_r_spec(t, i, u)
+    && (img.seg_writable[k] ==> acc_w_spec(t, i, u))
+    && (img.seg_exec[k] ==> acc_x_spec(t, i, u))
 }
 
 /// Segment `s` of partition `p` is non-empty and placed in some region.
@@ -869,11 +1468,18 @@ pub open spec fn seg_ok(t: &RegionTable, img: &ImageSet, p: int, s: int) -> bool
     && exists|r: int| 0 <= r < MAX_REGIONS as int && #[trigger] seg_placed(t, img, p, s, r)
 }
 
-/// Partition `p`'s stack lies inside its writable region slot `r`.
+/// Partition `p`'s stack lies inside its region slot `r`, writable on
+/// `p`'s axis.
 pub open spec fn stack_placed(t: &RegionTable, img: &ImageSet, p: int, r: int) -> bool {
     let i = p * (MAX_REGIONS as int) + r;
-    t.enabled[i] && t.writable[i]
+    let u = img.unprivileged[p];
+    t.enabled[i] && acc_r_spec(t, i, u) && acc_w_spec(t, i, u)
     && within_spec(img.stack_addr[p], img.stack_size[p], t.base[i], t.size[i])
+}
+
+/// Partition `p`'s stack does not overlap channel `c`.
+pub open spec fn stack_channel_ok(img: &ImageSet, ch: &ChannelSet, p: int, c: int) -> bool {
+    crate::mpu_switch::regions_disjoint(img.stack_addr[p], img.stack_size[p], ch.base[c], ch.size[c])
 }
 
 /// Partition `p` has an image.
@@ -882,19 +1488,19 @@ pub open spec fn image_present(img: &ImageSet, p: int) -> bool {
 }
 
 /// Partition `p`'s whole image is placed.
-pub open spec fn partition_image_ok(t: &RegionTable, img: &ImageSet, p: int) -> bool {
+pub open spec fn partition_image_ok(t: &RegionTable, ch: &ChannelSet, img: &ImageSet, p: int) -> bool {
     img.seg_count[p] as int <= MAX_SEGMENTS as int
     && (forall|s: int| 0 <= s < img.seg_count[p] as int ==> #[trigger] seg_ok(t, img, p, s))
     && (image_present(img, p) ==> img.stack_size[p] > 0
-        && exists|r: int| 0 <= r < MAX_REGIONS as int && #[trigger] stack_placed(t, img, p, r))
+        && (exists|r: int| 0 <= r < MAX_REGIONS as int && #[trigger] stack_placed(t, img, p, r))
+        && (forall|c: int| 0 <= c < ccount(ch) ==> #[trigger] stack_channel_ok(img, ch, p, c)))
 }
 
 /// P4, stated.
-pub open spec fn p4_holds(t: &RegionTable, img: &ImageSet) -> bool {
-    forall|p: int| 0 <= p < MAX_PARTITIONS as int ==> #[trigger] partition_image_ok(t, img, p)
+pub open spec fn p4_holds(t: &RegionTable, ch: &ChannelSet, img: &ImageSet) -> bool {
+    forall|p: int| 0 <= p < MAX_PARTITIONS as int ==> #[trigger] partition_image_ok(t, ch, img, p)
 }
 
-/// Is segment `s` of partition `p` placed in some region of `p`?
 fn find_seg_region(t: &RegionTable, img: &ImageSet, p: usize, s: usize) -> (ok: bool)
     requires
         p < MAX_PARTITIONS,
@@ -903,19 +1509,23 @@ fn find_seg_region(t: &RegionTable, img: &ImageSet, p: usize, s: usize) -> (ok: 
         ok ==> exists|r: int| 0 <= r < MAX_REGIONS as int && #[trigger] seg_placed(t, img, p as int, s as int, r),
 {
     let k = p * MAX_SEGMENTS + s;
+    let u = img.unprivileged[p];
     let mut r: usize = 0;
     while r < MAX_REGIONS
         invariant
             p < MAX_PARTITIONS,
             s < MAX_SEGMENTS,
             k == p * MAX_SEGMENTS + s,
+            u == img.unprivileged[p as int],
             0 <= r <= MAX_REGIONS,
         decreases MAX_REGIONS - r,
     {
         let i = p * MAX_REGIONS + r;
         if t.enabled[i]
             && within(img.seg_addr[k], img.seg_size[k], t.base[i], t.size[i])
-            && (!img.seg_writable[k] || t.writable[i])
+            && acc_r(t, i, u)
+            && (!img.seg_writable[k] || acc_w(t, i, u))
+            && (!img.seg_exec[k] || acc_r(t, i, u))
         {
             assert(seg_placed(t, img, p as int, s as int, r as int));
             return true;
@@ -925,22 +1535,23 @@ fn find_seg_region(t: &RegionTable, img: &ImageSet, p: usize, s: usize) -> (ok: 
     false
 }
 
-/// Is partition `p`'s stack inside one of its writable regions?
 fn find_stack_region(t: &RegionTable, img: &ImageSet, p: usize) -> (ok: bool)
     requires
         p < MAX_PARTITIONS,
     ensures
         ok ==> exists|r: int| 0 <= r < MAX_REGIONS as int && #[trigger] stack_placed(t, img, p as int, r),
 {
+    let u = img.unprivileged[p];
     let mut r: usize = 0;
     while r < MAX_REGIONS
         invariant
             p < MAX_PARTITIONS,
+            u == img.unprivileged[p as int],
             0 <= r <= MAX_REGIONS,
         decreases MAX_REGIONS - r,
     {
         let i = p * MAX_REGIONS + r;
-        if t.enabled[i] && t.writable[i]
+        if t.enabled[i] && acc_r(t, i, u) && acc_w(t, i, u)
             && within(img.stack_addr[p], img.stack_size[p], t.base[i], t.size[i])
         {
             assert(stack_placed(t, img, p as int, r as int));
@@ -951,21 +1562,24 @@ fn find_stack_region(t: &RegionTable, img: &ImageSet, p: usize) -> (ok: bool)
     false
 }
 
-/// P4: every image placed in its own partition. Proven: acceptance
-/// implies `p4_holds`.
-pub fn check_p4(t: &RegionTable, img: &ImageSet) -> (ok: bool)
+/// Stage P4. Proven: `Ok` implies `p4_holds`.
+pub fn check_p4(t: &RegionTable, ch: &ChannelSet, img: &ImageSet) -> (r: Reason)
     ensures
-        ok ==> p4_holds(t, img),
+        r == Reason::Ok ==> p4_holds(t, ch, img),
+        r != Reason::Ok ==> stage(r) == 5,
 {
+    let cn = channel_n(ch);
     let mut p: usize = 0;
     while p < MAX_PARTITIONS
         invariant
+            cn as int == ccount(ch),
+            cn <= MAX_CHANNELS,
             0 <= p <= MAX_PARTITIONS,
-            forall|q: int| 0 <= q < p ==> #[trigger] partition_image_ok(t, img, q),
+            forall|q: int| 0 <= q < p ==> #[trigger] partition_image_ok(t, ch, img, q),
         decreases MAX_PARTITIONS - p,
     {
         if img.seg_count[p] as usize > MAX_SEGMENTS {
-            return false;
+            return Reason::P4SegCount;
         }
         let n = img.seg_count[p] as usize;
         let mut s: usize = 0;
@@ -975,58 +1589,62 @@ pub fn check_p4(t: &RegionTable, img: &ImageSet) -> (ok: bool)
                 n == img.seg_count[p as int] as usize,
                 n <= MAX_SEGMENTS,
                 0 <= s <= n,
-                forall|q: int| 0 <= q < p ==> #[trigger] partition_image_ok(t, img, q),
+                forall|q: int| 0 <= q < p ==> #[trigger] partition_image_ok(t, ch, img, q),
                 forall|x: int| 0 <= x < s ==> #[trigger] seg_ok(t, img, p as int, x),
             decreases n - s,
         {
             if img.seg_size[p * MAX_SEGMENTS + s] == 0 {
-                return false;
+                return Reason::P4SegEmpty;
             }
             if !find_seg_region(t, img, p, s) {
-                return false;
+                return Reason::P4SegUnplaced;
             }
             assert(seg_ok(t, img, p as int, s as int));
             s += 1;
         }
         if n > 0 || img.stack_size[p] > 0 {
             if img.stack_size[p] == 0 {
-                return false;
+                return Reason::P4StackMissing;
             }
             if !find_stack_region(t, img, p) {
-                return false;
+                return Reason::P4StackUnplaced;
+            }
+            let mut c: usize = 0;
+            while c < cn
+                invariant
+                    cn as int == ccount(ch),
+                    cn <= MAX_CHANNELS,
+                    0 <= p < MAX_PARTITIONS,
+                    0 <= c <= cn,
+                    forall|x: int| 0 <= x < c ==> #[trigger] stack_channel_ok(img, ch, p as int, x),
+                decreases cn - c,
+            {
+                if overlaps(img.stack_addr[p], img.stack_size[p], ch.base[c], ch.size[c]) {
+                    return Reason::P4StackInChannel;
+                }
+                c += 1;
             }
         }
-        assert(partition_image_ok(t, img, p as int));
+        assert(partition_image_ok(t, ch, img, p as int));
         p += 1;
     }
-    true
+    Reason::Ok
 }
 
 // ===========================================================================
 // P5 — containment against the model export
 // ===========================================================================
 
-/// Grants `g` and `h` carry different element ids.
-pub open spec fn ids_distinct(m: &ModelExport, g: int, h: int) -> bool {
-    m.elem_id[g] != m.elem_id[h]
-}
-
-/// The export is version 1, in bounds, ids nonzero and unique.
-pub open spec fn model_wf(m: &ModelExport) -> bool {
-    m.format_version == FORMAT_VERSION
-    && m.count as int <= MAX_GRANTS as int
-    && (forall|g: int| 0 <= g < m.count as int ==> #[trigger] m.elem_id[g] != ELEM_NONE)
-    && (forall|g: int, h: int| 0 <= g < m.count as int && 0 <= h < m.count as int && g != h
-        ==> #[trigger] ids_distinct(m, g, h))
-}
-
-/// Region slot `i` is contained in grant `g`, which it cites.
+/// Region slot `i` is contained in grant `g`, which it cites: a memory or
+/// device grant of its own partition, or a common grant; permissions no
+/// wider on either axis.
 pub open spec fn region_in_grant(t: &RegionTable, m: &ModelExport, pv: &Provenance, i: int, g: int) -> bool {
     m.elem_id[g] == pv.region_elem[i]
-    && m.kind[g] == KIND_MEMORY
-    && m.part[g] as int == slot_part(i)
+    && (m.kind[g] == KIND_COMMON
+        || ((m.kind[g] == KIND_MEMORY || m.kind[g] == KIND_DEVICE) && m.part[g] as int == slot_part(i)))
     && within_spec(t.base[i], t.size[i], m.base[g], m.size[g])
     && perm_no_wider_spec(region_perm_spec(t.writable[i]), m.perm[g])
+    && perm_no_wider_spec(region_uperm_spec(t.writable[i], t.unpriv[i]), m.uperm[g])
 }
 
 /// Device window `d` is contained in grant `g`, which it cites.
@@ -1045,132 +1663,62 @@ pub open spec fn window_in_grant(s: &Schedule, m: &ModelExport, pv: &Provenance,
     && within_spec(s.offset[w], s.length[w], m.base[g], m.size[g])
 }
 
-/// Enabled region slot `i` cites a grant that contains it.
+/// Channel `c` is contained in model channel element `g`, which it cites,
+/// with the same writer and reader.
+pub open spec fn channel_in_grant(ch: &ChannelSet, m: &ModelExport, pv: &Provenance, c: int, g: int) -> bool {
+    m.elem_id[g] == pv.channel_elem[c]
+    && m.kind[g] == KIND_CHANNEL
+    && m.part[g] == ch.writer[c]
+    && m.peer[g] == ch.reader[c]
+    && within_spec(ch.base[c], ch.size[c], m.base[g], m.size[g])
+}
+
 pub open spec fn region_contained(t: &RegionTable, m: &ModelExport, pv: &Provenance, i: int) -> bool {
     t.enabled[i] ==> pv.region_elem[i] != ELEM_NONE
-        && exists|g: int| 0 <= g < m.count as int && #[trigger] region_in_grant(t, m, pv, i, g)
+        && exists|g: int| 0 <= g < gcount(m) && #[trigger] region_in_grant(t, m, pv, i, g)
 }
 
-/// Device window `d` cites a grant that contains it.
 pub open spec fn device_contained(dev: &DeviceSet, m: &ModelExport, pv: &Provenance, d: int) -> bool {
     pv.device_elem[d] != ELEM_NONE
-    && exists|g: int| 0 <= g < m.count as int && #[trigger] device_in_grant(dev, m, pv, d, g)
+    && exists|g: int| 0 <= g < gcount(m) && #[trigger] device_in_grant(dev, m, pv, d, g)
 }
 
-/// Schedule window `w` cites a grant that contains it.
 pub open spec fn window_contained(s: &Schedule, m: &ModelExport, pv: &Provenance, w: int) -> bool {
     pv.window_elem[w] != ELEM_NONE
-    && exists|g: int| 0 <= g < m.count as int && #[trigger] window_in_grant(s, m, pv, w, g)
+    && exists|g: int| 0 <= g < gcount(m) && #[trigger] window_in_grant(s, m, pv, w, g)
 }
 
-/// P5, stated.
+pub open spec fn channel_contained(ch: &ChannelSet, m: &ModelExport, pv: &Provenance, c: int) -> bool {
+    pv.channel_elem[c] != ELEM_NONE
+    && exists|g: int| 0 <= g < gcount(m) && #[trigger] channel_in_grant(ch, m, pv, c, g)
+}
+
+/// P5, stated (over the entries the checker reads: counts clamped to their
+/// maxima, which earlier stages already require).
 pub open spec fn p5_holds(
-    t: &RegionTable, dev: &DeviceSet, s: &Schedule, m: &ModelExport, pv: &Provenance,
+    t: &RegionTable, dev: &DeviceSet, s: &Schedule, ch: &ChannelSet, m: &ModelExport, pv: &Provenance,
 ) -> bool {
-    model_wf(m)
+    s.major_frame == m.major_frame
     && (forall|i: int| 0 <= i < TABLE_SLOTS as int ==> #[trigger] region_contained(t, m, pv, i))
-    && (forall|d: int| 0 <= d < dev.count as int && d < MAX_DEVICES as int
-        ==> #[trigger] device_contained(dev, m, pv, d))
-    && (forall|w: int| 0 <= w < s.count as int && w < MAX_WINDOWS as int
-        ==> #[trigger] window_contained(s, m, pv, w))
+    && (forall|d: int| 0 <= d < dcount(dev) ==> #[trigger] device_contained(dev, m, pv, d))
+    && (forall|w: int| 0 <= w < wcount(s) ==> #[trigger] window_contained(s, m, pv, w))
+    && (forall|c: int| 0 <= c < ccount(ch) ==> #[trigger] channel_contained(ch, m, pv, c))
 }
 
-/// Index of the grant with element id `e`, or `MAX_GRANTS` if none.
-/// Under `model_wf` ids are unique, so this is THE cited grant.
-fn find_grant(m: &ModelExport, e: u32) -> (g: usize)
-    requires
-        m.count as int <= MAX_GRANTS as int,
-    ensures
-        g == MAX_GRANTS || (g < m.count as usize && m.elem_id[g as int] == e),
-{
-    let n = m.count as usize;
-    let mut g: usize = 0;
-    while g < n
-        invariant
-            n == m.count as usize,
-            n <= MAX_GRANTS,
-            0 <= g <= n,
-        decreases n - g,
-    {
-        if m.elem_id[g] == e {
-            return g;
-        }
-        g += 1;
-    }
-    MAX_GRANTS
-}
-
-/// Check the export's header and id table.
-fn check_model_wf(m: &ModelExport) -> (ok: bool)
-    ensures
-        ok ==> model_wf(m),
-{
-    if m.format_version != FORMAT_VERSION {
-        return false;
-    }
-    if m.count as usize > MAX_GRANTS {
-        return false;
-    }
-    let n = m.count as usize;
-    let mut g: usize = 0;
-    while g < n
-        invariant
-            n == m.count as usize,
-            n <= MAX_GRANTS,
-            0 <= g <= n,
-            forall|k: int| 0 <= k < g ==> #[trigger] m.elem_id[k] != ELEM_NONE,
-        decreases n - g,
-    {
-        if m.elem_id[g] == ELEM_NONE {
-            return false;
-        }
-        g += 1;
-    }
-    let mut g1: usize = 0;
-    while g1 < n
-        invariant
-            n == m.count as usize,
-            n <= MAX_GRANTS,
-            0 <= g1 <= n,
-            forall|x: int, y: int| 0 <= x < g1 && 0 <= y < n && x != y ==> #[trigger] ids_distinct(m, x, y),
-        decreases n - g1,
-    {
-        let mut g2: usize = 0;
-        while g2 < n
-            invariant
-                n == m.count as usize,
-                n <= MAX_GRANTS,
-                0 <= g1 < n,
-                0 <= g2 <= n,
-                forall|x: int, y: int| 0 <= x < g1 && 0 <= y < n && x != y ==> #[trigger] ids_distinct(m, x, y),
-                forall|y: int| 0 <= y < g2 && g1 as int != y ==> #[trigger] ids_distinct(m, g1 as int, y),
-            decreases n - g2,
-        {
-            if g1 != g2 && m.elem_id[g1] == m.elem_id[g2] {
-                return false;
-            }
-            g2 += 1;
-        }
-        g1 += 1;
-    }
-    true
-}
-
-/// P5: every entry contained in the grant it cites, permissions no wider.
-/// Proven: acceptance implies `p5_holds`.
+/// Stage P5. Proven: `Ok` implies `p5_holds`.
 pub fn check_p5(
-    t: &RegionTable, dev: &DeviceSet, s: &Schedule, m: &ModelExport, pv: &Provenance,
-) -> (ok: bool)
+    t: &RegionTable, dev: &DeviceSet, s: &Schedule, ch: &ChannelSet, m: &ModelExport, pv: &Provenance,
+) -> (r: Reason)
     ensures
-        ok ==> p5_holds(t, dev, s, m, pv),
+        r == Reason::Ok ==> p5_holds(t, dev, s, ch, m, pv),
+        r != Reason::Ok ==> stage(r) == 6,
 {
-    if !check_model_wf(m) {
-        return false;
+    if s.major_frame != m.major_frame {
+        return Reason::P5FrameMismatch;
     }
     let mut i: usize = 0;
     while i < TABLE_SLOTS
         invariant
-            model_wf(m),
             0 <= i <= TABLE_SLOTS,
             forall|x: int| 0 <= x < i ==> #[trigger] region_contained(t, m, pv, x),
         decreases TABLE_SLOTS - i,
@@ -1178,117 +1726,144 @@ pub fn check_p5(
         if t.enabled[i] {
             let e = pv.region_elem[i];
             if e == ELEM_NONE {
-                return false;
+                return Reason::P5Uncited;
             }
             let g = find_grant(m, e);
             if g == MAX_GRANTS {
-                return false;
+                return Reason::P5UnknownCitation;
             }
-            if m.kind[g] != KIND_MEMORY {
-                return false;
+            let k = m.kind[g];
+            if k != KIND_MEMORY && k != KIND_DEVICE && k != KIND_COMMON {
+                return Reason::P5KindMismatch;
             }
-            if m.part[g] as usize != i / MAX_REGIONS {
-                return false;
+            if k != KIND_COMMON && m.part[g] as usize != i / MAX_REGIONS {
+                return Reason::P5PartitionMismatch;
             }
             if !within(t.base[i], t.size[i], m.base[g], m.size[g]) {
-                return false;
+                return Reason::P5RangeNotContained;
             }
             if region_perm(t.writable[i]) & !m.perm[g] != 0u32 {
-                return false;
+                return Reason::P5PermWider;
+            }
+            if region_uperm(t.writable[i], t.unpriv[i]) & !m.uperm[g] != 0u32 {
+                return Reason::P5UnprivPermWider;
             }
             assert(region_in_grant(t, m, pv, i as int, g as int));
         }
         assert(region_contained(t, m, pv, i as int));
         i += 1;
     }
-    if dev.count as usize > MAX_DEVICES {
-        return false;
-    }
-    let nd = dev.count as usize;
+    let nd = device_n(dev);
     let mut d: usize = 0;
     while d < nd
         invariant
-            model_wf(m),
+            s.major_frame == m.major_frame,
+            nd as int == dcount(dev),
             nd <= MAX_DEVICES,
-            nd == dev.count as usize,
             0 <= d <= nd,
+            forall|x: int| 0 <= x < TABLE_SLOTS as int ==> #[trigger] region_contained(t, m, pv, x),
             forall|x: int| 0 <= x < d ==> #[trigger] device_contained(dev, m, pv, x),
         decreases nd - d,
     {
         let e = pv.device_elem[d];
         if e == ELEM_NONE {
-            return false;
+            return Reason::P5Uncited;
         }
         let g = find_grant(m, e);
         if g == MAX_GRANTS {
-            return false;
+            return Reason::P5UnknownCitation;
         }
-        if m.kind[g] != KIND_DEVICE || m.part[g] != dev.part[d] {
-            return false;
+        if m.kind[g] != KIND_DEVICE {
+            return Reason::P5KindMismatch;
+        }
+        if m.part[g] != dev.part[d] {
+            return Reason::P5PartitionMismatch;
         }
         if !within(dev.base[d], dev.size[d], m.base[g], m.size[g]) {
-            return false;
+            return Reason::P5RangeNotContained;
         }
         assert(device_in_grant(dev, m, pv, d as int, g as int));
         d += 1;
     }
-    if s.count as usize > MAX_WINDOWS {
-        return false;
-    }
-    let nw = s.count as usize;
+    let nw = window_n(s);
     let mut w: usize = 0;
     while w < nw
         invariant
-            model_wf(m),
+            s.major_frame == m.major_frame,
+            nw as int == wcount(s),
             nw <= MAX_WINDOWS,
-            nw == s.count as usize,
             0 <= w <= nw,
-            forall|x: int| 0 <= x < nd ==> #[trigger] device_contained(dev, m, pv, x),
+            forall|x: int| 0 <= x < TABLE_SLOTS as int ==> #[trigger] region_contained(t, m, pv, x),
+            forall|x: int| 0 <= x < dcount(dev) ==> #[trigger] device_contained(dev, m, pv, x),
             forall|x: int| 0 <= x < w ==> #[trigger] window_contained(s, m, pv, x),
         decreases nw - w,
     {
         let e = pv.window_elem[w];
         if e == ELEM_NONE {
-            return false;
+            return Reason::P5Uncited;
         }
         let g = find_grant(m, e);
         if g == MAX_GRANTS {
-            return false;
+            return Reason::P5UnknownCitation;
         }
-        if m.kind[g] != KIND_WINDOW || m.part[g] != s.part[w] {
-            return false;
+        if m.kind[g] != KIND_WINDOW {
+            return Reason::P5KindMismatch;
+        }
+        if m.part[g] != s.part[w] {
+            return Reason::P5PartitionMismatch;
         }
         if !within(s.offset[w], s.length[w], m.base[g], m.size[g]) {
-            return false;
+            return Reason::P5RangeNotContained;
         }
         assert(window_in_grant(s, m, pv, w as int, g as int));
         w += 1;
     }
-    true
+    let nc = channel_n(ch);
+    let mut c: usize = 0;
+    while c < nc
+        invariant
+            s.major_frame == m.major_frame,
+            nc as int == ccount(ch),
+            nc <= MAX_CHANNELS,
+            0 <= c <= nc,
+            forall|x: int| 0 <= x < TABLE_SLOTS as int ==> #[trigger] region_contained(t, m, pv, x),
+            forall|x: int| 0 <= x < dcount(dev) ==> #[trigger] device_contained(dev, m, pv, x),
+            forall|x: int| 0 <= x < wcount(s) ==> #[trigger] window_contained(s, m, pv, x),
+            forall|x: int| 0 <= x < c ==> #[trigger] channel_contained(ch, m, pv, x),
+        decreases nc - c,
+    {
+        let e = pv.channel_elem[c];
+        if e == ELEM_NONE {
+            return Reason::P5ChannelUndeclared;
+        }
+        let g = find_grant(m, e);
+        if g == MAX_GRANTS {
+            return Reason::P5ChannelUndeclared;
+        }
+        if m.kind[g] != KIND_CHANNEL {
+            return Reason::P5KindMismatch;
+        }
+        if m.part[g] != ch.writer[c] || m.peer[g] != ch.reader[c] {
+            return Reason::P5ChannelEndpoints;
+        }
+        if !within(ch.base[c], ch.size[c], m.base[g], m.size[g]) {
+            return Reason::P5RangeNotContained;
+        }
+        assert(channel_in_grant(ch, m, pv, c as int, g as int));
+        c += 1;
+    }
+    Reason::Ok
 }
 
 // ===========================================================================
 // The checker
 // ===========================================================================
 
-/// How far a verdict got: the number of properties, in order, that held
-/// before the first failure (`Accept` = all six).
-pub open spec fn verdict_rank(v: Verdict) -> int {
-    match v {
-        Verdict::RejectP0TableInv => 0,
-        Verdict::RejectP1SharedMemory => 1,
-        Verdict::RejectP2DeviceShared => 2,
-        Verdict::RejectP3Schedule => 3,
-        Verdict::RejectP4ImagePlacement => 4,
-        Verdict::RejectP5Containment => 5,
-        Verdict::Accept => 6,
-    }
-}
-
 /// The partition-table checker: gale loads `t` only if this returns
-/// `Accept`. Proven: every property before the reported one holds, so
-/// `Accept` implies all six (P0–P5) and a rejection names the FIRST
-/// failing property. Total: no `requires`, no panic on any input.
+/// `Reason::Ok`. Proven: every stage BEFORE the returned reason's stage
+/// holds, so `Ok` implies M and P0–P5. NOT proven: that the returned
+/// reason's own property is violated (tests and Kani exercise that). Total:
+/// no `requires`, no panic on any input.
 pub fn check_partition_table(
     t: &RegionTable,
     ch: &ChannelSet,
@@ -1297,49 +1872,58 @@ pub fn check_partition_table(
     img: &ImageSet,
     m: &ModelExport,
     pv: &Provenance,
-) -> (v: Verdict)
+) -> (r: Reason)
     ensures
-        verdict_rank(v) > 0 ==> t.table_inv(),
-        verdict_rank(v) > 1 ==> p1_holds(t, ch),
-        verdict_rank(v) > 2 ==> p2_holds(t, dev),
-        verdict_rank(v) > 3 ==> p3_holds(s),
-        verdict_rank(v) > 4 ==> p4_holds(t, img),
-        verdict_rank(v) > 5 ==> p5_holds(t, dev, s, m, pv),
+        stage(r) > 0 ==> model_wf(m),
+        stage(r) > 1 ==> t.table_inv(),
+        stage(r) > 2 ==> p1_holds(t, ch, m, pv),
+        stage(r) > 3 ==> p2_holds(t, dev, m, pv),
+        stage(r) > 4 ==> p3_holds(s),
+        stage(r) > 5 ==> p4_holds(t, ch, img),
+        stage(r) > 6 ==> p5_holds(t, dev, s, ch, m, pv),
 {
-    if !check_p0(t) {
-        return Verdict::RejectP0TableInv;
+    let r0 = check_model(m);
+    if !matches!(r0, Reason::Ok) {
+        return r0;
     }
-    if !check_p1(t, ch) {
-        return Verdict::RejectP1SharedMemory;
+    let r1 = check_p0(t);
+    if !matches!(r1, Reason::Ok) {
+        return r1;
     }
-    if !check_p2(t, dev) {
-        return Verdict::RejectP2DeviceShared;
+    let r2 = check_p1(t, ch, m, pv);
+    if !matches!(r2, Reason::Ok) {
+        return r2;
     }
-    if !check_p3(s) {
-        return Verdict::RejectP3Schedule;
+    let r3 = check_p2(t, dev, m, pv);
+    if !matches!(r3, Reason::Ok) {
+        return r3;
     }
-    if !check_p4(t, img) {
-        return Verdict::RejectP4ImagePlacement;
+    let r4 = check_p3(s);
+    if !matches!(r4, Reason::Ok) {
+        return r4;
     }
-    if !check_p5(t, dev, s, m, pv) {
-        return Verdict::RejectP5Containment;
+    let r5 = check_p4(t, ch, img);
+    if !matches!(r5, Reason::Ok) {
+        return r5;
     }
-    Verdict::Accept
+    check_p5(t, dev, s, ch, m, pv)
 }
+
+
 
 /// Kani cross-check of the checker under a bounded model checker (CBMC, an
 /// engine independent of the SMT proofs above), on the SAME shipped
 /// post-strip code path. BOUNDED, not exhaustive: each harness makes only a
-/// few table entries symbolic (one or two region slots, one or two
-/// channels, devices or windows, one grant) and fixes the rest disabled or
-/// empty. Within that bound every value is arbitrary. The properties are
-/// re-stated independently in plain arithmetic (u64 range ends), not by
-/// calling the spec functions, which `verus-strip` removes.
+/// few entries symbolic (one or two region slots, one or two channels,
+/// devices, windows or grants) and fixes the rest disabled or empty. Within
+/// that bound every value is arbitrary. The properties are re-stated in
+/// plain arithmetic, not by calling the spec functions (which
+/// `verus-strip` removes). Each harness has a `kani::cover!` on its accept
+/// branch, so a harness cannot pass because acceptance is unreachable.
 #[cfg(kani)]
 mod pcheck_kani {
     use super::*;
     use crate::mpu::validate_region;
-    use crate::mpu_switch::UNPRIV_SAME;
 
     fn empty_channels() -> ChannelSet {
         ChannelSet {
@@ -1367,6 +1951,7 @@ mod pcheck_kani {
 
     fn empty_images() -> ImageSet {
         ImageSet {
+            unprivileged: [false; MAX_PARTITIONS],
             seg_count: [0; MAX_PARTITIONS],
             seg_addr: [0; IMAGE_SLOTS],
             seg_size: [0; IMAGE_SLOTS],
@@ -1380,13 +1965,16 @@ mod pcheck_kani {
     fn empty_model() -> ModelExport {
         ModelExport {
             format_version: FORMAT_VERSION,
+            major_frame: 1000,
             count: 0,
             elem_id: [0; MAX_GRANTS],
             kind: [0; MAX_GRANTS],
             part: [0; MAX_GRANTS],
+            peer: [0; MAX_GRANTS],
             base: [0; MAX_GRANTS],
             size: [0; MAX_GRANTS],
             perm: [0; MAX_GRANTS],
+            uperm: [0; MAX_GRANTS],
         }
     }
 
@@ -1395,17 +1983,18 @@ mod pcheck_kani {
             region_elem: [0; TABLE_SLOTS],
             device_elem: [0; MAX_DEVICES],
             window_elem: [0; MAX_WINDOWS],
+            channel_elem: [0; MAX_CHANNELS],
         }
     }
 
-    /// Put an arbitrary (possibly disabled, possibly malformed) region in
-    /// table slot `i`.
+    /// Put an arbitrary (possibly disabled, possibly malformed) region, with
+    /// an arbitrary unprivileged-access code, in table slot `i`.
     fn any_slot(t: &mut RegionTable, i: usize) {
         t.base[i] = kani::any();
         t.size[i] = kani::any();
         t.enabled[i] = kani::any();
         t.writable[i] = kani::any();
-        t.unpriv[i] = UNPRIV_SAME;
+        t.unpriv[i] = kani::any();
     }
 
     fn end(b: u32, s: u32) -> u64 {
@@ -1420,19 +2009,41 @@ mod pcheck_kani {
         ob <= b && end(b, s) <= end(ob, os)
     }
 
-    /// kp0 — P0: two arbitrary slots of partition 0. Accepted implies each
-    /// enabled slot is a valid ARMv7-M region and the two are disjoint.
+    fn contains(b: u32, s: u32, a: u32) -> bool {
+        b <= a && (a as u64) < end(b, s)
+    }
+
+    /// Hardware-level access of an enabled region slot, decoded from the AP
+    /// field `mpu_switch::rasr_for` emits (not from this module's helpers):
+    /// (read, write) for privileged (`u == false`) or unprivileged code.
+    fn ap_access(t: &RegionTable, i: usize, u: bool) -> (bool, bool) {
+        let ap = (crate::mpu_switch::rasr_for(t.size[i], t.writable[i], t.unpriv[i]) >> 24) & 0x7;
+        if !u {
+            // AP 1, 2, 3: priv RW; AP 5, 6: priv RO.
+            (ap == 1 || ap == 2 || ap == 3 || ap == 5 || ap == 6, ap == 1 || ap == 2 || ap == 3)
+        } else {
+            // AP 3: unpriv RW; AP 2, 6: unpriv RO; AP 1, 5: none.
+            (ap == 2 || ap == 3 || ap == 6, ap == 3)
+        }
+    }
+
+    /// kp0 — M + P0: two arbitrary slots of partition 0. `Ok` implies each
+    /// enabled slot is a valid ARMv7-M region with a defined permission code
+    /// and the two are disjoint.
     #[kani::proof]
     #[kani::unwind(33)]
     fn pcheck_p0_accept_implies_table_inv() {
         let mut t = RegionTable::new();
         any_slot(&mut t, 0);
         any_slot(&mut t, 1);
-        kani::cover!(check_p0(&t) && t.enabled[0] && t.enabled[1], "p0: two enabled regions accepted");
-        if check_p0(&t) {
+        let ok = matches!(check_p0(&t), Reason::Ok);
+        kani::cover!(ok && t.enabled[0] && t.enabled[1], "p0: two enabled regions accepted");
+        if ok {
             for i in 0..2 {
                 if t.enabled[i] {
                     assert!(validate_region(t.base[i], t.size[i]));
+                    assert!(t.unpriv[i] < UNPRIV_MAX);
+                    assert!(t.unpriv[i] != UNPRIV_RO || t.writable[i]);
                 }
             }
             if t.enabled[0] && t.enabled[1] {
@@ -1442,13 +2053,14 @@ mod pcheck_kani {
     }
 
     /// kp1 — P1: one arbitrary slot in partition 0 (slot 0), one in
-    /// partition 1 (slot 8), up to one arbitrary channel. Accepted implies:
-    /// overlapping regions both lie inside the channel; a writable one
-    /// belongs to the channel's writer; a declared channel has a writer
-    /// mapping it writable.
+    /// partition 1 (slot 8), up to one arbitrary channel, one arbitrary
+    /// grant, arbitrary citations. `Ok` implies: overlapping regions lie in
+    /// the channel or cite one common grant; a writable region in a channel
+    /// is the writer's; a writable region citing a common grant is
+    /// unprivileged-inaccessible.
     #[kani::proof]
-    #[kani::unwind(33)]
-    fn pcheck_p1_accept_implies_channel_only_sharing() {
+    #[kani::unwind(49)]
+    fn pcheck_p1_accept_implies_channel_or_common_sharing() {
         let mut t = RegionTable::new();
         any_slot(&mut t, 0);
         any_slot(&mut t, MAX_REGIONS);
@@ -1459,40 +2071,54 @@ mod pcheck_kani {
         ch.size[0] = kani::any();
         ch.writer[0] = kani::any();
         ch.reader[0] = kani::any();
-        kani::cover!(
-            check_p1(&t, &ch) && t.enabled[0] && t.enabled[MAX_REGIONS]
-                && !disjoint(t.base[0], t.size[0], t.base[MAX_REGIONS], t.size[MAX_REGIONS]),
-            "p1: cross-partition sharing through a channel accepted"
-        );
-        if check_p1(&t, &ch) {
-            let a = 0usize;
-            let b = MAX_REGIONS;
-            if t.enabled[a] && t.enabled[b] && !disjoint(t.base[a], t.size[a], t.base[b], t.size[b]) {
-                assert!(ch.count == 1);
-                assert!(inside(t.base[a], t.size[a], ch.base[0], ch.size[0]));
-                assert!(inside(t.base[b], t.size[b], ch.base[0], ch.size[0]));
+        let mut m = empty_model();
+        m.count = 1;
+        m.elem_id[0] = kani::any();
+        m.kind[0] = kani::any();
+        let mut pv = empty_provenance();
+        pv.region_elem[0] = kani::any();
+        pv.region_elem[MAX_REGIONS] = kani::any();
+        let ok = matches!(check_p1(&t, &ch, &m, &pv), Reason::Ok);
+        let a = 0usize;
+        let b = MAX_REGIONS;
+        let overlap = t.enabled[a] && t.enabled[b]
+            && !disjoint(t.base[a], t.size[a], t.base[b], t.size[b]);
+        kani::cover!(ok && overlap, "p1: cross-partition sharing accepted");
+        if ok {
+            if overlap {
+                let in_channel = ch.count == 1
+                    && inside(t.base[a], t.size[a], ch.base[0], ch.size[0])
+                    && inside(t.base[b], t.size[b], ch.base[0], ch.size[0]);
+                let common = pv.region_elem[a] != 0 && pv.region_elem[a] == pv.region_elem[b]
+                    && m.elem_id[0] == pv.region_elem[a] && m.kind[0] == KIND_COMMON;
+                assert!(in_channel || common);
+            }
+            for (slot, part) in [(a, 0u32), (b, 1u32)] {
+                if t.enabled[slot] && t.writable[slot] {
+                    if ch.count == 1 && !disjoint(t.base[slot], t.size[slot], ch.base[0], ch.size[0]) {
+                        assert!(ch.writer[0] == part);
+                    }
+                    if m.elem_id[0] == pv.region_elem[slot] && m.kind[0] == KIND_COMMON {
+                        assert!(t.unpriv[slot] == UNPRIV_NONE);
+                    }
+                }
             }
             if ch.count == 1 {
                 assert!(ch.writer[0] != ch.reader[0]);
-                for (slot, part) in [(a, 0u32), (b, 1u32)] {
-                    if t.enabled[slot] && t.writable[slot]
-                        && !disjoint(t.base[slot], t.size[slot], ch.base[0], ch.size[0])
-                    {
-                        assert!(ch.writer[0] == part);
-                    }
-                }
                 let w = ch.writer[0] as usize * MAX_REGIONS;
                 assert!(t.enabled[w] && t.writable[w]);
             }
         }
     }
 
-    /// kp2 — P2: two arbitrary device windows and one arbitrary region of
-    /// partition 0. Accepted implies windows of different partitions are
-    /// disjoint, and the region does not touch another partition's window.
+    /// kp2 — P2: two arbitrary device windows, one arbitrary region of
+    /// partition 0, one arbitrary model grant and citation. `Ok` implies
+    /// windows of different partitions are disjoint, the region does not
+    /// touch another partition's window, and a region over a model device
+    /// grant cites it and lies in a `DeviceSet` window of partition 0.
     #[kani::proof]
-    #[kani::unwind(33)]
-    fn pcheck_p2_accept_implies_devices_exclusive() {
+    #[kani::unwind(49)]
+    fn pcheck_p2_accept_implies_devices_coupled() {
         let mut t = RegionTable::new();
         any_slot(&mut t, 0);
         let mut dev = empty_devices();
@@ -1503,8 +2129,19 @@ mod pcheck_kani {
             dev.size[d] = kani::any();
             dev.part[d] = kani::any();
         }
-        kani::cover!(check_p2(&t, &dev) && dev.count == 2 && t.enabled[0], "p2: two devices and a region accepted");
-        if check_p2(&t, &dev) {
+        let mut m = empty_model();
+        m.count = 1;
+        m.elem_id[0] = kani::any();
+        m.kind[0] = kani::any();
+        m.base[0] = kani::any();
+        m.size[0] = kani::any();
+        let mut pv = empty_provenance();
+        pv.region_elem[0] = kani::any();
+        let ok = matches!(check_p2(&t, &dev, &m, &pv), Reason::Ok);
+        let over_model_device = t.enabled[0] && m.kind[0] == KIND_DEVICE
+            && !disjoint(t.base[0], t.size[0], m.base[0], m.size[0]);
+        kani::cover!(ok && over_model_device, "p2: a mapped model device accepted");
+        if ok {
             if dev.count == 2 && dev.part[0] != dev.part[1] {
                 assert!(disjoint(dev.base[0], dev.size[0], dev.base[1], dev.size[1]));
             }
@@ -1513,13 +2150,24 @@ mod pcheck_kani {
                 if t.enabled[0] && dev.part[d] != 0 {
                     assert!(disjoint(t.base[0], t.size[0], dev.base[d], dev.size[d]));
                 }
+                // Only slot 0 is ever enabled, so a window must sit in it.
+                assert!(dev.part[d] == 0 && t.enabled[0]);
+                assert!(inside(dev.base[d], dev.size[d], t.base[0], t.size[0]));
+            }
+            if over_model_device {
+                assert!(pv.region_elem[0] == m.elem_id[0]);
+                let mut held = false;
+                for d in 0..dev.count as usize {
+                    if dev.part[d] == 0 && inside(t.base[0], t.size[0], dev.base[d], dev.size[d]) {
+                        held = true;
+                    }
+                }
+                assert!(held);
             }
         }
     }
 
     /// kp3 — P3: up to three arbitrary windows and an arbitrary frame.
-    /// Accepted implies frame > 0, every window non-empty and inside the
-    /// frame, and no two windows overlap.
     #[kani::proof]
     #[kani::unwind(9)]
     fn pcheck_p3_accept_implies_schedule_sound() {
@@ -1532,8 +2180,9 @@ mod pcheck_kani {
             s.length[w] = kani::any();
             s.part[w] = kani::any();
         }
-        kani::cover!(check_p3(&s) && s.count == 3, "p3: three windows accepted");
-        if check_p3(&s) {
+        let ok = matches!(check_p3(&s), Reason::Ok);
+        kani::cover!(ok && s.count == 3, "p3: three windows accepted");
+        if ok {
             assert!(s.major_frame > 0);
             let n = s.count as usize;
             for w in 0..n {
@@ -1548,17 +2197,29 @@ mod pcheck_kani {
         }
     }
 
-    /// kp4 — P4: partition 0 with one arbitrary segment, an arbitrary
-    /// stack and two arbitrary regions. Accepted implies the segment lies
-    /// in one region whose writability covers it, and the stack lies in
-    /// one writable region.
+    /// kp4 — P4, at the ADDRESS level on the partition's own axis: partition
+    /// 0 (privilege arbitrary) with one arbitrary segment, an arbitrary stack
+    /// and two arbitrary regions, one arbitrary channel. On `Ok`, for an
+    /// arbitrary address inside the segment, some enabled region of
+    /// partition 0 contains it and the AP encoding the hardware receives lets
+    /// that axis read it (and write it, if the segment is writable); every
+    /// stack address is writable on that axis and lies outside the channel.
     #[kani::proof]
     #[kani::unwind(33)]
-    fn pcheck_p4_accept_implies_image_placed() {
+    fn pcheck_p4_accept_implies_access_on_own_axis() {
         let mut t = RegionTable::new();
         any_slot(&mut t, 0);
         any_slot(&mut t, 1);
+        // Regions as P0 would admit them (rasr_for's domain).
+        for i in 0..2 {
+            kani::assume(t.unpriv[i] < UNPRIV_MAX && (t.unpriv[i] != UNPRIV_RO || t.writable[i]));
+        }
+        let mut ch = empty_channels();
+        ch.count = 1;
+        ch.base[0] = kani::any();
+        ch.size[0] = kani::any();
         let mut img = empty_images();
+        img.unprivileged[0] = kani::any();
         img.seg_count[0] = 1;
         img.seg_addr[0] = kani::any();
         img.seg_size[0] = kani::any();
@@ -1566,35 +2227,45 @@ mod pcheck_kani {
         img.seg_exec[0] = kani::any();
         img.stack_addr[0] = kani::any();
         img.stack_size[0] = kani::any();
-        kani::cover!(check_p4(&t, &img), "p4: a placed image accepted");
-        if check_p4(&t, &img) {
-            let mut seg_ok = false;
-            let mut stack_ok = false;
-            for i in 0..2 {
-                if t.enabled[i]
-                    && inside(img.seg_addr[0], img.seg_size[0], t.base[i], t.size[i])
-                    && (!img.seg_writable[0] || t.writable[i])
-                {
-                    seg_ok = true;
+        let u = img.unprivileged[0];
+        let ok = matches!(check_p4(&t, &ch, &img), Reason::Ok);
+        kani::cover!(ok && u && img.seg_writable[0], "p4: an unprivileged writable image accepted");
+        if ok {
+            let a: u32 = kani::any();
+            if contains(img.seg_addr[0], img.seg_size[0], a) {
+                let mut readable = false;
+                let mut writable = false;
+                for i in 0..2 {
+                    if t.enabled[i] && contains(t.base[i], t.size[i], a) {
+                        let (r, w) = ap_access(&t, i, u);
+                        readable = readable || r;
+                        writable = writable || w;
+                    }
                 }
-                if t.enabled[i] && t.writable[i]
-                    && inside(img.stack_addr[0], img.stack_size[0], t.base[i], t.size[i])
-                {
-                    stack_ok = true;
+                assert!(readable);
+                if img.seg_writable[0] {
+                    assert!(writable);
                 }
             }
-            assert!(img.seg_size[0] > 0 && seg_ok);
-            assert!(img.stack_size[0] > 0 && stack_ok);
+            let sa: u32 = kani::any();
+            if contains(img.stack_addr[0], img.stack_size[0], sa) {
+                let mut writable = false;
+                for i in 0..2 {
+                    if t.enabled[i] && contains(t.base[i], t.size[i], sa) {
+                        writable = writable || ap_access(&t, i, u).1;
+                    }
+                }
+                assert!(writable);
+                assert!(!contains(ch.base[0], ch.size[0], sa));
+            }
         }
     }
 
-    /// kp5 — P5: one arbitrary region of partition 0, one arbitrary grant,
-    /// an arbitrary citation. Accepted implies the citation is nonzero and
-    /// names that grant, which is a partition-0 memory grant containing the
-    /// region with no narrower permission than the region's.
+    /// kp5 — P5 for a region on both axes: one arbitrary region of
+    /// partition 0, one arbitrary grant, an arbitrary citation.
     #[kani::proof]
     #[kani::unwind(49)]
-    fn pcheck_p5_accept_implies_contained() {
+    fn pcheck_p5_accept_implies_region_contained() {
         let mut t = RegionTable::new();
         any_slot(&mut t, 0);
         let mut m = empty_model();
@@ -1605,28 +2276,103 @@ mod pcheck_kani {
         m.base[0] = kani::any();
         m.size[0] = kani::any();
         m.perm[0] = kani::any();
+        m.uperm[0] = kani::any();
         let mut pv = empty_provenance();
         pv.region_elem[0] = kani::any();
-        kani::cover!(
-            check_p5(&t, &empty_devices(), &empty_schedule(), &m, &pv) && t.enabled[0],
-            "p5: an enabled region accepted"
+        let ok = matches!(
+            check_p5(&t, &empty_devices(), &empty_schedule(), &empty_channels(), &m, &pv),
+            Reason::Ok
         );
-        if check_p5(&t, &empty_devices(), &empty_schedule(), &m, &pv) && t.enabled[0] {
-            assert!(pv.region_elem[0] != ELEM_NONE);
-            assert!(m.elem_id[0] == pv.region_elem[0]);
-            assert!(m.kind[0] == KIND_MEMORY && m.part[0] == 0);
+        kani::cover!(ok && t.enabled[0] && t.unpriv[0] == UNPRIV_SAME, "p5: a tenant region accepted");
+        if ok && t.enabled[0] {
+            assert!(pv.region_elem[0] != ELEM_NONE && m.elem_id[0] == pv.region_elem[0]);
+            assert!(m.kind[0] == KIND_COMMON
+                || ((m.kind[0] == KIND_MEMORY || m.kind[0] == KIND_DEVICE) && m.part[0] == 0));
             assert!(inside(t.base[0], t.size[0], m.base[0], m.size[0]));
             assert!(m.perm[0] & PERM_R != 0 && m.perm[0] & PERM_X != 0);
             if t.writable[0] {
                 assert!(m.perm[0] & PERM_W != 0);
             }
+            if t.unpriv[0] == UNPRIV_SAME || t.unpriv[0] == UNPRIV_RO {
+                assert!(m.uperm[0] & PERM_R != 0 && m.uperm[0] & PERM_X != 0);
+            }
+            if t.unpriv[0] == UNPRIV_SAME && t.writable[0] {
+                assert!(m.uperm[0] & PERM_W != 0);
+            }
+        }
+    }
+
+    /// kp5m — P5 with several grants: one region, one device window and one
+    /// schedule window, three grants whose ids are distinct but whose kinds,
+    /// partitions and ranges are arbitrary, and arbitrary citations. `Ok`
+    /// implies each entry's cited grant (looked up independently) is of the
+    /// right kind and partition and contains it.
+    #[kani::proof]
+    #[kani::unwind(49)]
+    fn pcheck_p5_multi_grant_lookup() {
+        let mut t = RegionTable::new();
+        any_slot(&mut t, 0);
+        let mut dev = empty_devices();
+        dev.count = 1;
+        dev.base[0] = kani::any();
+        dev.size[0] = kani::any();
+        dev.part[0] = kani::any();
+        let mut s = empty_schedule();
+        s.count = 1;
+        s.offset[0] = kani::any();
+        s.length[0] = kani::any();
+        s.part[0] = kani::any();
+        let mut m = empty_model();
+        m.count = 3;
+        for g in 0..3 {
+            m.elem_id[g] = 10 + g as u32;
+            m.kind[g] = kani::any();
+            m.part[g] = kani::any();
+            m.base[g] = kani::any();
+            m.size[g] = kani::any();
+            m.perm[g] = 7;
+            m.uperm[g] = 7;
+        }
+        let mut pv = empty_provenance();
+        pv.region_elem[0] = kani::any();
+        pv.device_elem[0] = kani::any();
+        pv.window_elem[0] = kani::any();
+        let ok = matches!(check_p5(&t, &dev, &s, &empty_channels(), &m, &pv), Reason::Ok);
+        kani::cover!(
+            ok && t.enabled[0] && pv.region_elem[0] != pv.device_elem[0]
+                && pv.device_elem[0] != pv.window_elem[0],
+            "p5: three entries citing three grants accepted"
+        );
+        if ok {
+            let mut dev_ok = false;
+            let mut win_ok = false;
+            for g in 0..3 {
+                if m.elem_id[g] == pv.device_elem[0] {
+                    dev_ok = m.kind[g] == KIND_DEVICE && m.part[g] == dev.part[0]
+                        && inside(dev.base[0], dev.size[0], m.base[g], m.size[g]);
+                }
+                if m.elem_id[g] == pv.window_elem[0] {
+                    win_ok = m.kind[g] == KIND_WINDOW && m.part[g] == s.part[0]
+                        && inside(s.offset[0], s.length[0], m.base[g], m.size[g]);
+                }
+            }
+            assert!(dev_ok && win_ok);
+            if t.enabled[0] {
+                let mut reg_ok = false;
+                for g in 0..3 {
+                    if m.elem_id[g] == pv.region_elem[0] {
+                        reg_ok = inside(t.base[0], t.size[0], m.base[g], m.size[g]);
+                    }
+                }
+                assert!(reg_ok);
+            }
         }
     }
 
     /// kp5n — the containment NEGATIVE control: a fixed table that passes
-    /// P0–P4 (asserted), against an arbitrary memory grant that does NOT
-    /// contain it or grants less permission. P5 must reject every such
-    /// grant: the consistency checks alone admit the table, P5 does not.
+    /// M and P0–P4 (asserted), against an arbitrary memory grant that does
+    /// NOT contain it or grants less on either axis. P5 must reject every
+    /// such grant: the consistency checks alone admit the table, P5 does not.
     #[kani::proof]
     #[kani::unwind(49)]
     fn pcheck_p5_wider_than_model_rejected() {
@@ -1635,17 +2381,14 @@ mod pcheck_kani {
         t.size[0] = 0x1000;
         t.enabled[0] = true;
         t.writable[0] = true;
+        t.unpriv[0] = UNPRIV_SAME;
         let mut img = empty_images();
+        img.unprivileged[0] = true;
         img.stack_addr[0] = 0x2000_0800;
         img.stack_size[0] = 0x800;
         let ch = empty_channels();
         let dev = empty_devices();
         let s = empty_schedule();
-        assert!(check_p0(&t));
-        assert!(check_p1(&t, &ch));
-        assert!(check_p2(&t, &dev));
-        assert!(check_p3(&s));
-        assert!(check_p4(&t, &img));
         let mut m = empty_model();
         m.count = 1;
         m.elem_id[0] = 7;
@@ -1654,13 +2397,24 @@ mod pcheck_kani {
         m.base[0] = kani::any();
         m.size[0] = kani::any();
         m.perm[0] = kani::any();
-        let narrower = !inside(t.base[0], t.size[0], m.base[0], m.size[0])
-            || m.perm[0] & (PERM_R | PERM_W | PERM_X) != (PERM_R | PERM_W | PERM_X);
-        kani::assume(narrower);
+        m.uperm[0] = kani::any();
         let mut pv = empty_provenance();
         pv.region_elem[0] = 7;
-        assert!(!check_p5(&t, &dev, &s, &m, &pv));
-        assert!(check_partition_table(&t, &ch, &dev, &s, &img, &m, &pv) == Verdict::RejectP5Containment);
+        assert!(matches!(check_model(&m), Reason::Ok));
+        assert!(matches!(check_p0(&t), Reason::Ok));
+        assert!(matches!(check_p1(&t, &ch, &m, &pv), Reason::Ok));
+        assert!(matches!(check_p2(&t, &dev, &m, &pv), Reason::Ok));
+        assert!(matches!(check_p3(&s), Reason::Ok));
+        assert!(matches!(check_p4(&t, &ch, &img), Reason::Ok));
+        let rwx = PERM_R | PERM_W | PERM_X;
+        let narrower = !inside(t.base[0], t.size[0], m.base[0], m.size[0])
+            || m.perm[0] & rwx != rwx
+            || m.uperm[0] & rwx != rwx;
+        kani::cover!(!narrower, "p5n: the full grant exists in the domain");
+        if narrower {
+            assert!(!matches!(check_p5(&t, &dev, &s, &ch, &m, &pv), Reason::Ok));
+            assert!(stage_of(check_partition_table(&t, &ch, &dev, &s, &img, &m, &pv)) == 6);
+        }
     }
 }
 

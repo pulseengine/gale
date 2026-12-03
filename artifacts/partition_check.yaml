@@ -12,32 +12,44 @@ artifacts:
 
   - id: REQ-OS-PTCHECK-001
     type: sw-req
-    title: "A partition table is accepted only if gale's own checker recomputes P0–P5 from it, including containment in the model export"
+    title: "A partition table is accepted only if gale's own checker recomputes stages M and P0–P5 from it, including containment in the model export on both privilege axes"
     status: implemented
     description: >
-      For the ARMv7-M region-table shape (`RegionTable`, MAX_PARTITIONS x
-      MAX_REGIONS RBAR/RASR pairs), gale SHALL provide a total checker over
-      the region table, channel endpoints, device grants, the ARINC 653
-      schedule, per-partition image metadata, a versioned model export
-      (FORMAT_VERSION 1) and a provenance record. It SHALL return Accept or
-      the FIRST failing property, in the fixed order: P0 table_inv (B1,
-      reused from mpu_switch); P1 no memory shared between partitions except
-      inside a declared channel, each channel writable by exactly its one
-      declared writer; P2 no device window granted to two partitions, and no
-      region over another partition's device window; P3 schedule windows
+      For the ARMv7-M table shape — mpu_switch's ABSTRACT RegionTable
+      (MAX_PARTITIONS x MAX_REGIONS slots of base, size, enabled,
+      privileged-writable and unprivileged-access code), not raw RBAR/RASR
+      words — gale SHALL provide a total checker over the region table,
+      channel endpoints, device grants, the ARINC 653 schedule, per-partition
+      image metadata including whether each partition runs unprivileged, a
+      versioned model export (FORMAT_VERSION 2; version 1 is rejected, not
+      migrated) and a provenance record. It SHALL return Ok or a reason from
+      the first stage that failed, in the fixed order: M the export is
+      well-formed (version, count, nonzero major frame, unique nonzero ids);
+      P0 table_inv (B1, reused from mpu_switch); P1 no memory shared between
+      partitions except inside a declared channel writable only by its
+      declared writer, or as a common (kernel) mapping every sharing slot
+      cites by the same KIND_COMMON grant, a writable common region being
+      unprivileged-inaccessible; P2 device windows exclusive to one
+      partition, mapped by it, and every region over a model device grant
+      citing that grant and lying in a DeviceSet window of its own partition
+      (DeviceSet and the regions agree both ways); P3 schedule windows
       non-empty, non-overlapping and inside a nonzero major frame; P4 every
       load segment and the stack inside one region of its own partition with
-      covering permissions; P5 every enabled region, device window and
-      schedule window inside the model grant its provenance entry cites, of
-      the matching kind and partition, with permissions no wider, where a
-      missing or unknown citation rejects. P0–P4 are internal consistency; P5
-      is what rejects a consistent table that grants more than the model.
-      Stated limits: XN = 0, so every region counts as executable and a model
-      grant must include X; permissions are compared on the privileged axis;
-      a model that is itself too generous passes (that gap belongs to the
-      model's own checks and review). IMPLEMENTED means the checker exists
-      and is proven/tested; wiring it into the load path is
-      REQ-OS-PTCHECK-002.
+      the needed access on the axis the partition runs on, the stack outside
+      every channel; P5 the major frame equal to the model's, and every
+      enabled region, device window, schedule window and channel inside the
+      model element its provenance entry cites, of a matching kind,
+      partition (channel: writer and reader), with permissions no wider on
+      the privileged AND the unprivileged axis, where a missing or unknown
+      citation rejects. Stated limits: the checker is blind below the
+      RegionTable abstraction (RASR SIZE encoding, SRD bits, TEX/C/B/S, XN),
+      which is table_inv's and mpu_switch's job; XN = 0, so every readable
+      region counts as executable and a model grant must include X; a
+      privileged partition can reach a writable common region (the declared
+      fault-containment posture until gale#408); a model that is itself too
+      generous passes. IMPLEMENTED means the checker exists and is
+      proven/tested; wiring it into the load path is REQ-OS-PTCHECK-002.
+
     tags: [gust, os, isolation, partition, checker, gale574]
     links:
       - type: derives-from
@@ -68,42 +80,43 @@ artifacts:
 
   - id: VER-OS-PTCHECK-001
     type: sw-verification
-    title: "Partition-table checker — Verus ensures per property, 7 bounded Kani harnesses, 29 tests with a negative control per property"
-    status: implemented
+    title: "Partition-table checker — Verus: Ok implies every stage; bounded Kani harnesses; isolating negative controls per sub-reason"
+    status: draft
     description: >
       Against src/partition_check.rs (plain mirror plain/src/partition_check.rs,
-      verus-strip gate green). (1) Verus: each check_pN carries
-      `ensures ok ==> pN_holds(...)` (P0 ensures `t.table_inv()`), and
-      check_partition_table ensures that every property ranked before the
-      returned verdict holds, so Accept implies P0–P5 and a rejection names
-      the first failing property. Soundness direction only: acceptance
-      implies the property; that every violating table is rejected is
-      exercised by the tests and Kani, not proven. Module 64 verified,
-      0 errors; whole crate 1213 verified, 0 errors — run locally with the
-      pinned Verus build (0.2026.02.15.61aa1bf) invoked directly, not through
-      Bazel; CI runs it through Bazel. Planted mutants (drop the
-      reader-writable check, the P5 permission check, the P0 pairwise check,
-      or widen the P3 frame bound by one) each make Verus fail.
-      (2) Kani, BOUNDED: one harness per property plus the containment
-      control — pcheck_p0_accept_implies_table_inv,
-      pcheck_p1_accept_implies_channel_only_sharing,
-      pcheck_p2_accept_implies_devices_exclusive,
-      pcheck_p3_accept_implies_schedule_sound,
-      pcheck_p4_accept_implies_image_placed,
-      pcheck_p5_accept_implies_contained,
-      pcheck_p5_wider_than_model_rejected. Each makes one or two entries
-      symbolic and fixes the rest; the six accept-direction harnesses each
-      carry a kani::cover showing the accept branch is reachable (6/6
-      satisfied). 7/7 successful locally (Kani 0.68.0, 67 s for all seven).
-      (3) tests/partition_check.rs, 29 tests: a valid two-partition table with
-      one channel and one device is accepted; every property has planted bad
-      inputs rejected with exactly that property's verdict; the mandatory
-      control — a table whose RAM region is twice its model grant passes
-      check_p0..check_p4 and is rejected by check_p5 alone; first-failure
-      order; and an all-empty configuration is accepted, so the negative
-      controls cannot pass by a checker that rejects everything.
-      Kill-criterion: a Verus or Kani failure, or any negative control
-      accepted.
+      verus-strip gate green). DRAFT until CI runs it: every figure below is a
+      local run. (1) Verus: each stage function carries
+      `ensures r == Reason::Ok ==> <stage>_holds(...)` and
+      `r != Reason::Ok ==> stage(r) == <its stage>`, and
+      check_partition_table ensures that every stage BEFORE the returned
+      reason's stage holds — so Ok implies M and P0–P5. NOT proven: that the
+      returned reason's own property is in fact violated (the reject
+      direction); the tests and Kani exercise that. Module 87
+      verified, 0 errors; whole crate 1236 verified, 0 errors — pinned
+      Verus build 0.2026.02.15.61aa1bf invoked directly, not through Bazel.
+      Seven planted mutants each make Verus fail (86 verified, 1 error each): dropping the P1 reader-writable check, the P1 common-writable-unprivileged check, the P2 model-device citation check, the P4 stack-in-channel check, the P5 unprivileged-permission check or the P5 frame-equality check, or widening the P3 frame bound by one.
+      (2) Kani, BOUNDED (one or two entries symbolic per harness, the rest
+      fixed; unprivileged-access codes symbolic): pcheck_p0_accept_implies_table_inv, pcheck_p1_accept_implies_channel_or_common_sharing, pcheck_p2_accept_implies_devices_coupled, pcheck_p3_accept_implies_schedule_sound, pcheck_p4_accept_implies_access_on_own_axis (address-level: decodes the AP field rasr_for emits), pcheck_p5_accept_implies_region_contained, pcheck_p5_multi_grant_lookup (3 grants, a region, a device and a window), pcheck_p5_wider_than_model_rejected. Every harness
+      carries a kani::cover on its accept branch (8/8 satisfied). 8/8 successful locally (Kani 0.68.0, 129 s for all eight).
+      (3) tests/partition_check.rs, 70 tests. Positive: a valid
+      two-partition table (unprivileged tenants, one channel, one device, one
+      supervisor-only region) and gale's own gust_switch_renode tables
+      (three privileged partitions sharing FLASH, DATA, STACK and the UART as
+      common mappings) in their kernel-only form are accepted; an all-empty
+      configuration is accepted. Negative: each control starts from a valid
+      fixture, changes one thing and asserts the exact Reason — including
+      the consistent-but-wider-than-model table (stages M..P4 accept,
+      P5RangeNotContained), a supervisor-only region opened to unprivileged
+      code (P5UnprivPermWider), an unprivileged stack in a supervisor-only or
+      unprivileged-read-only region (P4StackUnplaced), the gust_switch_renode
+      tables AS BUILT today, whose writable common mappings are reachable
+      unprivileged (P1CommonWritableUnprivileged), a device dropped from
+      DeviceSet and laundered through a common grant
+      (P2RegionDeviceNotCited), a 1,000,000-tick frame against a model frame
+      of 1000 (P5FrameMismatch), and an undeclared channel
+      (P5ChannelUndeclared). Kill-criterion: a Verus or Kani failure, or any
+      negative control accepted or rejected for another reason.
+
     tags: [gust, os, isolation, partition, checker, verus, kani, gale574]
     links:
       - type: verifies
