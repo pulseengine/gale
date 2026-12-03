@@ -21,8 +21,11 @@ test = false
 bench = false
 
 [features]
-# The negative control: HCR_EL2.VM=0, no stage-2 tables. The escape must land.
+# Negative control 1: HCR_EL2.VM=0, no stage-2 tables. The escape must land.
 stage2-off = []
+# Negative control 2: stage-2 on, but tenant A's table also maps tenant B's block.
+# The escape must land: the missing table entry is what contains.
+stage2-leak = []
 
 [dependencies]
 

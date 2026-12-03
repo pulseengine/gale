@@ -179,6 +179,11 @@ pub(crate) fn parse_words(text: &str, what: &str, sep: char) -> Result<BTreeMap<
         .ok_or(format!("{what} line {}: not `key{sep}value`: {raw:?}", i + 1))?;
         let (k, v) = (k.trim(), v.trim());
         if k == "arm" {
+            // One record, one arm: a record naming two arms (or one twice) is two runs
+            // concatenated, and whichever label was checked would be the wrong half.
+            if m.keys().any(|k: &String| k.starts_with("arm:")) {
+                return Err(format!("{what} line {}: a second `arm=` label ({v}): one record must name one arm", i + 1));
+            }
             m.insert(format!("arm:{v}"), 0);
             continue;
         }
@@ -643,6 +648,13 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_record_naming_two_arms_is_rejected() {
+        assert!(parse_words("arm=on\nreport0=0x1\n", "r", '=').is_ok());
+        assert!(parse_words("arm=on\narm=off\nreport0=0x1\n", "r", '=').is_err());
+        assert!(parse_words("arm=on\narm=on\n", "r", '=').is_err());
+    }
 
     #[test]
     fn elf_reader_rejects_non_elf() {

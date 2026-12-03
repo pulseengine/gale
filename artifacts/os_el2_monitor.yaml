@@ -23,7 +23,7 @@ artifacts:
       (0x600D1145 contained, 0xBADD1145 escaped, 0x51AE0012 escape issued,
       0xBADDBADD tenant B holding the escape) with the same meaning, and SHALL
       carry a negative control (stage-2 off) in which the same write is observed
-      landing in tenant B. SCOPE: two bare tenants on QEMU `virt`
+      landing in tenant B, and a second control (a stage-2 table that also maps tenant B) in which it lands too. "Intact" and "landed" SHALL be decided from the monitor's physical read of tenant B's memory, not from a tenant's report. SCOPE: two bare tenants on QEMU `virt`
       (virtualization=on) only. Not in scope here: silicon, Linux or RTOS guests,
       DMA/IOMMU, interrupts and devices, scheduling, and tables generated from a
       partition model (gale#574's generator path).
@@ -36,35 +36,41 @@ artifacts:
 
   - id: VER-OS-EL2-001
     type: sw-verification
-    title: "EL2 two-tenant kill criterion on QEMU virt: stage-2 on contains, stage-2 off lands (matched pair, recorded reference)"
+    title: "EL2 two-tenant kill criterion on QEMU virt: stage-2 contains; VM-off and leaky-table controls land (three arms, fresh build, recorded reference)"
     status: draft
     description: >
-      `cargo xtask el2-two-tenant build` compiles ports/arch/aarch64-el2 twice for
-      aarch64-unknown-none: the stage-2 arm and the negative control (feature
-      stage2-off, HCR_EL2.VM=0), and refuses identical images. `cargo xtask
-      el2-two-tenant check` boots both under qemu-system-aarch64 -machine
-      virt,virtualization=on -cpu cortex-a53 with semihosting and a 60 s timeout,
-      and holds each arm's record to ports/arch/aarch64-el2/two_tenant.expected.
-      MEASURED 2026-12-03 on QEMU 11.1.1 (cortex-a53; cortex-a72 gives the same
-      verdicts): stage-2 arm report0=0x600D1145, tenant A's store to tenant B's
-      physical address 0x40601000 trapped with ESR_EL2 0x93810046 (EC 0x24 data
-      abort from a lower EL, write, translation fault level 2) at IPA 0x40601000
-      from ELR 0x40000030 (A executing at its IPA window, not its physical
-      address), tenant B still reads its own 0x0B0B5AFE, QEMU exit 0. Control arm
-      report0=0xBADD1145, no fault (tenant A's HVC, ESR 0x5A000000), tenant B
-      reads 0xBADDBADD, QEMU exit 0. Both arms reach step 0x51AE0012 from EL1h.
-      NEGATIVE CONTROLS OF THE GATE: `cargo xtask el2-two-tenant self-test` plants
-      17 wrong records or references (swapped words, escaped stage-2 arm, faulting
-      control, fault at the wrong IPA, VM bit wrong, escape not from EL1, non-zero
-      exit, truncation, swapped arms) and each comes out red or refused; a mutant
-      monitor whose tenant A table also maps tenant B's block made `check` FAIL
-      (on arm 0xBADD1145, B read 0xBADDBADD); the control image in the stage-2
-      slot was refused. The escape decision (escape_landed) is one function in
-      src/verdict.rs compiled into both the image and the gate, with unit tests.
-      LIMITS: emulation only; QEMU's stage-2 model is the oracle, not silicon. The
-      monitor (vectors, tenant entry, table construction) is unverified Rust and
-      assembly; no Verus, Rocq or Kani proof covers it. Not yet run in CI (a job is
-      proposed, workflow edits are the owner's). Status draft until it runs there.
+      `cargo xtask el2-two-tenant check` (and `cargo xtask check el2-two-tenant`)
+      builds ports/arch/aarch64-el2 from source once per arm for aarch64-unknown-none,
+      refuses identical images, boots each arm fresh under qemu-system-aarch64
+      -machine virt,virtualization=on -cpu cortex-a53 with semihosting and a 60 s
+      timeout, and judges only the records that run produced. Each record carries the
+      sha256 of the image it booted, which must equal the image just built. Three
+      arms: on (the criterion); off (stage2-off, HCR_EL2.VM=0); leak (stage2-leak,
+      stage-2 on but tenant A's table also maps tenant B's block). Both controls must
+      LAND, so together they show that stage-2 is on and that the missing table entry
+      is what contains. The monitor runs with its MMU off and reads B's slot
+      PHYSICALLY after B initialises it and again after A's attempt. Those physical
+      reads decide "intact" and "landed"; B's own read through its stage-2 map is a
+      cross-check that must agree. MEASURED 2026-12-03 on QEMU 11.1.1: on arm
+      verdict 0x600D1145. Tenant A's store to B's physical address 0x40601000 trapped
+      with ESR_EL2 0x93810046 (EC 0x24, WnR=1, DFSC 0x06 = level-2 translation
+      fault) at full IPA 0x40601000 from ELR 0x40000030 (A executing at its IPA
+      window). B's physical slot read 0x0B0B5AFE before and after. QEMU exit 0. off
+      arm: verdict 0xBADD1145, HVC (ESR 0x5A000000), B's physical slot
+      0x0B0B5AFE -> 0xBADDBADD, QEMU exit 0. leak arm: the same as off with
+      HCR_EL2=0x80000001 (VM on). All arms reach step 0x51AE0012 from EL1h.
+      NEGATIVE CONTROLS OF THE GATE: `cargo xtask el2-two-tenant self-test` has 52
+      cases, 51 of them planted. Each planted case changes one fact and must give
+      exactly its reason id. Every one of the 47 judge checks has an isolating case.
+      In the mutation sweep each check is disabled in turn, and 47/47 turned their
+      own case red. A record left on disk from an earlier run is ignored, because
+      every check rebuilds and reboots. The containment decisions (escape_landed,
+      is_expected_stage2_fault) are single functions in src/verdict.rs, compiled into
+      both the image and the gate, with unit tests. LIMITS: emulation only; QEMU's
+      stage-2 model is the oracle, not silicon. The monitor (vectors, tenant entry,
+      table construction) is unverified Rust and assembly; no Verus, Rocq or Kani
+      proof covers it. Not yet run in CI (a job is proposed; workflow edits are the
+      owner's). Status draft until it runs there.
     tags: [el2, aarch64, stage2, qemu, kill-criterion, negative-control]
     links:
       - type: verifies
