@@ -48,8 +48,14 @@
 //! * P4 image placement on the axis the partition runs on: every segment
 //!   and the stack lie inside one enabled region of their own partition that
 //!   grants that axis read (and write for writable segments and the stack,
-//!   execute for executable segments); the stack lies outside every channel.
-//! * P5 containment: the table's major frame equals the model's; every
+//!   execute for executable segments); no segment and no stack overlaps a
+//!   channel (code or private data must not live in memory another
+//!   partition writes or reads).
+//! * P5 containment: the table's major frame equals the model's; each
+//!   partition's privilege (`ImageSet.unprivileged`) equals the model's
+//!   `part_mode`, and a partition with any enabled region must have one
+//!   (a table cannot declare a tenant privileged — and so able to reprogram
+//!   the MPU through the PPB — unless the model does); every
 //!   enabled region, device window, schedule window and channel lies inside
 //!   the model grant its provenance entry cites, of a matching kind and
 //!   partition (channels: writer and reader), with permissions no wider on
@@ -61,10 +67,12 @@
 //! proven. A model that is itself too generous passes (the table and the
 //! containment check derive from the same model).
 //!
-//! # Model export format, version 2 (`FORMAT_VERSION`)
+//! # Model export format, version 3 (`FORMAT_VERSION`)
 //!
 //! A gale-defined, deliberately small format the model tool adapts to. A
-//! header `major_frame` (ticks), then at most `MAX_GRANTS` grants; grant
+//! header — `major_frame` (ticks) and `part_mode[p]` per partition
+//! (`MODE_NONE` = the model has no such partition, `MODE_PRIVILEGED`,
+//! `MODE_UNPRIVILEGED`) — then at most `MAX_GRANTS` grants; grant
 //! `g < count` is:
 //!
 //! | field        | meaning                                                   |
@@ -78,9 +86,10 @@
 //! | `perm[g]`    | privileged `PERM_R`/`PERM_W`/`PERM_X` bits allowed        |
 //! | `uperm[g]`   | unprivileged `PERM_R`/`PERM_W`/`PERM_X` bits allowed      |
 //!
-//! Version 1 (no `uperm`, no `major_frame`, no channel or common kinds) is
-//! rejected, not migrated: a version-1 export cannot state the unprivileged
-//! axis, and guessing it would be the generator trusting itself.
+//! Versions 1 (no `uperm`, no `major_frame`, no channel or common kinds)
+//! and 2 (no `part_mode`) are rejected, not migrated: neither can state
+//! what privilege the model grants, and guessing it would be the generator
+//! trusting itself.
 //!
 //! # Known limits (stated, not hidden)
 //!
@@ -97,7 +106,7 @@ use crate::mpu_switch::{
 };
 use crate::mpu::MIN_REGION_SIZE;
 /// Version of the model-export format this checker reads.
-pub const FORMAT_VERSION: u32 = 2;
+pub const FORMAT_VERSION: u32 = 3;
 /// Maximum declared channel regions.
 pub const MAX_CHANNELS: usize = 4;
 /// Maximum device windows (MMIO grants).
@@ -122,6 +131,12 @@ pub const KIND_WINDOW: u32 = 3;
 pub const KIND_CHANNEL: u32 = 4;
 /// Grant kind: a common (kernel) mapping any partition may carry.
 pub const KIND_COMMON: u32 = 5;
+/// `part_mode`: the model has no such partition.
+pub const MODE_NONE: u32 = 0;
+/// `part_mode`: the partition's code runs privileged.
+pub const MODE_PRIVILEGED: u32 = 1;
+/// `part_mode`: the partition's code runs unprivileged.
+pub const MODE_UNPRIVILEGED: u32 = 2;
 /// Permission bit: read.
 pub const PERM_R: u32 = 1;
 /// Permission bit: write.
@@ -149,6 +164,8 @@ pub enum Reason {
     ModelElemNone,
     /// Two grants carry the same element id.
     ModelDuplicateId,
+    /// A `part_mode` is not one of the three defined codes.
+    ModelPartitionMode,
     /// An enabled region is malformed (size, alignment, wrap, permission code).
     P0RegionMalformed,
     /// Two enabled regions of one partition overlap.
@@ -213,10 +230,16 @@ pub enum Reason {
     P4StackMissing,
     /// The stack is not inside one region writable on the partition's axis.
     P4StackUnplaced,
+    /// A load segment overlaps a channel.
+    P4SegInChannel,
     /// The stack overlaps a channel.
     P4StackInChannel,
     /// The table's major frame differs from the model's.
     P5FrameMismatch,
+    /// A partition with regions has no privilege mode in the model.
+    P5PartitionModeMissing,
+    /// A partition's privilege differs from the model's.
+    P5PrivilegeMismatch,
     /// An entry cites `ELEM_NONE`.
     P5Uncited,
     /// An entry cites an id the model does not have.
@@ -244,7 +267,8 @@ pub fn stage_of(r: Reason) -> u32 {
         | Reason::ModelCount
         | Reason::ModelFrameZero
         | Reason::ModelElemNone
-        | Reason::ModelDuplicateId => 0,
+        | Reason::ModelDuplicateId
+        | Reason::ModelPartitionMode => 0,
         Reason::P0RegionMalformed | Reason::P0RegionOverlap => 1,
         Reason::P1ChannelCount
         | Reason::P1ChannelRange
@@ -276,8 +300,11 @@ pub fn stage_of(r: Reason) -> u32 {
         | Reason::P4SegUnplaced
         | Reason::P4StackMissing
         | Reason::P4StackUnplaced
-        | Reason::P4StackInChannel => 5,
+        | Reason::P4StackInChannel
+        | Reason::P4SegInChannel => 5,
         Reason::P5FrameMismatch
+        | Reason::P5PartitionModeMissing
+        | Reason::P5PrivilegeMismatch
         | Reason::P5Uncited
         | Reason::P5UnknownCitation
         | Reason::P5KindMismatch
@@ -332,6 +359,8 @@ pub struct ImageSet {
 pub struct ModelExport {
     pub format_version: u32,
     pub major_frame: u32,
+    /// Per partition: `MODE_NONE`, `MODE_PRIVILEGED` or `MODE_UNPRIVILEGED`.
+    pub part_mode: [u32; MAX_PARTITIONS],
     pub count: u32,
     pub elem_id: [u32; MAX_GRANTS],
     pub kind: [u32; MAX_GRANTS],
@@ -420,6 +449,13 @@ pub fn check_model(m: &ModelExport) -> Reason {
     }
     if m.major_frame == 0 {
         return Reason::ModelFrameZero;
+    }
+    let mut q: usize = 0;
+    while q < MAX_PARTITIONS {
+        if m.part_mode[q] > MODE_UNPRIVILEGED {
+            return Reason::ModelPartitionMode;
+        }
+        q += 1;
     }
     let n = m.count as usize;
     let mut g: usize = 0;
@@ -749,6 +785,19 @@ pub fn check_p3(s: &Schedule) -> Reason {
     }
     Reason::Ok
 }
+/// Does segment `s` of partition `p` stay clear of every channel?
+fn seg_clear_of_channels(img: &ImageSet, ch: &ChannelSet, p: usize, s: usize) -> bool {
+    let k = p * MAX_SEGMENTS + s;
+    let cn = channel_n(ch);
+    let mut c: usize = 0;
+    while c < cn {
+        if overlaps(img.seg_addr[k], img.seg_size[k], ch.base[c], ch.size[c]) {
+            return false;
+        }
+        c += 1;
+    }
+    true
+}
 fn find_seg_region(t: &RegionTable, img: &ImageSet, p: usize, s: usize) -> bool {
     let k = p * MAX_SEGMENTS + s;
     let u = img.unprivileged[p];
@@ -796,6 +845,9 @@ pub fn check_p4(t: &RegionTable, ch: &ChannelSet, img: &ImageSet) -> Reason {
             if !find_seg_region(t, img, p, s) {
                 return Reason::P4SegUnplaced;
             }
+            if !seg_clear_of_channels(img, ch, p, s) {
+                return Reason::P4SegInChannel;
+            }
             s += 1;
         }
         if n > 0 || img.stack_size[p] > 0 {
@@ -822,17 +874,42 @@ pub fn check_p4(t: &RegionTable, ch: &ChannelSet, img: &ImageSet) -> Reason {
     }
     Reason::Ok
 }
+/// P5's privilege part. Proven: `Ok` implies `modes_ok`.
+fn check_modes(t: &RegionTable, img: &ImageSet, m: &ModelExport) -> Reason {
+    let mut p: usize = 0;
+    while p < MAX_PARTITIONS {
+        let mode = m.part_mode[p];
+        if mode == MODE_NONE {
+            let mut r: usize = 0;
+            while r < MAX_REGIONS {
+                if t.enabled[p * MAX_REGIONS + r] {
+                    return Reason::P5PartitionModeMissing;
+                }
+                r += 1;
+            }
+        } else if img.unprivileged[p] != (mode == MODE_UNPRIVILEGED) {
+            return Reason::P5PrivilegeMismatch;
+        }
+        p += 1;
+    }
+    Reason::Ok
+}
 /// Stage P5. Proven: `Ok` implies `p5_holds`.
 pub fn check_p5(
     t: &RegionTable,
     dev: &DeviceSet,
     s: &Schedule,
     ch: &ChannelSet,
+    img: &ImageSet,
     m: &ModelExport,
     pv: &Provenance,
 ) -> Reason {
     if s.major_frame != m.major_frame {
         return Reason::P5FrameMismatch;
+    }
+    let rm = check_modes(t, img, m);
+    if !matches!(rm, Reason::Ok) {
+        return rm;
     }
     let mut i: usize = 0;
     while i < TABLE_SLOTS {
@@ -970,7 +1047,7 @@ pub fn check_partition_table(
     if !matches!(r5, Reason::Ok) {
         return r5;
     }
-    check_p5(t, dev, s, ch, m, pv)
+    check_p5(t, dev, s, ch, img, m, pv)
 }
 /// Kani cross-check of the checker under a bounded model checker (CBMC, an
 /// engine independent of the SMT proofs above), on the SAME shipped
@@ -1027,6 +1104,7 @@ mod pcheck_kani {
         ModelExport {
             format_version: FORMAT_VERSION,
             major_frame: 1000,
+            part_mode: [MODE_NONE; MAX_PARTITIONS],
             count: 0,
             elem_id: [0; MAX_GRANTS],
             kind: [0; MAX_GRANTS],
@@ -1305,6 +1383,7 @@ mod pcheck_kani {
                     }
                 }
                 assert!(readable);
+                assert!(! contains(ch.base[0], ch.size[0], a));
                 if img.seg_writable[0] {
                     assert!(writable);
                 }
@@ -1338,16 +1417,25 @@ mod pcheck_kani {
         m.size[0] = kani::any();
         m.perm[0] = kani::any();
         m.uperm[0] = kani::any();
+        m.part_mode[0] = kani::any();
+        let mut img = empty_images();
+        img.unprivileged[0] = kani::any();
         let mut pv = empty_provenance();
         pv.region_elem[0] = kani::any();
         let ok = matches!(
-            check_p5(& t, & empty_devices(), & empty_schedule(), & empty_channels(), & m,
-            & pv), Reason::Ok
+            check_p5(& t, & empty_devices(), & empty_schedule(), & empty_channels(), &
+            img, & m, & pv), Reason::Ok
         );
         kani::cover!(
             ok && t.enabled[0] && t.unpriv[0] == UNPRIV_SAME,
             "p5: a tenant region accepted"
         );
+        if ok {
+            assert!(! t.enabled[0] || m.part_mode[0] != MODE_NONE);
+            if m.part_mode[0] != MODE_NONE {
+                assert!(img.unprivileged[0] == (m.part_mode[0] == MODE_UNPRIVILEGED));
+            }
+        }
         if ok && t.enabled[0] {
             assert!(pv.region_elem[0] != ELEM_NONE && m.elem_id[0] == pv.region_elem[0]);
             assert!(
@@ -1389,6 +1477,7 @@ mod pcheck_kani {
         s.part[0] = kani::any();
         let mut m = empty_model();
         m.count = 3;
+        m.part_mode[0] = MODE_PRIVILEGED;
         for g in 0..3 {
             m.elem_id[g] = 10 + g as u32;
             m.kind[g] = kani::any();
@@ -1403,7 +1492,8 @@ mod pcheck_kani {
         pv.device_elem[0] = kani::any();
         pv.window_elem[0] = kani::any();
         let ok = matches!(
-            check_p5(& t, & dev, & s, & empty_channels(), & m, & pv), Reason::Ok
+            check_p5(& t, & dev, & s, & empty_channels(), & empty_images(), & m, & pv),
+            Reason::Ok
         );
         kani::cover!(
             ok && t.enabled[0] && pv.region_elem[0] != pv.device_elem[0] && pv
@@ -1457,6 +1547,7 @@ mod pcheck_kani {
         let s = empty_schedule();
         let mut m = empty_model();
         m.count = 1;
+        m.part_mode[0] = MODE_UNPRIVILEGED;
         m.elem_id[0] = 7;
         m.kind[0] = KIND_MEMORY;
         m.part[0] = 0;
@@ -1477,7 +1568,9 @@ mod pcheck_kani {
             || m.perm[0] & rwx != rwx || m.uperm[0] & rwx != rwx;
         kani::cover!(! narrower, "p5n: the full grant exists in the domain");
         if narrower {
-            assert!(! matches!(check_p5(& t, & dev, & s, & ch, & m, & pv), Reason::Ok));
+            assert!(
+                ! matches!(check_p5(& t, & dev, & s, & ch, & img, & m, & pv), Reason::Ok)
+            );
             assert!(
                 stage_of(check_partition_table(& t, & ch, & dev, & s, & img, & m, & pv))
                 == 6

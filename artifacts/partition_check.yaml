@@ -21,10 +21,11 @@ artifacts:
       words — gale SHALL provide a total checker over the region table,
       channel endpoints, device grants, the ARINC 653 schedule, per-partition
       image metadata including whether each partition runs unprivileged, a
-      versioned model export (FORMAT_VERSION 2; version 1 is rejected, not
-      migrated) and a provenance record. It SHALL return Ok or a reason from
+      versioned model export (FORMAT_VERSION 3, carrying each partition's
+      privilege mode; versions 1 and 2 are rejected, not migrated) and a provenance record. It SHALL return Ok or a reason from
       the first stage that failed, in the fixed order: M the export is
-      well-formed (version, count, nonzero major frame, unique nonzero ids);
+      well-formed (version, count, nonzero major frame, defined privilege
+      modes, unique nonzero ids);
       P0 table_inv (B1, reused from mpu_switch); P1 no memory shared between
       partitions except inside a declared channel writable only by its
       declared writer, or as a common (kernel) mapping every sharing slot
@@ -35,8 +36,11 @@ artifacts:
       (DeviceSet and the regions agree both ways); P3 schedule windows
       non-empty, non-overlapping and inside a nonzero major frame; P4 every
       load segment and the stack inside one region of its own partition with
-      the needed access on the axis the partition runs on, the stack outside
-      every channel; P5 the major frame equal to the model's, and every
+      the needed access on the axis the partition runs on, no segment and
+      no stack overlapping a channel; P5 the major frame equal to the model's, each partition's
+      privilege equal to the model's part_mode (a partition with regions
+      must have one, so a table cannot claim a privilege the model never
+      granted), and every
       enabled region, device window, schedule window and channel inside the
       model element its provenance entry cites, of a matching kind,
       partition (channel: writer and reader), with permissions no wider on
@@ -91,14 +95,14 @@ artifacts:
       check_partition_table ensures that every stage BEFORE the returned
       reason's stage holds — so Ok implies M and P0–P5. NOT proven: that the
       returned reason's own property is in fact violated (the reject
-      direction); the tests and Kani exercise that. Module 87
-      verified, 0 errors; whole crate 1236 verified, 0 errors — pinned
+      direction); the tests and Kani exercise that. Module 96
+      verified, 0 errors; whole crate 1245 verified, 0 errors — pinned
       Verus build 0.2026.02.15.61aa1bf invoked directly, not through Bazel.
-      Seven planted mutants each make Verus fail (86 verified, 1 error each): dropping the P1 reader-writable check, the P1 common-writable-unprivileged check, the P2 model-device citation check, the P4 stack-in-channel check, the P5 unprivileged-permission check or the P5 frame-equality check, or widening the P3 frame bound by one.
+      Ten planted mutants each make Verus fail (95 verified, 1 error each): dropping the P1 reader-writable check, the P1 common-writable-unprivileged check, the P2 model-device citation check, the P4 stack-in-channel check, the P4 segment-in-channel check, the P5 unprivileged-permission check, the P5 frame-equality check, the P5 privilege-equality check or the P5 missing-mode check, or widening the P3 frame bound by one.
       (2) Kani, BOUNDED (one or two entries symbolic per harness, the rest
-      fixed; unprivileged-access codes symbolic): pcheck_p0_accept_implies_table_inv, pcheck_p1_accept_implies_channel_or_common_sharing, pcheck_p2_accept_implies_devices_coupled, pcheck_p3_accept_implies_schedule_sound, pcheck_p4_accept_implies_access_on_own_axis (address-level: decodes the AP field rasr_for emits), pcheck_p5_accept_implies_region_contained, pcheck_p5_multi_grant_lookup (3 grants, a region, a device and a window), pcheck_p5_wider_than_model_rejected. Every harness
-      carries a kani::cover on its accept branch (8/8 satisfied). 8/8 successful locally (Kani 0.68.0, 129 s for all eight).
-      (3) tests/partition_check.rs, 70 tests. Positive: a valid
+      fixed; unprivileged-access codes symbolic): pcheck_p0_accept_implies_table_inv, pcheck_p1_accept_implies_channel_or_common_sharing, pcheck_p2_accept_implies_devices_coupled, pcheck_p3_accept_implies_schedule_sound, pcheck_p4_accept_implies_access_on_own_axis (address-level: decodes the AP field rasr_for emits; no segment address in a channel), pcheck_p5_accept_implies_region_contained (also: an enabled partition has a model mode, and the image privilege equals it), pcheck_p5_multi_grant_lookup (3 grants, a region, a device and a window), pcheck_p5_wider_than_model_rejected. Every harness
+      carries a kani::cover on its accept branch (8/8 satisfied). 8/8 successful locally (Kani 0.68.0, 131 s for all eight).
+      (3) tests/partition_check.rs, 78 tests. Positive: a valid
       two-partition table (unprivileged tenants, one channel, one device, one
       supervisor-only region) and gale's own gust_switch_renode tables
       (three privileged partitions sharing FLASH, DATA, STACK and the UART as
@@ -114,7 +118,7 @@ artifacts:
       DeviceSet and laundered through a common grant
       (P2RegionDeviceNotCited), a 1,000,000-tick frame against a model frame
       of 1000 (P5FrameMismatch), and an undeclared channel
-      (P5ChannelUndeclared). Kill-criterion: a Verus or Kani failure, or any
+      (P5ChannelUndeclared), an image claiming privilege the model does not grant (P5PrivilegeMismatch: stages M..P4 accept it), a partition with regions the model does not declare (P5PartitionModeMissing), and an executable or a writable segment inside a channel (P4SegInChannel). Kill-criterion: a Verus or Kani failure, or any
       negative control accepted or rejected for another reason.
 
     tags: [gust, os, isolation, partition, checker, verus, kani, gale574]
