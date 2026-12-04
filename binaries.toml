@@ -9,9 +9,10 @@
 # FRESHNESS (gale#506). `cargo xtask check object-freshness` judges every committed object
 # it gates (the driver objects with a crate or a build-*.sh behind them) by CONTENT:
 #   sha256         the committed object's bytes (binary-ledger checks this for EVERY entry)
-#   inputs_sha256  digest of the object's inputs as of this record: its builder script, or
-#                  for a crate-adjacent object the synth/loom/meld command lines of its
-#                  RESULTS.md; the WIT seams; its crate's build files (incl. a local wit/);
+#   inputs_sha256  digest of the object's inputs as of this record: its builder script
+#                  (drivers/build-crate-object.sh for the crate-adjacent objects it has a
+#                  recipe for; for the others, the synth/loom/meld command lines of their
+#                  RESULTS.md); the WIT seams; its crate's build files (incl. a local wit/);
 #                  every crate reached through `path =` dependencies, transitively (mpu-thin
 #                  reaches the root gale crate, so iso-core and mpu-thin cover src/ and
 #                  plain/src/); and every file a `#[path]`/`include!` pulls in from outside
@@ -23,6 +24,14 @@
 #                  (1.100.0 since the fleet toolchain pin), so moving it moves this record.
 # The gate fails if the bytes, the inputs or the pin differ from the record, or if the bytes
 # are not a relocatable ARM ELF. A ledger entry cannot excuse any of these.
+#
+# REBUILD (owner decision 2026-12-04, option ci-rebuild). An entry with no stale_ lines claims
+# its object IS the build of the recorded inputs on the pin. `cargo xtask check object-rebuild`
+# backs every such claim: it runs the object's builder into a scratch directory and requires
+# the committed bytes back (exit 3 from a builder = the pin did not resolve a tool = REFUSE).
+# A fresh claim on an object with no rebuild recipe fails both gates; the objects with no
+# recipe are listed in object_rebuild.rs NOT_REBUILDABLE with the reason, and are known-stale.
+# This replaced a git-date cross-check that could not pass a byte-identical rebuild.
 #
 # KNOWN-STALE: `stale_issue` + `stale_expires` mark an object that is NOT a build of the
 # recorded inputs. It is accepted only at exactly the recorded inputs and pin, only until
@@ -40,15 +49,15 @@
 # section it is not part of the loaded image. The file sizes of pwm, spi, uart move by one byte
 # (.strtab). .text, .rel.text, all non-LOCAL and undefined symbols and every other section are
 # identical, so the loaded code is the same.
-# They carry no stale_ lines and read `recorded-fresh (not rebuilt)`: the gate trusts the
-# record and cross-checks it against git dates, it does not rebuild. 8 remain known-stale,
-# each with its reason in a comment: breadth and os-{time,tl,ts} (no builder can produce them
-# on either pin; #506), and adc/can/dac/gpio-thin (rebuilt but held back by synth#1746).
+# They carry no stale_ lines, and object-rebuild reproduces each of them byte for byte; so do
+# os-{time,tl,ts} since their builders were repaired (#506). 5 remain known-stale, each with its
+# reason in a comment: breadth (no builder can produce it on either pin; #506), and
+# adc/can/dac/gpio-thin (rebuilt but held back by synth#1746).
 # Their records were re-taken at the 2026.11.7 pin and the current inputs; the bytes are the
 # old ones. Clearing one = rebuild it, re-validate, replace its four freshness lines with the
 # freshness-record output, and drop its two stale_ lines.
 #
-# DEADLINE: the 8 expire 2027-01-31. From 2027-02-01 UTC this required check FAILS EVERY PR
+# DEADLINE: the 5 expire 2027-01-31. From 2027-02-01 UTC this required check FAILS EVERY PR
 # until they are rebuilt and re-validated on silicon, or the date is re-decided here.
 # The gate prints a ::warning:: from 21 days before the earliest expiry.
 
@@ -114,12 +123,12 @@ regenerate = "drivers/dac-thin/RESULTS.md"
 [[binary]]
 path = "drivers/dma-own/dma-own-cm3.o"
 sha256 = "c13d37cf56b0d3ea96c87b3d35b4b75ec2f63b799b79fc6ca7a434ee9ca4a181"
-inputs_sha256 = "2768ab274b3e17e815540156bf57e63124dc3f957eb5016a277b921912382d61"
+inputs_sha256 = "5d900875f64e0bea01496bffa20c843ac77e5cdebfcca42cfb3575a13841a466"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "The DMA own<buffer> ownership FSM, dissolved; linked into the dma demonstrator."
-regenerate = "drivers/dma-own/RESULTS.md"
+regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "drivers/gpio-thin/gpio-thin-cm3.o"
@@ -139,28 +148,28 @@ regenerate = "drivers/gpio-thin/RESULTS.md"
 [[binary]]
 path = "drivers/hm-thin/hm-thin-cm3.o"
 sha256 = "4350b21df7200ed2f831b10f7a1fe2b6e453d049a1a7ca4f23f42f742a26871d"
-inputs_sha256 = "cb7eb8a327f3a8af04cf48894a96247a153f9384e2d08c940dfd8ec935c5f706"
+inputs_sha256 = "413a9bd5c64417ce43b45a963c579294b686692ce4860d2567d5633d312162a3"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "drivers/check-driver-components.py"
 needle = "root.glob(\"*-thin\")"
 why = "The standalone health-monitor core, dissolved. Not linked on its own (iso-core-fused-cm3.o fuses it); drv-components checks its imports stay WIT-shaped."
-regenerate = "drivers/hm-thin/RESULTS.md"
+regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "drivers/i2c-thin/i2c-thin-cm3.o"
 sha256 = "6ada7a79e7fa788d972393a876cd9d112604a9f59631b471f60db1ba94dc6c0b"
-inputs_sha256 = "25ce6f05803b59eab3f5614d3c1747039d612171c101c956074ec61c127c34bf"
+inputs_sha256 = "5a3da7becc5620cf9d817ef3e0858ebff8c723b036637306a48208c10e7c6462"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "The i2c-thin driver dissolved to ARMv7-M by synth; linked into the gust i2c binaries."
-regenerate = "drivers/i2c-thin/RESULTS.md"
+regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "drivers/iso-core-fused-cm3.o"
 sha256 = "b2e5236f4e1c7f8989fbe539526bbf6a5dc2faa7c41cf7008be575644730a075"
-inputs_sha256 = "298683ded631d6287e95342dfd953696402bb01727086e2f51b12a023a9b5d21"
+inputs_sha256 = "dc38be8eca2c3d0e90655ffe09a9c7d7d822c934c38fd65731fc4e6c85ff15c3"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
@@ -187,13 +196,13 @@ regenerate = "drivers/build-dissolve-gustos.sh"
 [[binary]]
 path = "drivers/mpu-thin/mpu-thin-cm3.o"
 sha256 = "9a61394c3144dc7d7c2d62ba6fa50202969abd4d59734b227b6953f3376cc450"
-inputs_sha256 = "9b87cc84d6fce1e44cbe4d0897048ffe8077257ecd75bc0f0d957d6d9277b8d6"
+inputs_sha256 = "5de1c415dadef4293104a3db5b79262ac7e14d76b94a3bf080e7fd36c20924fc"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "drivers/check-driver-components.py"
 needle = "root.glob(\"*-thin\")"
 why = "The standalone MPU region-programmer core, dissolved. Not linked on its own (iso-core-fused-cm3.o fuses it); drv-components checks its imports stay WIT-shaped."
-regenerate = "drivers/mpu-thin/RESULTS.md"
+regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "drivers/os-node/exec-cm3.o"
@@ -275,63 +284,63 @@ regenerate = "drivers/os-node/repro-757/REPRO.md"
 [[binary]]
 path = "drivers/pwm-thin/pwm-thin-cm3.o"
 sha256 = "7d9c1506a51808a5ca315ba72bed0885263a44478ceffe89a8b84f5887c1857a"
-inputs_sha256 = "e04191bde691b6d46814a884442acc6d073dde90900062c912beb2cbeeff80a7"
+inputs_sha256 = "7ae863c9ff190e9a5898588a28df0694e29bccd6f0fc8e179c7cc9dc651ed4b6"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "The pwm-thin driver dissolved to ARMv7-M by synth; linked into the gust pwm binaries."
-regenerate = "drivers/pwm-thin/RESULTS.md"
+regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "drivers/spi-thin/spi-thin-cm3.o"
 sha256 = "bf51abc4ed18cff9304c0df02efc787c05c551a1a39f173b0c5e87439661d0d5"
-inputs_sha256 = "ffcf249b3f418a4dcbf9923171b8561b889b4ae6d832417dd15e57c47ea67242"
+inputs_sha256 = "1260c9f4788ab857e4ef4ebf4d6afd3ad8b5009603bba97a2d2321dc6e2b6d42"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "The spi-thin driver dissolved to ARMv7-M by synth; linked into the gust spi binaries."
-regenerate = "drivers/spi-thin/RESULTS.md"
+regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "drivers/switch-thin/switch-thin-cm3.o"
 sha256 = "948dac28dfd5d9be647a49c27635a1bcc53f2c6d321a19382d34cd9b7d79971b"
-inputs_sha256 = "ff35fff84a156480ac8aa8bbee897011c5532dc801d50d014104a1322787974e"
+inputs_sha256 = "9e77b4e9d6dd5db6cc93c863b4969e6dc7d426d40ba648dbc9cf228364f48848"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "drivers/check-driver-components.py"
 needle = "root.glob(\"*-thin\")"
 why = "The standalone partition-switch core, dissolved. Not linked on its own (iso-core-fused-cm3.o fuses it); drv-components checks its imports stay WIT-shaped."
-regenerate = "drivers/switch-thin/RESULTS.md"
+regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "drivers/timer-thin/timer-thin-cm3.o"
 sha256 = "8f6b81fde127d1e0fea8ed99094609d2b3270fdca0c2a43873a4b523271e5d3f"
-inputs_sha256 = "0706be7951e7655464912e5492aaa56bba7867a2fc1514fd46e1e4d76c34265b"
+inputs_sha256 = "e03c1c0323a68cf566c48e86c2747460733c6f0f346a829f4881c7eff21f249a"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "The timer-thin driver dissolved to ARMv7-M by synth; linked into the gust timer binaries."
-regenerate = "drivers/timer-thin/RESULTS.md"
+regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "drivers/uart-thin/uart-thin-cm3.o"
 sha256 = "c0049353fe5a9933eb3f1aa37e13520ed4a0cf33ff6021a5adc66c087b11853f"
-inputs_sha256 = "b88eebcaa149f9af93d8b72c4a771e2cb075f7f679957d63734b42676dc1ccf8"
+inputs_sha256 = "1c31d7d43c49ea737cd5616fd2149a125668030addacffb937567bb70bbc7e13"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "The uart-thin driver dissolved to ARMv7-M by synth; linked into the gust uart binaries."
-regenerate = "drivers/uart-thin/RESULTS.md"
+regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "drivers/wdg-thin/wdg-thin-cm3.o"
 sha256 = "fea1aadfefd62302814631ab341b7c792d4a4294b1ed47826b68dd61c9933be0"
-inputs_sha256 = "e887373e3608389e214f7bd0d31e10f2585eef687225d45f668287f0c198358b"
+inputs_sha256 = "1ca3301bfef50440a48937da62f3ce80daa4114266e195dd6b728c325393d444"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "The wdg-thin driver dissolved to ARMv7-M by synth; linked into the gust wdg binaries."
-regenerate = "drivers/wdg-thin/RESULTS.md"
+regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "os/gust/esp32c3/gust_mix-esp32c3.o"

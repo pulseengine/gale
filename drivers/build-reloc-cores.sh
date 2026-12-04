@@ -65,7 +65,7 @@ for crate in "$@"; do
   #                        refuses "component 0 module 0 has no __stack_pointer
   #                        marker" (gale#434). Exporting it makes the marker a
   #                        property of this build rather than of the runner's rustc.
-  ( cd "$crate" && cargo rustc --config "$REMAP_CFG" --release --target wasm32-unknown-unknown --lib \
+  ( cd "$crate" && cargo rustc --locked --config "$REMAP_CFG" --release --target wasm32-unknown-unknown --lib \
       -- -C link-arg=--emit-relocs \
          -C link-arg=--export=__heap_base \
          -C link-arg=--export=__stack_pointer \
