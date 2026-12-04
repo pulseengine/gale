@@ -690,17 +690,19 @@ jobs:
           varve install
           varve inspect --json > /dev/null
 
-      # build-iso-core.sh reads the object it built with nm and size (its seam
-      # set and SRAM checks) and runs check-data-overlap.py; neither builds it.
-      - name: Install arm binutils and check python3
+      # build-iso-core.sh only INSPECTS its object with nm and size (seam set, SRAM).
+      # The self-hosted runners have no arm binutils and their container refuses sudo
+      # (no-new-privileges), so the first run of this job failed here (gale#580).
+      # llvm-nm/llvm-size ship in the pinned toolchain's llvm-tools component and
+      # read ARM objects with the same output the script parses.
+      - name: LLVM nm and size for the builders, and python3
         run: |
           set -euo pipefail
-          if ! command -v arm-none-eabi-nm >/dev/null || ! command -v arm-none-eabi-size >/dev/null; then
-            sudo apt-get update -qq -o APT::Update::Error-Mode=any
-            sudo apt-get install -y -qq binutils-arm-none-eabi
-          fi
-          arm-none-eabi-nm --version >/dev/null
-          arm-none-eabi-size --version >/dev/null
+          rustup component add llvm-tools --toolchain 1.100.0
+          bin="$(rustc +1.100.0 --print sysroot)/lib/rustlib/$(rustc +1.100.0 -vV | sed -n 's/^host: //p')/bin"
+          test -x "$bin/llvm-nm" && test -x "$bin/llvm-size"
+          { echo "NM=$bin/llvm-nm"; echo "SIZE=$bin/llvm-size"; } >> "$GITHUB_ENV"
+          "$bin/llvm-nm" --version >/dev/null
           python3 --version
 
       # Four objects went stale for 5-7 weeks unnoticed (gale#334): nothing
