@@ -67,6 +67,9 @@ target-g031k8 = []
 # gust_f100_failsafe, so its link MUST fail on f100-failsafe-4k.x's ASSERT.
 # Only `cargo xtask f100-fit` enables it.
 fit-overbudget = []
+# gale#573 negative control: adds a 3,073 B static, one byte over the static
+# budget once the declared stack reserve is counted; the link MUST fail.
+fit-reserve-plant = []
 
 # gust_adc_silicon reads Vrefint (an F1 internal channel, ch17) — F100-only, so it
 # is built ONLY under target-f100 (otherwise the default target-g474re build would

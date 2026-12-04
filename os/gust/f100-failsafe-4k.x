@@ -5,8 +5,10 @@
  *
  * F100_STACK_RESERVE is DECLARED, NOT MEASURED: no stack-depth analysis of the
  * image exists yet (gale#573 follow-up). Do not shrink it to make an image fit.
- * `cargo xtask f100-fit` links a planted over-budget image and requires this
- * ASSERT's text in the failure, so the check is shown to bite. */
+ * `cargo xtask f100-fit` links two planted images (4,096 B, and 3,073 B = one
+ * byte over 4,096 - F100_STACK_RESERVE) and requires this ASSERT's text in both
+ * failures, so the check, and the reserve in it, are shown to bite. The xtask
+ * reads F100_STACK_RESERVE from the image, so its limit is this limit. */
 F100_STACK_RESERVE = 1024;
 _stack_start = 0x20001000;
 ASSERT(_stack_start >= __euninit + F100_STACK_RESERVE, "gust_f100_failsafe: .data+.bss+.uninit plus the declared stack reserve do not fit the 4096 B window");
