@@ -17,6 +17,7 @@ pub mod lockfile_audit;
 pub mod lockfile_census;
 pub mod moved_paths;
 pub mod object_freshness;
+pub mod os_node_rebuild;
 pub mod peripheral_addresses;
 pub mod pin_agreement;
 pub mod platform_decl;
@@ -127,6 +128,12 @@ pub const GATES: &[Gate] = &[
         about: "each committed object matches its recorded hash, inputs and toolchain (gale#506)",
         run: object_freshness::run,
         self_test: object_freshness::self_test,
+    },
+    Gate {
+        name: os_node_rebuild::NAME,
+        about: "the os-node builders run on the pin and reproduce the committed objects byte for byte (gale#506)",
+        run: os_node_rebuild::run,
+        self_test: os_node_rebuild::self_test,
     },
     Gate {
         name: peripheral_addresses::NAME,
