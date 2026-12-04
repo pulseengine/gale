@@ -10,9 +10,9 @@ artifacts:
 
   - id: REQ-F100-TRIP-001
     type: sw-req
-    title: The F100 trip FSM latches disarmed outputs on 20 ms IO-link loss, 500 ms RC loss or VSERVO brownout, until an explicit healthy re-arm
+    title: The F100 trip FSM latches disarmed outputs on 20 ms IO-link loss, 500 ms RC loss or VSERVO brownout, until a healthy re-arm event
     status: verified
-    description: "On the 6X-RT's STM32F100 (gale#573, decided values). One scalar FSM, states Armed and Tripped, stepped once per 1 ms loop tick. It SHALL go to Tripped when the IO-link age reaches 20 ticks, when the RC (SBUS) age reaches 500 ticks, or when VSERVO is below the brownout threshold; the threshold is a parameter, its value is UNMEASURED (VSERVO_BROWNOUT_MV_UNMEASURED = None, owner jess) and no millivolt value is written. Tripped SHALL hold until an explicit re-arm arrives while every input is healthy; it never decays on its own. In Tripped every output SHALL be DISARMED = 0 (no pulse, line low) for every command word; in Armed the command SHALL pass unchanged (no clamp, REQ-OS-FAILSAFE-PASSTHRU-001). The boot state SHALL be Tripped. Ages SHALL saturate, never wrap back to a healthy value. For this node the 20 ms IO-link bound supersedes the 100 ms of REQ-OS-FAILSAFE-SILENCE-001 as the trip DECISION bound; the end-to-end time to OFF additionally needs the loop period, which is not measured."
+    description: "On the 6X-RT's STM32F100 (gale#573, decided values). One scalar FSM, states Armed and Tripped plus the re-arm request level of the last tick, stepped once per 1 ms loop tick. It SHALL go to Tripped when the IO-link age reaches 20 ticks, when the RC (SBUS) age reaches 500 ticks, or when VSERVO is below the brownout threshold; the threshold is a parameter, its value is UNMEASURED (VSERVO_BROWNOUT_MV_UNMEASURED = None, owner jess) and no millivolt value is written. Tripped SHALL hold until a re-arm EVENT, the request rising from low on the last tick to high now, arrives while every input is healthy; a request held high across a trip SHALL NOT re-arm, and a request already high at boot is not an event. Tripped never decays on its own. In Tripped every output SHALL be DISARMED = 0 (no pulse, line low) for every command word; in Armed the command SHALL pass unchanged (no clamp, REQ-OS-FAILSAFE-PASSTHRU-001). The boot state SHALL be Tripped. Ages SHALL saturate, never wrap back to a healthy value. For this node the 20 ms IO-link bound supersedes the 100 ms of REQ-OS-FAILSAFE-SILENCE-001 as the trip DECISION bound; the end-to-end time to OFF additionally needs the loop period, which is not measured. The re-arm SOURCE is an owner decision pending (jess decision 4fdbf5); the fit image never re-arms."
     tags: [gust, failsafe, f100, safety, jess]
     links:
       - type: derives-from
@@ -28,10 +28,10 @@ artifacts:
 
   - id: VER-F100-TRIP-001
     type: sw-verification
-    title: "Kani t1-t10 over full kani::any() domains plus a planted decaying-FSM mutant; Verus ensures on step/output/next_age"
+    title: "Kani t0-t10 and t5b over full kani::any() domains, two planted mutants of step caught by the same bodies; Verus ensures on step/output/next_age"
     method: formal-verification
     status: verified
-    description: "src/failsafe_io.rs, mod failsafe_kani, run by `cargo kani --tests` (the root crate's existing CI step) against the stripped plain/ copy. No kani::assume, no unwind bounds, no loops; inputs are kani::any() over the full u32/u16/bool/Option<u16>/[u16;4] domains. t1 IO-link age >= 20 trips from either state; t2 RC age >= 500 trips; t3 VSERVO < t trips for EVERY threshold t (symbolic), and None asserts nothing; t4 Tripped without re-arm stays Tripped; t5 Tripped -> Armed iff re-arm AND all healthy; t6 Tripped output is 0 on all four channels for every command; t7 Armed output equals the command (any command, and every accepted frame); t8 healthy Armed stays Armed, with a satisfied cover (non-vacuity); t9 boot state is Tripped and its output disarmed; t10 un-refreshed age is saturating +1. Negative: neg_decaying_fsm_is_caught applies t4 to a cfg(kani)-only mutant that decays to Armed without a re-arm; it is #[kani::should_panic] and Kani reports the expected failure. Run 2026-12-04, Kani 0.68.0: 20 of 20 failsafe harnesses pass (18 properties + 2 mutants caught). Verus (bazel test //:verus_test): 1177 verified, 0 errors with this module's ensures; a planted false ensures in boot_state gave 1 error. Scope: proves the logic of the stripped Rust over the stated scalar domains; it says nothing about timing, the loop, the compiled image or silicon."
+    description: "src/failsafe_io.rs, mod failsafe_kani, run by `cargo kani --tests` (the root crate's existing CI step) against the stripped plain/ copy. No kani::assume, no unwind attributes; inputs are kani::any() over the full u32/u16/bool/Option<u16>/[u16;4] domains. t0 pins the decided values as literals (IOLINK_TIMEOUT_TICKS == 20, RC_TIMEOUT_TICKS == 500, DISARMED == 0, no brownout threshold); t1 IO-link age >= 20 trips from any FSM state (literal 20); t2 RC age >= 500 trips (literal 500); t3 VSERVO < t trips for EVERY threshold t; t4 Tripped without a request stays Tripped; t5 Tripped -> Armed iff a rising edge AND health restated with the literals 20 and 500; t5b after any step that ends Tripped with the request high, a request held high on the next tick never re-arms; t6 Tripped output is 0 on all four channels for every command; t7 Armed output equals the command; t8 healthy Armed stays Armed, a satisfied cover, and a real re-arm from boot (low then high) is reachable; t9 boot state is Tripped, its output disarmed, and a request high at boot does not re-arm; t10 un-refreshed age is saturating +1. Planted mutants are cfg(kani) branches INSIDE step (DECAYING: Tripped re-arms on health alone; LEVEL_REARM: a held level re-arms); neg_decaying_fsm_is_caught runs t4's body and neg_level_rearm_is_caught runs t5b's body with the mutant on; both are #[kani::should_panic] and Kani reports exactly those assertions failing. Run 2026-12-04, Kani 0.68.0: 26 of 26 failsafe harnesses pass (22 properties + 4 mutants caught; the decoder harnesses are listed with the IO-link verification). Verus (bazel test //:verus_test): 1188 verified, 0 errors with this module's ensures. Host: tests/failsafe_io_integration.rs pins 20 and 500 literally and runs the edge and held-request sequences. Scope: proves the logic of the stripped Rust over the stated scalar domains; it says nothing about timing, the loop, the compiled image or silicon."
     tags: [gust, failsafe, f100, kani, verus, verified]
     links:
       - type: verifies
@@ -39,9 +39,9 @@ artifacts:
 
   - id: REQ-F100-IOLINK-001
     type: sw-req
-    title: The 12 B IO-link frame is accepted only if all four u16 widths are in range, byte-exact, and a rejected frame does not refresh the link age
+    title: The 12 B IO-link frame is accepted only with the px4io PWM header, a matching CRC-8 and four in-range u16 widths, byte-exact; a rejected frame does not refresh the link age
     status: verified
-    description: "The IO-link frame is 12 B: a 4 B header and four little-endian u16 pulse widths (jess decision abb440, gale#572/#573). The decoder SHALL be integer-only (no floating point on the F100), total over every 12-byte input, SHALL accept a frame only if every width is 0 (disarmed) or in [PULSE_MIN_US, PULSE_MAX_US] = [1000, 2000], SHALL return the widths byte-exact, SHALL reject the WHOLE frame on one out-of-range width (no clamp, no partial accept), and a rejected frame SHALL NOT refresh the IO-link age. OPEN, stated: the header layout is not in gale, so the header is not checked (no sync, sequence or checksum); the [1000, 2000] range is gale's assumption pending jess's frame specification; the byte order is assumed little-endian."
+    description: "The IO-link frame is 12 B (jess decision abb440, measured from the flight-stack source at commit 1d85a376, px4io protocol): byte 0 count_code, register count 4 in the low 6 bits and code 0x40 (FMU->IO write) in the top 2, so 0x44 for a PWM frame; byte 1 CRC-8 (poly 0x07, init 0, no reflection, no final xor) over the whole 12 B packet with byte 1 taken as 0; byte 2 page 54 (DIRECT_PWM); byte 3 offset 0; then four little-endian u16 pulse widths. The decoder SHALL be integer-only (no floating point on the F100) and total over every 12-byte input, SHALL accept a frame iff every header rule holds and every width is 0 (disarmed) or in [PULSE_MIN_US_PROVISIONAL, PULSE_MAX_US_PROVISIONAL] = [1000, 2000], SHALL return the widths byte-exact, SHALL reject the WHOLE frame on any failed rule (no clamp, no partial accept), and a rejected frame SHALL NOT refresh the IO-link age. PROVISIONAL, stated: the [1000, 2000] range is unmeasured; jess owes the number."
     tags: [gust, failsafe, f100, io-link, jess]
     links:
       - type: derives-from
@@ -51,10 +51,10 @@ artifacts:
 
   - id: VER-F100-IOLINK-001
     type: sw-verification
-    title: "Kani d1-d4 over every [u8;12], a planted clamping-decoder mutant, and host vectors"
+    title: "Kani d1-d6 over every [u8;12] incl. CRC vs an independent bitwise reference, two planted decoder mutants, host vectors with independently computed CRCs"
     method: formal-verification
     status: verified
-    description: "Kani (failsafe_kani, full kani::any() over [u8;12] and u32): d1 iolink_decode is total; d2 an accepted frame's widths equal u16::from_le_bytes of bytes 4..12 and each is 0 or in [1000, 2000] (restated with literals, independent of the constants); d3 acceptance holds iff all four widths are in range; d4 a rejected frame leaves the age non-zero and not below its previous value. Negative: neg_clamping_decoder_is_caught applies the d2 byte-exactness check to a cfg(kani)-only decoder that clamps instead of rejecting; #[kani::should_panic], Kani reports the expected failure. Verus ensures on le16 and iolink_decode (bazel test //:verus_test, 0 errors). Host: tests/failsafe_io_integration.rs (accepts in-range and 0 widths byte-exact; ignores header bytes; rejects 1, 999, 2001, 65535 on each channel; little-endian order). Run 2026-12-04."
+    description: "Kani (failsafe_kani, full kani::any() over [u8;12] and u32): d1 iolink_decode is total; d2 an accepted frame's four widths equal u16::from_le_bytes of bytes 4..12 and each is 0 or in [1000, 2000] (literals); d3 decode accepts iff count == 4, code == 0x40, byte 1 == the CRC of an independent bitwise CRC-8 reference (a different, looped implementation in the harness), page == 54, offset == 0, AND all four widths are in range, all restated with literals; d4 a rejected frame leaves the age non-zero and not below its previous value; d5 the shipped unrolled CRC equals the bitwise reference on every 12-byte input; d6 a well-formed frame (0x44, page 54, widths 0/1000/1500/2000) is accepted. Planted mutants are cfg(kani) branches INSIDE the real functions: CLAMPING in iolink_decode (clamp instead of reject), run under d2's body, which checks all four widths; CRC_SKIPPED in iolink_header_ok, run under d3's body; both #[kani::should_panic], Kani reports exactly those assertions failing. Verus ensures on crc8_bit, crc8_update, iolink_crc, iolink_header_ok and iolink_decode (accept iff header spec and width spec; byte-exact), 0 errors. Host: tests/failsafe_io_integration.rs, CRC bytes 0xBA, 0xA5, 0x90 computed outside the crate with an independent bitwise CRC-8, plus the CRC-8 check value 0xF4 for \"123456789\"; each header rule, wrong CRCs, out-of-range widths on each channel, little-endian order. Run 2026-12-04."
     tags: [gust, failsafe, f100, io-link, kani, verus, verified]
     links:
       - type: verifies
@@ -87,7 +87,7 @@ artifacts:
     type: sw-req
     title: The F100 boot drives the outputs disarmed before anything else, then starts the IWDG, so a reset comes up tripped
     status: implemented
-    description: "The boot order SHALL be: drive the four outputs disarmed, then start the IWDG, then initialise the inputs, then enter the loop in the Tripped state. A watchdog reset therefore lands with disarmed outputs rather than holding the last pulse width. The IWDG is the backstop for a stalled loop (seam option verified-trip-fsm-plus-iwdg). NOT MEASURED, stated: the boot-to-disarmed-output time and the IWDG timeout on this F100 (LSI-dependent; gale#573 open question owned by gale); the loop period. Status implemented, not verified: the order is proven, the time is not."
+    description: "The boot order SHALL be: drive the four outputs disarmed, then start the IWDG, then initialise the inputs, then enter the loop in the Tripped state. A watchdog reset therefore lands with disarmed outputs rather than holding the last pulse width. The IWDG is the backstop for a stalled loop (seam option verified-trip-fsm-plus-iwdg). Between the disarm and the IWDG start nothing backstops a stall, so that window SHALL hold no unbounded wait: the fit image polls IWDG_SR at most 10,000 times before wdg_configure (whose own PVU/RVU spins are unbounded) and, if the flags never clear, does not start the IWDG and halts with the outputs disarmed. NOT MEASURED, stated: the boot-to-disarmed-output time and the IWDG timeout on this F100 (LSI-dependent; gale#573 open question owned by gale); the loop period. Status implemented, not verified: the order is proven, the time is not."
     tags: [gust, failsafe, f100, boot, iwdg, jess]
     links:
       - type: derives-from
@@ -100,7 +100,7 @@ artifacts:
     title: "Kani b1-b2 and t9 on the boot order; the boot-to-disarm time and IWDG bound remain to be measured on silicon"
     method: formal-verification
     status: implemented
-    description: "Kani (failsafe_kani, full u32 domain): b1 boot_action(0) is DisarmOutputs and no other index is; b2 StartIwdg occurs only at index 1, directly after the disarm, and every index >= BOOT_STEPS is EnterLoop; t9 boot_state() is Tripped and its output disarmed. The fit image (gust_f100_failsafe) runs boot_action in index order. Remaining for verified: a silicon measurement of the boot-to-disarmed-output time and the IWDG timeout (datasheet slow-end LSI plus measurement), which gale owns in gale#573. Nothing has been flashed."
+    description: "Kani (failsafe_kani, full u32 domain): b1 boot_action(0) is DisarmOutputs and no other index is; b2 StartIwdg occurs only at index 1, directly after the disarm, and every index >= BOOT_STEPS is EnterLoop; t9 the boot state is Tripped, its output disarmed, and a request high at boot does not re-arm. The fit image (gust_f100_failsafe) runs boot_action in index order; the bounded IWDG_SR pre-poll is image code, read and compiled, not proven. Remaining for verified: a silicon measurement of the boot-to-disarmed-output time and the IWDG timeout (datasheet slow-end LSI plus measurement), which gale owns in gale#573. Nothing has been flashed."
     tags: [gust, failsafe, f100, boot, kani]
     links:
       - type: verifies
@@ -108,9 +108,9 @@ artifacts:
 
   - id: REQ-F100-FIT-001
     type: sw-req
-    title: The F100 IO-path image fits the 4,096 B RAM window, and the build fails if it does not
+    title: The F100 IO-path image's static RAM fits the 4,096 B window less the declared stack reserve, and the build fails if it does not
     status: verified
-    description: "The F100 build is a purpose build of the IO path only (trip FSM, IO-link decode, SBUS check, pwm/timer/uart/wdg/adc thin drivers), not gale-nano (gale#573: gale-nano needs at best 11,873 B of linear memory). Its static RAM (.data + .bss + .uninit) SHALL be at most 4,096 B, and its link SHALL fail if the statics plus the declared stack reserve exceed the window. NOT a claim: the stack reserve (F100_STACK_RESERVE = 1024 in os/gust/f100-failsafe-4k.x) is declared, not measured; the 4,096 B here is this image's RAM window, a different quantity from jess's 4,096 B linear-memory window for a wasm image; the image is LLVM-compiled, not dissolved through synth."
+    description: "The F100 build is a purpose build of the IO path only (trip FSM, IO-link decode, SBUS check, pwm/timer/uart/wdg/adc thin drivers), not gale-nano (gale#573: gale-nano needs at best 11,873 B of linear memory). Every RAM section (allocated, and writable or NOBITS) SHALL lie inside 0x20000000..0x20001000, their total SHALL be at most 4,096 B - F100_STACK_RESERVE, and the link SHALL fail otherwise. NOT a claim: the stack reserve (F100_STACK_RESERVE = 1024 in os/gust/f100-failsafe-4k.x) is declared, not measured; the 4,096 B here is this image's RAM window, a different quantity from jess's 4,096 B linear-memory window for a wasm image; the image is LLVM-compiled, not dissolved through synth."
     tags: [gust, failsafe, f100, fit, jess]
     links:
       - type: derives-from
@@ -120,11 +120,21 @@ artifacts:
 
   - id: VER-F100-FIT-001
     type: sw-verification
-    title: "cargo xtask f100-fit: 8 B static RAM of 4,096 B, and a planted 4,096 B static is refused by the linker ASSERT"
+    title: "cargo xtask f100-fit: 8 B static RAM of 3,072 B, RAM counted by section flags, and planted 4,096 B and 3,073 B statics refused by the linker ASSERT"
     method: automated-test
     status: verified
-    description: "`cargo xtask f100-fit` (tools/xtask/src/f100_fit.rs), also run at the end of `cargo xtask renode-elfs`, which the gust-renode CI job runs. It links gust_f100_failsafe with feature fit-overbudget (a 4,096 B static) and requires the link to fail with f100-failsafe-4k.x's ASSERT text (a successful link or any other failure is red), then links the real image and fails if .data + .bss + .uninit exceed 4,096 B. Measured 2026-12-04 (rust 1.100.0, thumbv7m-none-eabi, release opt-level z + LTO): .vector_table 1024 B, .text 6920 B, .rodata 16 B, .data 0 B, .bss 8 B, .uninit 0 B. Control shown to bite: with the ASSERT line removed the gate exits 1 (\"the fit ASSERT did not bite\"). ELF arithmetic: 8 unit tests in the xtask crate (exactly 4,096 passes, 4,097 fails, .uninit counts, .text/.rodata do not, a non-image is refused, a hand-built ELF is read)."
+    description: "`cargo xtask f100-fit` (tools/xtask/src/f100_fit.rs), also run at the end of `cargo xtask renode-elfs`, which the gust-renode CI job runs. It links gust_f100_failsafe with feature fit-overbudget (a 4,096 B static) and with fit-reserve-plant (3,073 B, one byte over 4,096 - 1,024, so it fails only because the reserve is counted), and requires both links to fail with f100-failsafe-4k.x's ASSERT text (a successful link or any other failure is red). It then links the real image, reads every section header and the symbol table, counts every allocated and (writable or NOBITS) non-empty section by flags, not name, requires each inside the window, reads F100_STACK_RESERVE from the image so its limit equals the ASSERT's, and requires _stack_start == 0x20001000. Measured 2026-12-04 (rust 1.100.0, thumbv7m-none-eabi, release opt-level z + LTO): flash .vector_table 1024 B, .text 7324 B, .rodata 16 B; RAM .bss 8 B (the only RAM section); static RAM 8 B of 3,072 B. Controls shown to bite: ASSERT line removed -> exit 1 (fit-overbudget links); reserve set to 0 -> exit 1 (fit-reserve-plant links). 10 unit tests in the xtask crate (exactly the budget passes, 3,073 B with the reserve fails, any writable or NOBITS name counts, flash and unallocated sections do not, a RAM section outside the window fails, a missing reserve or wrong stack top is refused, hand-built ELFs read)."
     tags: [gust, failsafe, f100, fit, verified]
     links:
       - type: verifies
+        target: REQ-F100-FIT-001
+
+  - id: FIND-F100-ADC-STALE-OBJ-001
+    type: finding
+    title: "drivers/adc-thin/adc-thin-cm3.o is stale against its source: 16 run-ctors-once guard accesses remain"
+    status: proposed
+    description: "Found in the gale#573 review. drivers/adc-thin/src sets wit-bindgen's disable_run_ctors_once_workaround (gale#516), but the committed adc-thin-cm3.o still holds the guard: func_3 reads and writes the byte at [r11 + 0x10000C], 16 such [fp, ip] accesses in the object. The object's call relocations show func_3 is called only from the wit-bindgen export wrapper gust:hal/adc@0.1.0#poll; the raw adc_enable / adc_configure / adc_start / adc_poll / adc_read / adc_sample that gust_f100_failsafe calls reach only read32 / write32. So the F100 image does not execute the guard, but the stale object is linked into it as dead code. The pwm, timer, uart and wdg objects show no r11 accesses. Rebuilding committed objects belongs to the CI rebuild lane, not this one."
+    tags: [gust, f100, adc-thin, objects, finding]
+    links:
+      - type: related-to
         target: REQ-F100-FIT-001
