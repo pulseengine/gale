@@ -10,6 +10,7 @@ mod gates;
 mod hosted;
 mod observe;
 mod renode_elfs;
+mod f100_fit;
 mod sha256;
 mod silicon;
 mod two_tenant;
@@ -36,7 +37,8 @@ fn usage() -> String {
                                         also hold every row to the ledger at REV (a PR's merge-base)\n  \
            cargo xtask check            list the gates\n  \
            cargo xtask silicon ...      gust firmware on physical boards (see `xtask silicon`)\n  \
-           cargo xtask renode-elfs              build the Renode test images from source (os/gust/renode-test)\n  \
+           cargo xtask renode-elfs              build the Renode test images from source (os/gust/renode-test), then f100-fit\n  \
+           cargo xtask f100-fit                 the F100 failsafe image fits 4,096 B, and a planted over-budget one is refused (gale#573)\n  \
            cargo xtask renode-two-tenant build|run|check|self-test\n  \
                                         gust_two_tenant on Renode against two_tenant.expected\n  \
            cargo xtask hosted two-tenant [--arm A] [--result FILE] [--self-test]\n  \
@@ -112,6 +114,13 @@ fn main() {
             exit(EXIT_USAGE);
         };
         exit(renode_elfs::run(&root));
+    }
+    if args[0] == "f100-fit" {
+        let Some(root) = repo_root() else {
+            eprintln!("xtask: not a git repository");
+            exit(EXIT_USAGE);
+        };
+        exit(f100_fit::run(&root));
     }
     if args[0] == "renode-two-tenant" {
         let Some(root) = repo_root() else {
