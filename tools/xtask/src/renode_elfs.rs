@@ -116,7 +116,9 @@ pub fn run(repo: &Path) -> i32 {
         }
         println!("{s}.elf <- {}", bin_for(s));
     }
-    0
+    // gale#573: the F100 failsafe image's 4,096 B fit, and its planted
+    // over-budget control, ride on the job that builds these images.
+    crate::f100_fit::run(repo)
 }
 
 #[cfg(test)]

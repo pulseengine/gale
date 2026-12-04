@@ -80,6 +80,42 @@ fn check_defined_text_symbols(obj: &Path, required: &[&str]) {
     }
 }
 
+/// gale#573: every thin-driver object defines the wit-bindgen allocator
+/// `cabi_realloc` (+ `cabi_realloc_wit_bindgen_0_52_0`) as a GLOBAL symbol, so
+/// linking two of them into one image is a duplicate-definition error. The image
+/// never calls either. Copy the object to `dst` with those two names renamed IN
+/// PLACE in the string table (same length: the last byte becomes `tag`), so each
+/// copy's allocator is distinct and nothing else in the object changes. Pure Rust
+/// (no objcopy on the CI runner is assumed). Panics, failing the build, if the
+/// object is not the expected ELF32 shape, a name is missing, or a renamed string
+/// is shared with any other symbol's name.
+fn rename_cabi_realloc(src: &Path, dst: &Path, tag: u8) {
+    let mut b = std::fs::read(src).unwrap_or_else(|e| panic!("read {}: {e}", src.display()));
+    let u16_at = |b: &[u8], o: usize| u16::from_le_bytes([b[o], b[o + 1]]) as usize;
+    let u32_at = |b: &[u8], o: usize| u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]) as usize;
+    assert!(b.len() > 52 && &b[0..4] == b"\x7fELF" && b[4] == 1 && b[5] == 1, "{}: not an ELF32 LE object", src.display());
+    let (shoff, shentsize, shnum) = (u32_at(&b, 32), u16_at(&b, 46), u16_at(&b, 48));
+    let sh = |i: usize| shoff + i * shentsize;
+    let symtab = (0..shnum).find(|&i| u32_at(&b, sh(i) + 4) == 2).unwrap_or_else(|| panic!("{}: no .symtab", src.display()));
+    let (sym_off, sym_size) = (u32_at(&b, sh(symtab) + 16), u32_at(&b, sh(symtab) + 20));
+    let strtab = u32_at(&b, sh(symtab) + 24);
+    let (str_off, str_size) = (u32_at(&b, sh(strtab) + 16), u32_at(&b, sh(strtab) + 20));
+    let names: Vec<usize> = (0..sym_size / 16).map(|k| u32_at(&b, sym_off + k * 16)).collect();
+    for want in ["cabi_realloc", "cabi_realloc_wit_bindgen_0_52_0"] {
+        let hits: Vec<usize> = names
+            .iter()
+            .copied()
+            .filter(|&n| n + want.len() < str_size && &b[str_off + n..str_off + n + want.len() + 1] == [want.as_bytes(), b"\0"].concat().as_slice())
+            .collect();
+        assert!(hits.len() == 1, "{}: expected exactly one symbol named {want}, found {}", src.display(), hits.len());
+        let n = hits[0];
+        let shared = names.iter().filter(|&&m| m != n && m >= n && m < n + want.len()).count();
+        assert!(shared == 0, "{}: the string of {want} is shared with another symbol name", src.display());
+        b[str_off + n + want.len() - 1] = tag;
+    }
+    std::fs::write(dst, &b).unwrap_or_else(|e| panic!("write {}: {e}", dst.display()));
+}
+
 fn main() {
     let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     // The Renode 8 KB-SRAM targets (gust-renode, gust-f100-renode) run the main
@@ -529,4 +565,25 @@ fn main() {
     println!(
         "cargo:rustc-link-arg-bin=gust_priv_region_probe=--defsym=_stack_start=0x20008000"
     );
+    // gale#573: gust_f100_failsafe, the F100 IO-path image (trip FSM + IO-link
+    // decode + SBUS check from gale::failsafe_io, and the committed pwm / timer /
+    // uart / wdg / adc thin-driver objects). Linked with f100-failsafe-4k.x, whose
+    // ASSERT fails the link if the statics plus the declared stack reserve exceed
+    // the 4,096 B window; every link of this bin carries it. Each object is
+    // copied into OUT_DIR with its wit-bindgen allocator renamed (see
+    // rename_cabi_realloc); the committed objects are not touched.
+    let fit_bin = "gust_f100_failsafe";
+    for (drv, tag) in [("pwm", b'P'), ("timer", b'T'), ("uart", b'U'), ("wdg", b'W'), ("adc", b'A')] {
+        let src = Path::new(&manifest).join(format!("../../drivers/{drv}-thin/{drv}-thin-cm3.o"));
+        println!("cargo:rerun-if-changed={}", src.display());
+        if !src.exists() {
+            continue;
+        }
+        let dst = Path::new(&out_dir).join(format!("{drv}-thin-cm3-f100fit.o"));
+        rename_cabi_realloc(&src, &dst, tag);
+        println!("cargo:rustc-link-arg-bin={fit_bin}={}", dst.display());
+    }
+    let fit_script = Path::new(&manifest).join("f100-failsafe-4k.x");
+    println!("cargo:rerun-if-changed={}", fit_script.display());
+    println!("cargo:rustc-link-arg-bin={fit_bin}=-T{}", fit_script.display());
 }
