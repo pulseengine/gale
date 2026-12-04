@@ -16,13 +16,36 @@
 //!   with a main-output-enable), chosen for the size build only.
 //! - Clock tree: the image runs on the reset clock (HSI, 8 MHz). The IO-link BRR
 //!   below therefore does NOT give 1.5 Mbaud; the 24 MHz PLL setup is not here.
-//! - IO-link framing: the frame is taken as the bytes received between two loop
-//!   ticks (header-based sync waits for the header layout). uart-thin addresses
-//!   USART1 only (no base parameter); which USART carries the IO link is open.
+//! - IO-link framing: a frame starts at a 0x44 byte (the PWM count_code) and is
+//!   the next 12 bytes received before the loop tick; partial frames are dropped
+//!   at the tick. A misaligned window is then rejected by the header and CRC-8
+//!   check except by a CRC collision: once a window's header bytes happen to pass
+//!   (0x44, page 54, offset 0), a random CRC byte matches with probability 1/256.
+//!   uart-thin addresses USART1 only (no base parameter); which USART carries
+//!   the IO link is open.
 //! - SBUS: USART3 is read by polled register access in this file (not a verified
 //!   driver); the line inverter question is open, the F100 USART cannot invert.
-//! - Re-arm source: the command's origin (an IO-link header field or an RC channel)
-//!   is open; the image reads REARM_REQUEST, which nothing sets, so it stays tripped.
+//! - Re-arm source: an owner decision pending (jess decision 4fdbf5). The image
+//!   consumes REARM_REQUEST once per tick (swap to false: a one-shot), which
+//!   nothing in the image sets, so it stays tripped after boot. The FSM also
+//!   needs a rising edge, so even a request held high would not re-arm twice.
+//! - Trip to no-pulse: on every tripped tick the image writes duty 0 and then
+//!   an update event (EGR.UG), so the preloaded CCR=0 takes effect at that write
+//!   instead of at the end of the running PWM period (pwm-thin enables CCR
+//!   preload). The output is low from that write on, in the tick that decided
+//!   the trip; no time bound is claimed. pwm_failsafe is NOT used for a trip: it
+//!   clears MOE, which floats the output instead of holding it low, and latches
+//!   the driver so a re-arm could not resume.
+//! - IWDG configuration: wdg-thin's wdg_configure spins on IWDG_SR.PVU/RVU with
+//!   no bound, after the disarm and before the IWDG runs. The image first polls
+//!   SR for at most IWDG_SR_POLL_LIMIT reads; if the flags do not clear it does
+//!   NOT start the IWDG and halts with the outputs disarmed. With the flags clear
+//!   the driver's loops exit on their first read (only writes to PR/RLR set them).
+//! - adc-thin-cm3.o is stale against its source: its wit-bindgen export wrappers
+//!   still carry the run-ctors-once guard ([r11 + 0x10000C], 16 accesses). The
+//!   image calls only the raw adc_* functions, none of which reach that guard
+//!   (checked from the object's call relocations: only gust:hal/adc#poll calls
+//!   the guard function). Rebuilding the object is not this lane's.
 //! - VSERVO: the ADC raw code is published in VSERVO_RAW; the divider and the
 //!   brownout threshold are unmeasured, so the FSM gets 0 mV and no threshold.
 //! - IWDG timeout, loop period, boot-to-disarm time and stack depth: not measured.
@@ -35,7 +58,8 @@ use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use cortex_m_rt::entry;
 use gale::failsafe_io::{
     boot_action, boot_state, iolink_decode, next_age, output, sbus_refreshes, step, BootAction, Inputs,
-    TripState, DISARMED, IOLINK_FRAME_LEN, SBUS_FRAME_LEN, SBUS_HEADER, VSERVO_BROWNOUT_MV_UNMEASURED,
+    TripState, DISARMED, IOLINK_COUNT_CODE, IOLINK_FRAME_LEN, SBUS_FRAME_LEN, SBUS_HEADER,
+    VSERVO_BROWNOUT_MV_UNMEASURED,
 };
 use gust_armv7m::{mmio_read32 as rd, mmio_write32 as wr};
 use panic_halt as _;
@@ -96,6 +120,14 @@ const SBUS_BAUD: u32 = 100_000;
 /// on this F100 (LSI-dependent) is NOT measured (gale#573 open question).
 const IWDG_PRESCALER: u32 = 0;
 const IWDG_RELOAD: u32 = 100;
+/// IWDG status register (RM0041) and its update-in-progress flags (PVU | RVU).
+const IWDG_SR: u32 = IWDG_BASE + 0x0C;
+const IWDG_SR_BUSY: u32 = 0b11;
+/// Most status reads before giving up on the IWDG (a count, not a time).
+const IWDG_SR_POLL_LIMIT: u32 = 10_000;
+/// Timer event-generation register and its update bit (UG).
+const TIM_EGR: u32 = 0x14;
+const EGR_UG: u32 = 1 << 0;
 /// VSERVO on PA4 = ADC1 channel 4 (gale#573: the F100's analog inputs are PA4, PA5).
 const VSERVO_ADC_CH: u32 = 4;
 const ADC_SAMPLE_CODE: u32 = 7;
@@ -129,8 +161,9 @@ const CR1_PCE: u32 = 1 << 10;
 const CR1_RE: u32 = 1 << 2;
 const CR2_STOP_2: u32 = 0b10 << 12;
 
-/// The re-arm request. Nothing in this image sets it (its source is open), so the
-/// image stays tripped; an external agent (debugger) is the only writer.
+/// The re-arm request, consumed once per tick (one-shot). Nothing in this image
+/// sets it (its source is pending, jess decision 4fdbf5), so the image stays
+/// tripped; an external agent (debugger) is the only writer.
 #[no_mangle]
 pub static REARM_REQUEST: AtomicBool = AtomicBool::new(false);
 
@@ -138,10 +171,15 @@ pub static REARM_REQUEST: AtomicBool = AtomicBool::new(false);
 #[no_mangle]
 pub static VSERVO_RAW: AtomicU32 = AtomicU32::new(0);
 
-/// gale#573 negative control: with `fit-overbudget`, a 4,096 B static that the
-/// loop touches (so the linker keeps it). The fit ASSERT must then fail the link.
+/// gale#573 negative controls for the fit gate, a static the loop touches (so
+/// the linker keeps it). `fit-overbudget`: 4,096 B, the whole window.
+/// `fit-reserve-plant`: 3,073 B, one byte over 4,096 - F100_STACK_RESERVE, so it
+/// fails only because the stack reserve is counted. The fit ASSERT must fail
+/// the link in both cases.
 #[cfg(feature = "fit-overbudget")]
-static mut OVERBUDGET: [u8; 4096] = [0; 4096];
+static mut PLANT: [u8; 4096] = [0; 4096];
+#[cfg(all(feature = "fit-reserve-plant", not(feature = "fit-overbudget")))]
+static mut PLANT: [u8; 3073] = [0; 3073];
 
 struct Io {
     pwm: [u32; 4],
@@ -149,18 +187,23 @@ struct Io {
     adc: u32,
 }
 
-/// Write the four output widths. A driver fault latches that channel in its
+/// Write the four output widths. With `now` set (every tripped tick), follow
+/// each write with an update event so the new CCR applies at once rather than
+/// at the end of the PWM period. A driver fault latches that channel in its
 /// failsafe (outputs off) and it stays there; it never resumes on its own.
-fn drive(io: &mut Io, widths: [u16; 4]) {
+fn drive(io: &mut Io, widths: [u16; 4], now: bool) {
     let mut i = 0;
     while i < 4 {
         if io.pwm[i] != PWM_FAULT {
             let next = unsafe { pwm_set_duty(PWM_BASES[i], io.pwm[i], widths[i] as u32, PWM_PERIOD_US) };
             if next == PWM_FAULT {
-                io.pwm[i] = unsafe { pwm_failsafe(PWM_BASES[i], io.pwm[i]) };
+                unsafe { pwm_failsafe(PWM_BASES[i], io.pwm[i]) };
                 io.pwm[i] = PWM_FAULT;
             } else {
                 io.pwm[i] = next;
+                if now {
+                    wr(PWM_BASES[i] + TIM_EGR, EGR_UG);
+                }
             }
         }
         i += 1;
@@ -176,6 +219,7 @@ fn disarm_outputs(io: &mut Io) {
         let s1 = unsafe { pwm_configure(PWM_BASES[i], 0, PSC_1US, PWM_PERIOD_US) };
         let s2 = unsafe { pwm_set_duty(PWM_BASES[i], s1, DISARMED as u32, PWM_PERIOD_US) };
         let s3 = unsafe { pwm_start(PWM_BASES[i], s2) };
+        wr(PWM_BASES[i] + TIM_EGR, EGR_UG); // CCR = 0 applies now, not at the period end
         io.pwm[i] = if s1 == PWM_FAULT || s2 == PWM_FAULT || s3 == PWM_FAULT {
             unsafe { pwm_failsafe(PWM_BASES[i], 0) };
             PWM_FAULT
@@ -187,7 +231,18 @@ fn disarm_outputs(io: &mut Io) {
 }
 
 /// Boot step 1: start the IWDG (irreversible), after the outputs are disarmed.
+/// The status flags are polled a bounded number of times first; if they never
+/// clear, the IWDG is not started and the image halts with the outputs disarmed.
 fn start_iwdg(io: &mut Io) {
+    let mut n = 0;
+    while rd(IWDG_SR) & IWDG_SR_BUSY != 0 {
+        n += 1;
+        if n >= IWDG_SR_POLL_LIMIT {
+            loop {
+                cortex_m::asm::wfi(); // outputs stay at duty 0; no IWDG, no loop
+            }
+        }
+    }
     let s1 = unsafe { wdg_unlock(IWDG_BASE, 0) };
     let s2 = unsafe { wdg_configure(IWDG_BASE, s1, IWDG_PRESCALER, IWDG_RELOAD) };
     let s3 = unsafe { wdg_lock(s2) };
@@ -256,7 +311,7 @@ fn main() -> ! {
         n += 1;
     }
 
-    let mut state: TripState = boot_state();
+    let mut trip = boot_state();
     let mut cmd: [u16; 4] = [DISARMED; 4];
     let mut iolink_age: u32 = u32::MAX;
     let mut rc_age: u32 = u32::MAX;
@@ -270,7 +325,7 @@ fn main() -> ! {
     loop {
         // IO-link bytes (uart-thin, USART1): collected until the tick boundary.
         let b = unsafe { uart_rx() };
-        if b != RX_NONE && io_len < IOLINK_FRAME_LEN {
+        if b != RX_NONE && io_len < IOLINK_FRAME_LEN && (io_len > 0 || b as u8 == IOLINK_COUNT_CODE) {
             io_buf[io_len] = b as u8;
             io_len += 1;
         }
@@ -302,18 +357,20 @@ fn main() -> ! {
         rc_ok = false;
         sample_vservo(&mut io);
 
-        let inp = Inputs { iolink_age, rc_age, vservo_mv: 0, rearm: REARM_REQUEST.load(Ordering::Relaxed) };
-        state = step(state, inp, VSERVO_BROWNOUT_MV_UNMEASURED);
-        if state == TripState::Tripped {
+        // One-shot: the request is consumed whether or not it re-arms.
+        let inp = Inputs { iolink_age, rc_age, vservo_mv: 0, rearm: REARM_REQUEST.swap(false, Ordering::Relaxed) };
+        trip = step(trip, inp, VSERVO_BROWNOUT_MV_UNMEASURED);
+        let tripped = trip.state == TripState::Tripped;
+        if tripped {
             // A re-arm must not resume a command from before the trip.
             cmd = [DISARMED; 4];
         }
-        drive(&mut io, output(state, cmd));
+        drive(&mut io, output(trip.state, cmd), tripped);
         io.wdg = unsafe { wdg_refresh(IWDG_BASE, io.wdg) };
 
-        #[cfg(feature = "fit-overbudget")]
+        #[cfg(any(feature = "fit-overbudget", feature = "fit-reserve-plant"))]
         unsafe {
-            core::ptr::write_volatile(core::ptr::addr_of_mut!(OVERBUDGET[4095]), state as u8);
+            core::ptr::write_volatile(core::ptr::addr_of_mut!(PLANT[0]), trip.state as u8);
         }
     }
 }
