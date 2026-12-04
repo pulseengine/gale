@@ -8,9 +8,12 @@
 //!
 //! So the inventory has one source, this module, and two consumers:
 //!
-//! - `cargo xtask trusted-base` prints it as JSON (schema 1, with the commit
-//!   and the UTC time it was taken). The Pages workflow publishes that at a
-//!   stable anonymous URL on every push to main that can change it.
+//! - `cargo xtask trusted-base` prints it as JSON (with the commit and the UTC
+//!   time it was taken). The Pages workflow publishes that at a stable
+//!   anonymous URL on every push to main that can change it. Schema 2 (step 4,
+//!   L4b) adds `platforms`: each host port's protection declaration, rendered
+//!   from `ports/host/<port>/platform.toml` (REQ-ARCH-PLATFORM-DECL-001). The
+//!   schema-1 fields are unchanged.
 //! - The honesty doc carries a block between `trusted-base:begin` and
 //!   `trusted-base:end` markers that `cargo xtask trusted-base --write-doc`
 //!   renders. This gate re-renders it from the source and fails if the doc's
@@ -30,6 +33,7 @@
 //! vacuous-lemmas and proof-completeness ratchets do that. It only makes the
 //! stated size the measured one.
 
+use crate::gates::platform_decl::{Decl, Pair};
 use crate::gates::proof_completeness::count_admits;
 use crate::gates::vacuous_lemmas::strip_comments;
 use crate::verdict::Verdict;
@@ -242,19 +246,78 @@ fn json_map(m: &BTreeMap<String, usize>) -> String {
     format!("{{ \"total\": {}, \"by_file\": {{ {} }} }}", total(m), items.join(", "))
 }
 
-/// The published document. `commit` and `generated_utc` are passed in so the
-/// rendering is a pure function of the inventory (the self-test relies on it).
-pub fn to_json(inv: &Inventory, commit: &str, generated_utc: &str) -> String {
+/// The `schema` the published document carries.
+pub const SCHEMA: u32 = 2;
+
+fn jstr(s: &str) -> String {
+    format!("\"{}\"", crate::verdict::escape(s))
+}
+
+fn jlist(v: &[String]) -> String {
+    let items: Vec<String> = v.iter().map(|x| jstr(x)).collect();
+    format!("[{}]", items.join(", "))
+}
+
+fn jpair(kind: &str, p: &Pair) -> String {
     format!(
-        "{{\n  \"schema\": 1,\n  \"repo\": \"pulseengine/gale\",\n  \"commit\": \"{commit}\",\n  \
+        "{{ \"kind\": {}, \"gate\": {}, \"command\": {}, \"on\": \"{:#010x}\", \"off\": \"{:#010x}\", \"evidence\": {} }}",
+        jstr(kind),
+        jstr(&p.gate),
+        jstr(&p.command),
+        p.on,
+        p.off,
+        jstr(&p.evidence)
+    )
+}
+
+/// One port's declaration as a `platforms[]` entry: the declaration's fields,
+/// with its pairs as `protection.matched_pairs` (`kind` fault / authority).
+pub fn render_platform(d: &Decl) -> String {
+    let mut pairs = Vec::new();
+    if let Some(p) = &d.fault_pair {
+        pairs.push(jpair("fault", p));
+    }
+    if let Some(p) = &d.authority_pair {
+        pairs.push(jpair("authority", p));
+    }
+    format!(
+        "{{ \"port\": {}, \"source\": {}, \"mode\": {}, \"trusted_host_kernel\": {}, \
+         \"trusted_engine\": {}, \"timing_is_device_evidence\": {}, \"timing_note\": {},\n      \
+         \"protection\": {{ \"level\": {}, \"mechanism\": {}, \"granularity\": {}, \"scope\": {}, \
+         \"privilege_separation\": {}, \"assumes\": {},\n        \"matched_pairs\": [{}] }} }}",
+        jstr(&d.port),
+        jstr(&format!("ports/host/{}/platform.toml", d.port)),
+        jstr(&d.mode),
+        jlist(&d.trusted_host_kernel),
+        jstr(&d.trusted_engine),
+        d.timing_is_device_evidence,
+        jstr(&d.timing_note),
+        jstr(&d.level),
+        jstr(&d.mechanism),
+        jstr(&d.granularity),
+        jstr(&d.scope),
+        d.privilege_separation,
+        jlist(&d.assumes),
+        pairs.join(", ")
+    )
+}
+
+/// The published document. `commit` and `generated_utc` are passed in so the
+/// rendering is a pure function of the inventory and the declarations (the
+/// self-test relies on it).
+pub fn to_json(inv: &Inventory, platforms: &[Decl], commit: &str, generated_utc: &str) -> String {
+    let p: Vec<String> = platforms.iter().map(|d| format!("    {}", render_platform(d))).collect();
+    format!(
+        "{{\n  \"schema\": {SCHEMA},\n  \"repo\": \"pulseengine/gale\",\n  \"commit\": \"{commit}\",\n  \
          \"generated_utc\": \"{generated_utc}\",\n  \"scope\": {{ \"rust\": \"src/**/*.rs\", \
          \"rocq\": \"proofs/*.v\", \"lean\": \"proofs/lean/**/*.lean\" }},\n  \
          \"external_body\": {},\n  \"assume_specification\": {},\n  \
-         \"admitted_rocq\": {},\n  \"sorry_lean\": {}\n}}\n",
+         \"admitted_rocq\": {},\n  \"sorry_lean\": {},\n  \"platforms\": [\n{}\n  ]\n}}\n",
         json_map(&inv.external_body),
         json_map(&inv.assume_specification),
         json_map(&inv.admitted_rocq),
         json_map(&inv.sorry_lean),
+        p.join(",\n"),
     )
 }
 
@@ -447,6 +510,32 @@ pub fn run(repo: &Path, _t: Option<&str>) -> Verdict {
     }
 }
 
+/// A declaration in the shape of ports/host/posix/platform.toml, for the self-test.
+pub(crate) const SELF_TEST_DECL: &str = r#"
+schema = 1
+port = "posix"
+mode = "library-os"
+trusted_host_kernel = ["linux"]
+trusted_engine = "none"
+timing_is_device_evidence = false
+timing_note = "not device timing"
+
+[protection]
+level = "fault-containment"
+mechanism = "mprotect, one process"
+granularity = "one host page"
+scope = "the tenant arena"
+privilege_separation = false
+assumes = ["base + u32", "no privilege separation"]
+
+[fault_pair]
+gate = "hosted two-tenant"
+command = "cargo xtask hosted two-tenant --result FILE"
+on = "0x600d1145"
+off = "0xbadd1145"
+evidence = "run-in-ci"
+"#;
+
 // rivet: verifies REQ-HONESTY-TCB-001
 /// Each case is a way the gate could be WRONG: count a mention as a trust
 /// unit, miss a spelling, accept a stale figure, or pass a doc with no block.
@@ -517,13 +606,41 @@ fn my_assume_specification_helper() {}
     let twice = format!("{good}\n{block}\n");
     ck("a doc with two blocks fails", check_doc(&twice, &inv).is_err());
 
-    let j = to_json(&inv, "abc", "2026-11-07T00:00:00Z");
+    let decl = crate::gates::platform_decl::read_decl("posix", SELF_TEST_DECL).expect("self-test declaration reads");
+    let j = to_json(&inv, std::slice::from_ref(&decl), "abc", "2026-11-07T00:00:00Z");
     ck(
         "JSON carries totals, by_file, commit and time",
         j.contains("\"external_body\": { \"total\": 8, \"by_file\": { \"src/a.rs\": 3, \"src/b.rs\": 5 } }")
             && j.contains("\"commit\": \"abc\"")
             && j.contains("\"generated_utc\": \"2026-11-07T00:00:00Z\"")
             && j.contains("\"admitted_rocq\": { \"total\": 2,"),
+    );
+    let parsed = crate::gates::target_reference::parse_json(&j);
+    let plat = parsed.as_ref().ok().and_then(|d| d.get("platforms")).map(|p| p.arr().to_vec()).unwrap_or_default();
+    let prot = plat.first().and_then(|p| p.get("protection"));
+    ck(
+        "JSON is schema 2 and parses, with the declaration as platforms[0]",
+        j.contains("\"schema\": 2,")
+            && plat.len() == 1
+            && plat[0].get("port").and_then(|v| v.str()) == Some("posix")
+            && prot.and_then(|p| p.get("level")).and_then(|v| v.str()) == Some("fault-containment")
+            && prot.and_then(|p| p.get("assumes")).map(|a| a.arr().len()) == Some(2),
+    );
+    let pairs = prot.and_then(|p| p.get("matched_pairs")).map(|a| a.arr().to_vec()).unwrap_or_default();
+    ck(
+        "the matched pair is published with its words and evidence",
+        pairs.len() == 1
+            && pairs[0].get("kind").and_then(|v| v.str()) == Some("fault")
+            && pairs[0].get("on").and_then(|v| v.str()) == Some("0x600d1145")
+            && pairs[0].get("off").and_then(|v| v.str()) == Some("0xbadd1145")
+            && pairs[0].get("evidence").and_then(|v| v.str()) == Some("run-in-ci"),
+    );
+    let quoted = SELF_TEST_DECL.replace("one process", "one \\\"process\\\"");
+    let qd = crate::gates::platform_decl::read_decl("posix", &quoted).expect("quoted declaration reads");
+    ck(
+        "a quote in a declaration is escaped, not a broken document",
+        quoted != SELF_TEST_DECL
+            && crate::gates::target_reference::parse_json(&to_json(&inv, &[qd], "abc", "t")).is_ok(),
     );
     ck("utc(0) is the epoch", utc(0) == "1970-01-01T00:00:00Z");
     ck("utc on a leap day", utc(1_709_210_096) == "2024-02-29T12:34:56Z");

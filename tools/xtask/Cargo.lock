@@ -3,5 +3,35 @@
 version = 4
 
 [[package]]
+name = "gust-hosted"
+version = "0.1.0"
+dependencies = [
+ "gust-posix",
+ "gust-verdict",
+]
+
+[[package]]
+name = "gust-posix"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "gust-verdict"
+version = "0.1.0"
+
+[[package]]
+name = "libc"
+version = "0.2.191"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
 name = "xtask"
 version = "0.1.0"
+dependencies = [
+ "gust-hosted",
+ "gust-verdict",
+ "libc",
+]

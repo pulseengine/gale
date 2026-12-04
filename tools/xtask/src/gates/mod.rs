@@ -19,7 +19,9 @@ pub mod moved_paths;
 pub mod object_freshness;
 pub mod peripheral_addresses;
 pub mod pin_agreement;
+pub mod platform_decl;
 pub mod proof_completeness;
+pub mod published_trusted_base;
 pub mod providers;
 pub mod renode_pin;
 pub mod renode_targets;
@@ -30,6 +32,7 @@ pub mod toolchain_pin;
 pub mod trust_ledger;
 pub mod trusted_base;
 pub mod vacuous_lemmas;
+pub mod verdict_words;
 pub mod verus_strip_wasm;
 pub mod wasi_component;
 pub mod wit_resolve;
@@ -138,6 +141,18 @@ pub const GATES: &[Gate] = &[
         self_test: pin_agreement::self_test,
     },
     Gate {
+        name: platform_decl::NAME,
+        about: "every host port declares its protection level and trusted base, and the level matches its matched pair (REQ-ARCH-PLATFORM-DECL-001)",
+        run: platform_decl::run,
+        self_test: platform_decl::self_test,
+    },
+    Gate {
+        name: published_trusted_base::NAME,
+        about: "the published trusted-base.json is at the deployed SHA (needs --url URL or --file PATH, and --sha SHA; REQ-HONESTY-TCB-001)",
+        run: published_trusted_base::run,
+        self_test: published_trusted_base::self_test,
+    },
+    Gate {
         name: proof_completeness::NAME,
         about: "a Rocq proof that is merely STATED cannot pass as proven",
         run: proof_completeness::run,
@@ -208,6 +223,12 @@ pub const GATES: &[Gate] = &[
         about: "no proof fn proves nothing (ratchet over a ledger, gale#462)",
         run: vacuous_lemmas::run,
         self_test: vacuous_lemmas::self_test,
+    },
+    Gate {
+        name: verdict_words::NAME,
+        about: "the two-tenant verdict words in the bare-metal image equal os/gust-verdict's (step 4, L1)",
+        run: verdict_words::run,
+        self_test: verdict_words::self_test,
     },
     Gate {
         name: verus_strip_wasm::NAME,

@@ -7,6 +7,7 @@
 mod cargo_locked;
 mod axioms_oracle;
 mod gates;
+mod hosted;
 mod observe;
 mod renode_elfs;
 mod sha256;
@@ -27,6 +28,10 @@ fn usage() -> String {
            cargo xtask check <gate> [--self-test] [--module PATH] [--format json]\n  \
            cargo xtask check verus-strip-wasm --native BIN --wasm COMPONENT --runtime WASMTIME [--self-test]\n  \
            cargo xtask check gust-target-gen-wasm --native BIN --wasm COMPONENT --runtime WASMTIME [--self-test]\n  \
+           cargo xtask check platform-decl [--result FILE]...\n  \
+                                        also hold each port's declared level to a matched-pair result file\n  \
+           cargo xtask check published-trusted-base (--url URL | --file PATH) --sha SHA [--deadline S] [--interval S]\n  \
+                                        the published trusted-base.json is at SHA (retries --url until the deadline)\n  \
            cargo xtask check trust-ledger --base REV\n  \
                                         also hold every row to the ledger at REV (a PR's merge-base)\n  \
            cargo xtask check            list the gates\n  \
@@ -34,6 +39,9 @@ fn usage() -> String {
            cargo xtask renode-elfs              build the Renode test images from source (os/gust/renode-test)\n  \
            cargo xtask renode-two-tenant build|run|check|self-test\n  \
                                         gust_two_tenant on Renode against two_tenant.expected\n  \
+           cargo xtask hosted two-tenant [--arm A] [--result FILE] [--self-test]\n  \
+                                        the two-tenant kill-criterion on a POSIX host (step 4)\n  \
+           cargo xtask hosted port-tests        the POSIX port's and the hosted crate's tests\n  \
            cargo xtask trusted-base [--out PATH | --write-doc]\n  \
                                         the trusted-base inventory as JSON (gale#467)\n  \
            cargo xtask freshness-record         the measured sha256/inputs/toolchain of each gated object (gale#506)\n  \
@@ -90,6 +98,13 @@ fn main() {
             exit(EXIT_USAGE);
         };
         exit(silicon::main(&root, &args[1..]));
+    }
+    if args[0] == "hosted" {
+        let Some(root) = repo_root() else {
+            eprintln!("xtask: not a git repository");
+            exit(EXIT_USAGE);
+        };
+        exit(hosted::main(&root, &args[1..]));
     }
     if args[0] == "renode-elfs" {
         let Some(root) = repo_root() else {
@@ -170,16 +185,37 @@ fn main() {
     // the WASI-component gates' three paths; all or none.
     let mut vs: [Option<PathBuf>; 3] = [None, None, None];
     let mut pr_base: Option<String> = None;
+    let mut results: Vec<PathBuf> = Vec::new();
+    // published-trusted-base: --url / --file, --sha, --deadline, --interval.
+    let mut ptb: [Option<String>; 5] = [None, None, None, None, None];
+    const PTB_FLAGS: [&str; 5] = ["--url", "--file", "--sha", "--deadline", "--interval"];
     let mut rest = args[1..].iter();
     while let Some(a) = rest.next() {
         match a.as_str() {
             "--self-test" => self_test = true,
+            "--result" => match rest.next() {
+                Some(v) => results.push(PathBuf::from(v)),
+                None => {
+                    eprintln!("xtask: --result needs a path");
+                    exit(EXIT_USAGE);
+                }
+            },
             f @ ("--native" | "--wasm" | "--runtime") => {
                 let i = ["--native", "--wasm", "--runtime"].iter().position(|x| x == &f).unwrap_or(0);
                 match rest.next() {
                     Some(v) => vs[i] = Some(PathBuf::from(v)),
                     None => {
                         eprintln!("xtask: {f} needs a path");
+                        exit(EXIT_USAGE);
+                    }
+                }
+            }
+            f @ ("--url" | "--file" | "--sha" | "--deadline" | "--interval") => {
+                let i = PTB_FLAGS.iter().position(|x| x == &f).unwrap_or(0);
+                match rest.next() {
+                    Some(v) => ptb[i] = Some(v.clone()),
+                    None => {
+                        eprintln!("xtask: {f} needs a value");
                         exit(EXIT_USAGE);
                     }
                 }
@@ -242,6 +278,44 @@ fn main() {
 
     if pr_base.is_some() && (gate.name != gates::trust_ledger::NAME || self_test) {
         eprintln!("xtask: --base applies to `check trust-ledger` only (not to a self-test)");
+        exit(EXIT_USAGE);
+    }
+    if !results.is_empty() {
+        if gate.name != gates::platform_decl::NAME || self_test {
+            eprintln!("xtask: --result applies to `check platform-decl` only (not to a self-test)");
+            exit(EXIT_USAGE);
+        }
+        gates::platform_decl::set_results(results);
+    }
+    if gate.name == gates::published_trusted_base::NAME && !self_test {
+        use gates::published_trusted_base as ptbg;
+        let [url, file, sha, deadline, interval] = ptb;
+        let secs = |v: Option<String>, dflt: u64, f: &str| match v {
+            None => dflt,
+            Some(s) => s.parse::<u64>().unwrap_or_else(|_| {
+                eprintln!("xtask: {f} needs whole seconds, got '{s}'");
+                exit(EXIT_USAGE);
+            }),
+        };
+        let deadline = secs(deadline, 900, "--deadline");
+        let interval = secs(interval, 30, "--interval");
+        let sha_ok = sha.as_deref().is_some_and(ptbg::sha_re);
+        if url.is_some() == file.is_some() || !sha_ok {
+            eprintln!(
+                "usage: cargo xtask check published-trusted-base (--url URL | --file PATH) --sha SHA [--deadline S] [--interval S]\n\
+                 need --url (or --file) and a 40-hex --sha"
+            );
+            exit(EXIT_USAGE);
+        }
+        ptbg::set_opts(ptbg::Opts {
+            url,
+            file: file.map(PathBuf::from),
+            sha: sha.unwrap_or_default(),
+            deadline,
+            interval,
+        });
+    } else if ptb.iter().any(Option::is_some) {
+        eprintln!("xtask: --url, --file, --sha, --deadline and --interval apply to `check published-trusted-base` only (not to a self-test)");
         exit(EXIT_USAGE);
     }
     let v: Verdict = if self_test {
@@ -320,7 +394,16 @@ fn trusted_base_cmd(root: &std::path::Path, args: &[String]) -> i32 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let json = tb::to_json(&inv, &commit, &tb::utc(now));
+    // Schema 2: each host port's declaration. One that does not read or that
+    // `check platform-decl` would fail stops the publish (exit 3).
+    let platforms = match gates::platform_decl::load_decls(root, None) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("xtask: {e}");
+            return verdict::EXIT_REFUSED;
+        }
+    };
+    let json = tb::to_json(&inv, &platforms, &commit, &tb::utc(now));
     match out {
         Some(p) => match std::fs::write(&p, &json) {
             Ok(()) => {

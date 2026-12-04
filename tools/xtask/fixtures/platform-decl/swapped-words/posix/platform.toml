@@ -1,0 +1,43 @@
+# What the POSIX host port trusts and what it protects (REQ-ARCH-PLATFORM-DECL-001).
+#
+# Checked by `cargo xtask check platform-decl`; held to a run of the matched pair
+# by `cargo xtask check platform-decl --result FILE`, where FILE is written by
+# `cargo xtask hosted two-tenant --result FILE`. Owner decision 2026-12-01: this
+# port declares fault-containment, nothing more. See README.md, "Declared limits".
+
+schema = 1
+port = "posix"
+# Library OS: gust runs as one process on a host kernel.
+mode = "library-os"
+# The host kernel's mprotect and signal delivery are trusted, on the hosts the
+# matched pair runs on (x86-64 and aarch64 Linux, arm64 macOS).
+trusted_host_kernel = ["linux", "macos"]
+# Milestone 1 runs a hand-written native stand-in for the two tenants, not wasm
+# under an engine, and not the dissolved object (no host backend yet).
+trusted_engine = "none (native stand-in tenants; no wasm engine)"
+# Never: no WCET, deadline, jitter, cycle-count or switch-cost figure from a
+# hosted run is evidence about a device.
+timing_is_device_evidence = false
+timing_note = "a hosted run is not evidence of device timing"
+
+[protection]
+level = "fault-containment"
+mechanism = "mprotect, one process, one thread; the verified partition switch drives it through the mpu_write seam"
+granularity = "one host page, read at run time (4 KiB on the Linux runners, 16 KiB on arm64 macOS); a region that is not a page multiple aborts, it is never rounded"
+scope = "the tenant arena only; the port's own state, its stack and REPORT are outside it"
+privilege_separation = false
+assumes = [
+  "tenant code addresses memory only as arena base + u32 (by inspection for the native stand-in)",
+  "no privilege separation: the port and the tenant are the same principal with the same system-call authority",
+  "tenant code does not call mprotect or any other system call itself",
+  "the protection-region decode (protect::decode) is new trusted code with no proof",
+]
+
+[fault_pair]
+# Tenant A's stray write at tenant B's base: faults with protection on, lands
+# with protection off (no-regions). The planted grant-hole arm must be red.
+gate = "hosted two-tenant"
+command = "cargo xtask hosted two-tenant --result FILE"
+on = "0xbadd1145"
+off = "0x600d1145"
+evidence = "run-in-ci"

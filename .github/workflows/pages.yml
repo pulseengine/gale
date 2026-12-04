@@ -15,12 +15,13 @@ on:
     paths:
       - 'os/gust/browser/**'
       - '.github/workflows/pages.yml'
-      - 'tools/check-published-trusted-base.py'
       # gale#467: trusted-base.json is published here, so every change that can
       # move the inventory redeploys it.
       - 'src/**'
       - 'proofs/**'
       - 'tools/xtask/**'
+      # Schema 2 publishes each host port's declaration (REQ-ARCH-PLATFORM-DECL-001).
+      - 'ports/host/*/platform.toml'
   workflow_dispatch:
 
 permissions:
@@ -88,19 +89,28 @@ jobs:
   # deployed SHA. Writing it with GITHUB_SHA held that by construction; this
   # fetches the live URL and observes it (requirements review 2026-11-17, R23).
   # The negative control runs first, so a green result means the check can tell a
-  # wrong SHA apart. The script retries through the CDN cache lifetime itself.
+  # wrong SHA apart. The gate retries through the CDN cache lifetime itself.
+  # Schema 2 (REQ-ARCH-PLATFORM-DECL-001): it also holds `platforms[]` to this
+  # checkout's ports/host/*/platform.toml (the deployed commit).
   verify:
     needs: deploy
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # The check is `cargo xtask check published-trusted-base` (ported from
+      # tools/check-published-trusted-base.py, with that script's verdicts as
+      # the equivalence oracle in the xtask unit tests).
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
+        with:
+          toolchain: 1.100.0
+
       - name: Negative control — a wrong SHA must be caught
-        run: python3 tools/check-published-trusted-base.py --self-test
+        run: cargo xtask check published-trusted-base --self-test
 
       - name: The published trusted-base.json is at the deployed SHA
         run: >-
-          python3 tools/check-published-trusted-base.py
+          cargo xtask check published-trusted-base
           --url https://pulseengine.github.io/gale/trusted-base.json
           --sha "${{ github.sha }}"

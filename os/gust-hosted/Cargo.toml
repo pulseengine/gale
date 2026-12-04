@@ -1,0 +1,42 @@
+# The hosted two-tenant kill-criterion (step 4, milestone 1): gale's verified
+# region switch, unchanged, over the POSIX host port, with a native stand-in for
+# the two tenants. `cargo xtask hosted two-tenant` builds each arm, runs it, and
+# decides the verdict from the REPORT page.
+#
+# Its own [workspace], like os/gust-verdict and ports/host/posix: the root
+# Cargo.toml is a plain package and is not touched.
+[package]
+name = "gust-hosted"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "The two-tenant kill-criterion on a POSIX host: gale's RegionTable::switch_to_partition over gust-posix, a native tenant stand-in, and the REPORT layout its observer reads."
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "gust_two_tenant_hosted"
+path = "src/bin/gust_two_tenant_hosted.rs"
+required-features = ["runner"]
+
+[features]
+# The runner binary needs the verified switch. The observer (tools/xtask) takes
+# only the REPORT layout and arm ids, with default-features = false, so it does
+# not build gale.
+default = ["runner"]
+runner = ["dep:gale"]
+# Negative control: skip the region programming. The escape must LAND in B.
+no-regions = ["runner"]
+# PLANTED bad input: partition 0 (tenant A) is wrongly granted tenant B's memory
+# as well. The gate must go RED on this arm.
+grant-hole = ["runner"]
+
+[dependencies]
+gale = { path = "../..", optional = true }
+gust-posix = { path = "../../ports/host/posix" }
+gust-verdict = { path = "../gust-verdict" }

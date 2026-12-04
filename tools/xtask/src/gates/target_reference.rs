@@ -132,6 +132,45 @@ pub fn parse_json(s: &str) -> Result<Json, String> {
     Ok(v)
 }
 
+/// `-? (0 | [1-9][0-9]*) (. [0-9]+)? ([eE] [+-]? [0-9]+)?`
+fn json_number(t: &str) -> bool {
+    let b = t.as_bytes();
+    let mut i = 0;
+    let digits = |i: &mut usize| {
+        let s = *i;
+        while *i < b.len() && b[*i].is_ascii_digit() {
+            *i += 1;
+        }
+        *i - s
+    };
+    if b.get(i) == Some(&b'-') {
+        i += 1;
+    }
+    match b.get(i) {
+        Some(b'0') => i += 1,
+        Some(b'1'..=b'9') => {
+            digits(&mut i);
+        }
+        _ => return false,
+    }
+    if b.get(i) == Some(&b'.') {
+        i += 1;
+        if digits(&mut i) == 0 {
+            return false;
+        }
+    }
+    if matches!(b.get(i), Some(b'e' | b'E')) {
+        i += 1;
+        if matches!(b.get(i), Some(b'+' | b'-')) {
+            i += 1;
+        }
+        if digits(&mut i) == 0 {
+            return false;
+        }
+    }
+    i == b.len()
+}
+
 fn ws(b: &[u8], i: &mut usize) {
     while *i < b.len() && b[*i].is_ascii_whitespace() {
         *i += 1;
@@ -250,6 +289,11 @@ fn value(b: &[u8], i: &mut usize) -> Result<Json, String> {
                 *i += 1;
             }
             let t = std::str::from_utf8(&b[start..*i]).map_err(|_| "bad number")?;
+            // RFC 8259's number grammar. `f64::from_str` alone also takes `+1`,
+            // `01`, `1.` and `.5`, none of which is JSON.
+            if !json_number(t) {
+                return Err(format!("bad value at {start}"));
+            }
             t.parse::<f64>().map(Json::Num).map_err(|_| format!("bad value at {start}"))
         }
     }
