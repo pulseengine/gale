@@ -37,6 +37,7 @@ extern crate kani;
 pub mod error;
 pub mod executor;
 pub mod health_monitor;
+pub mod failsafe_io;
 pub mod partition_switch;
 pub mod priority;
 pub mod thread;
