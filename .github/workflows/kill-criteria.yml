@@ -1185,6 +1185,57 @@ jobs:
       - name: Every coexisting pair is argued or on the known-open ledger
         run: cargo xtask check criticality-axis
 
+  # The rivet store (1,074 artifacts, ASPICE + STPA + safety case) was validated
+  # only when a tag was pushed (compliance.yml), so a PR could merge a dangling
+  # link or a malformed artifact and nothing went red until release time.
+  rivet-validate:
+    name: "the rivet store validates (links, schemas, coverage rules)"
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","rust-cpu"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    # Same pinned binary and digest as criticality-axis; RIVET_VERSION is in
+    # pin-agreement's scope, so the two cannot drift apart silently.
+    env:
+      RIVET_VERSION: "0.41.1"
+      RIVET_SHA256: bde0ee2ced78124c35c92681ae312291bf5edbb4826d438302894fdcf72c4553
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install the pinned rivet
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/rivet"; mkdir -p "$d"
+          t="$d/rivet.tar.gz"
+          curl -fsSL --retry 5 --retry-connrefused --retry-delay 2 -o "$t" \
+            "https://github.com/pulseengine/rivet/releases/download/v${RIVET_VERSION}/rivet-v${RIVET_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${RIVET_SHA256}  $t" | sha256sum -c -
+          tar xzf "$t" -C "$d"
+          echo "$d" >> "$GITHUB_PATH"
+
+      - name: The installed rivet is the pinned one
+        run: |
+          set -euo pipefail
+          v="$(rivet --version)"; echo "$v"
+          case "$v" in "rivet ${RIVET_VERSION} "*|"rivet ${RIVET_VERSION}") ;; *) echo "::error::expected rivet ${RIVET_VERSION}, got: $v"; exit 1 ;; esac
+
+      # On the REAL store: a link to an artifact that does not exist, and a
+      # malformed artifact file, must each fail validate. Without these, a rivet
+      # that read no files would pass an empty store.
+      - name: Negative control — a dangling link and a malformed file each fail
+        run: |
+          set -uo pipefail
+          f=artifacts/architecture_modes.yaml
+          grep -q 'target: STKH-BYOOS-001' "$f" || { echo "::error::control anchor moved in $f"; exit 1; }
+          sed -i '0,/target: STKH-BYOOS-001/s//target: STKH-DOES-NOT-EXIST-999/' "$f"
+          if rivet validate; then echo "::error::validate passed a dangling link"; exit 1; fi
+          git checkout -- artifacts/
+          printf -- '- id: [unclosed\n' >> "$f"
+          if rivet validate; then echo "::error::validate passed a malformed file"; exit 1; fi
+          git checkout -- artifacts/
+          echo "both controls bite"
+
+      - name: rivet validate
+        run: rivet validate
+
   selfhosted-fork-guard:
     name: "no fork PR is routed to a self-hosted runner"
     # HOSTED on purpose: the check guards the routing to the self-hosted pool, so it
