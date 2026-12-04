@@ -31,6 +31,10 @@ pinned() {
   local out
   if ! out="$(cd "$REPO" && varve which "$1" 2>/dev/null)" || [ -z "$out" ]; then
     echo "FATAL: the varve pin does not resolve '$1' (no PATH fallback)" >&2
+    # Exit 3 alone is not a refusal to object-rebuild: under set -e any tool that
+    # exits 3 would read the same. The gate names a marker file; writing it is
+    # what makes this exit a REFUSE.
+    [ -z "${GALE_REBUILD_REFUSAL:-}" ] || printf '%s\n' "$1" >> "$GALE_REBUILD_REFUSAL"
     exit 3
   fi
   printf '%s\n' "${out%%$'\n'*}"

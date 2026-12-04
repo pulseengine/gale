@@ -896,10 +896,11 @@ pub fn orphan_records(entries: &[Entry], gated: &BTreeSet<&str>) -> Vec<String> 
 }
 
 /// Every gated object either has an object-rebuild recipe or is listed in
-/// NOT_REBUILDABLE with its reason, never both; and every listed one is gated.
-/// An object nothing can rebuild must say so, rather than quietly lose its
-/// rebuild evidence.
-pub fn rebuild_census(gated: &BTreeSet<&str>) -> Vec<String> {
+/// NOT_REBUILDABLE with its reason, never both; every listed one is gated; and
+/// every KNOWN-STALE entry is listed. An object nothing can rebuild must say so,
+/// rather than quietly lose its rebuild evidence, and adding two stale_ lines to
+/// an object that HAS a recipe is not a way out of its rebuild.
+pub fn rebuild_census(gated: &BTreeSet<&str>, entries: &[Entry]) -> Vec<String> {
     use super::object_rebuild::{recipe, NOT_REBUILDABLE};
     let listed = |p: &str| NOT_REBUILDABLE.iter().any(|(o, _)| *o == p);
     let mut out = Vec::new();
@@ -913,6 +914,14 @@ pub fn rebuild_census(gated: &BTreeSet<&str>) -> Vec<String> {
     for (o, _) in NOT_REBUILDABLE {
         if !gated.contains(o) {
             out.push(format!("{o}: listed NOT_REBUILDABLE but is not a gated object"));
+        }
+    }
+    for e in entries.iter().filter(|e| e.stale_issue.is_some() || e.stale_expires.is_some()) {
+        if !listed(&e.path) {
+            out.push(format!(
+                "{}: known-stale, but not listed in NOT_REBUILDABLE with a reason — known-stale is not an opt-out from object-rebuild",
+                e.path
+            ));
         }
     }
     out
@@ -1003,7 +1012,7 @@ pub fn run(repo: &Path, _t: Option<&str>) -> Verdict {
     }
     let gated: BTreeSet<&str> = measured.iter().map(|m| m.path.as_str()).collect();
     fails.extend(orphan_records(&entries, &gated));
-    fails.extend(rebuild_census(&gated));
+    fails.extend(rebuild_census(&gated, &entries));
     if let Some(w) = earliest.as_ref().and_then(|(d, _)| expiry_warning(*d, today)) {
         // A workflow command must start its own line on stdout.
         println!("{w}");
@@ -1304,13 +1313,24 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
             );
             let paths: Vec<String> = s.keys().map(|k| format!("{REL}/{k}")).collect();
             let gated: BTreeSet<&str> = paths.iter().map(String::as_str).collect();
-            ck("every gated object is rebuildable or listed NOT_REBUILDABLE, not both", rebuild_census(&gated).is_empty());
+            let real = std::fs::read_to_string(repo.join(LEDGER)).ok().and_then(|t| parse(&t).ok()).unwrap_or_default();
+            ck("the real ledger was read for the census", !real.is_empty());
+            ck("every gated object is rebuildable or listed NOT_REBUILDABLE, not both", rebuild_census(&gated, &real).is_empty());
             let mut planted = gated.clone();
             planted.insert("drivers/new-thin/new-thin-cm3.o");
-            ck("a gated object with no recipe and no listed reason: fail", rebuild_census(&planted).len() == 1);
+            ck("a gated object with no recipe and no listed reason: fail", rebuild_census(&planted, &real).len() == 1);
             let mut fewer = gated.clone();
             fewer.remove("drivers/breadth/breadth-cm3.o");
-            ck("a NOT_REBUILDABLE object that is not gated: fail", rebuild_census(&fewer).len() == 1);
+            ck("a NOT_REBUILDABLE object that is not gated: fail", rebuild_census(&fewer, &real).len() == 1);
+            let mut staled = real.clone();
+            if let Some(e) = staled.iter_mut().find(|e| e.path == "drivers/os-node/os-ts-cm3.o") {
+                e.stale_issue = Some("#506".into());
+                e.stale_expires = Some("2027-01-31".into());
+            }
+            ck(
+                "a known-stale entry on an object with a recipe (os-ts): fail",
+                rebuild_census(&gated, &staled).iter().any(|m| m.contains("os-ts-cm3.o") && m.contains("not an opt-out")),
+            );
             let outputs: BTreeSet<String> = committed_objects(repo).unwrap_or_default().into_iter().map(|o| format!("{REL}/{o}")).collect();
             ck(
                 "os-ts's measured inputs include the #[path]-included executor",

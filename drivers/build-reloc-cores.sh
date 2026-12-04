@@ -19,8 +19,11 @@
 # globals; this path imports neither.)
 #
 # Usage:  build-reloc-cores.sh <crate-dir> [<crate-dir> ...]
-# Emits:  <crate>/target/wasm32-unknown-unknown/release/<name>.wasm  (reloc core)
-#         $OUT/<crate-basename>.comp.wasm                            (gated component)
+# Emits:  $OUT/<crate-basename>.comp.wasm                            (gated component)
+#         The core wasm is built into a PRIVATE target dir (mktemp, removed on exit),
+#         never <crate>/target: a stale core left there by an earlier build was
+#         picked up by the old `find <crate>/target` when cargo wrote elsewhere
+#         (CARGO_TARGET_DIR set), so the output could come from old sources.
 # Env:    OUT (default: mktemp dir, printed), WASM_TOOLS (default: wasm-tools)
 # Gate:   each emitted component MUST carry `linking` + `reloc.CODE`; the script exits
 #         non-zero if either is missing (the gale#168 acceptance oracle).
@@ -29,6 +32,8 @@ set -euo pipefail
 WT="${WASM_TOOLS:-wasm-tools}"
 OUT="${OUT:-$(mktemp -d)}"
 mkdir -p "$OUT"
+TGT="$(mktemp -d)"
+trap 'rm -rf "$TGT"' EXIT
 [ "$#" -ge 1 ] || { echo "usage: build-reloc-cores.sh <crate-dir> [<crate-dir> ...]" >&2; exit 2; }
 
 # Reproducible across checkout paths: the gale path dependency (`gale = { path =
@@ -65,16 +70,18 @@ for crate in "$@"; do
   #                        refuses "component 0 module 0 has no __stack_pointer
   #                        marker" (gale#434). Exporting it makes the marker a
   #                        property of this build rather than of the runner's rustc.
-  ( cd "$crate" && cargo rustc --locked --config "$REMAP_CFG" --release --target wasm32-unknown-unknown --lib \
+  # The cdylib's file name is the package name with '-' -> '_'.
+  lib="$(awk -F'"' '/^name *=/ {print $2; exit}' "$crate/Cargo.toml" | tr '-' '_')"
+  [ -n "$lib" ] || { echo "  $name: FAIL — no package name in $crate/Cargo.toml" >&2; fail=1; continue; }
+  ( cd "$crate" && CARGO_TARGET_DIR="$TGT/$name" cargo rustc --locked --config "$REMAP_CFG" --release --target wasm32-unknown-unknown --lib \
       -- -C link-arg=--emit-relocs \
          -C link-arg=--export=__heap_base \
          -C link-arg=--export=__stack_pointer \
          -C link-arg=-zstack-size=2048 \
          -C link-arg=--initial-memory=65536 \
          -C link-arg=--max-memory=65536 >/dev/null 2>&1 )
-  core="$(find "$crate/target/wasm32-unknown-unknown/release" -maxdepth 1 -name '*.wasm' \
-      | grep -v deps | head -1)"
-  [ -n "$core" ] || { echo "  $name: FAIL — no core wasm produced" >&2; fail=1; continue; }
+  core="$TGT/$name/wasm32-unknown-unknown/release/$lib.wasm"
+  [ -f "$core" ] || { echo "  $name: FAIL — no core wasm produced ($core)" >&2; fail=1; continue; }
 
   comp="$OUT/$name.comp.wasm"
   "$WT" component new "$core" -o "$comp"
