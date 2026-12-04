@@ -29,8 +29,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 
 # The crates this script has a recipe for. `cargo xtask check object-rebuild`
-# reads this list (--list) and requires it to equal the crate-adjacent objects
-# binaries.toml records as fresh.
+# reads this list (--list) and requires it to equal its CRATE_RECIPES, which in
+# turn must equal the crate-adjacent objects binaries.toml records as fresh.
 CRATES="dma-own hm-thin i2c-thin mpu-thin pwm-thin spi-thin switch-thin timer-thin uart-thin wdg-thin"
 
 if [ "${1:-}" = "--list" ]; then
@@ -49,6 +49,10 @@ pinned() {
   local out
   if ! out="$(cd "$REPO" && varve which "$1" 2>/dev/null)" || [ -z "$out" ]; then
     echo "FATAL: the varve pin does not resolve '$1' (no PATH fallback)" >&2
+    # Exit 3 alone is not a refusal to object-rebuild: under set -e any tool that
+    # exits 3 would read the same. The gate names a marker file; writing it is
+    # what makes this exit a REFUSE.
+    [ -z "${GALE_REBUILD_REFUSAL:-}" ] || printf '%s\n' "$1" >> "$GALE_REBUILD_REFUSAL"
     exit 3
   fi
   printf '%s\n' "${out%%$'\n'*}"

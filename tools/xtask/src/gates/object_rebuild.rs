@@ -17,13 +17,34 @@
 //! rebuild evidence and still read fresh. Gated objects with no recipe are in
 //! NOT_REBUILDABLE with the reason, and must be known-stale.
 //!
-//! FAIL when a builder exits non-zero (other than 3), writes no object, writes
-//! bytes that differ from the committed object, or changes any committed binary
-//! in place (bytes or mtime of a binaries.toml path); when a fresh claim has no
-//! recipe; or when build-crate-object.sh's crate list and CRATE_RECIPES differ.
-//! REFUSE when a builder exits 3, which every builder uses for "the varve pin does
-//! not resolve a tool": the gate could not build, so it says nothing about the
-//! objects. A refusal is never a pass.
+//! FAIL when a builder exits non-zero (other than a marked 3, below), writes no
+//! object, writes bytes that differ from the committed object, changes any
+//! committed binary in place (bytes or mtime of a binaries.toml path), or writes
+//! into a `target/` directory under drivers/ (a builder must build in its own
+//! scratch target dir: an in-tree one can feed a stale core into the output);
+//! when a fresh claim has no recipe; when a KNOWN-STALE object is not listed in
+//! NOT_REBUILDABLE with a reason (known-stale is not an opt-out for an object
+//! that has a recipe); or when build-crate-object.sh's crate list, CRATE_RECIPES
+//! and the crate-adjacent objects binaries.toml records as fresh are not one set.
+//!
+//! REFUSE when a builder exits 3 AND wrote the refusal marker the gate names in
+//! GALE_REBUILD_REFUSAL: that is every builder's `pinned()` saying "the varve pin
+//! does not resolve a tool", so the gate could not build and says nothing about
+//! the object. Exit 3 alone is not enough: the builders run under `set -e`, so any
+//! tool in them that exits 3 would read the same; without the marker it is a FAIL.
+//! Every builder is run and every finding reported; the verdict is FAIL if any
+//! failure was found, else REFUSE if any builder refused, else PASS. A refusal is
+//! never a pass.
+//!
+//! The builders run with RUSTFLAGS, CARGO_ENCODED_RUSTFLAGS, CARGO_BUILD_RUSTFLAGS,
+//! RUSTC_WRAPPER, RUSTC_WORKSPACE_WRAPPER, CARGO_BUILD_RUSTC_WRAPPER,
+//! CARGO_TARGET_DIR, CARGO_BUILD_TARGET_DIR and RUSTUP_TOOLCHAIN removed from the
+//! environment. Stated blind spot: cargo config files outside the crates
+//! (~/.cargo/config.toml, and any .cargo/ in a parent directory) still apply. A
+//! private CARGO_HOME would drop them, but it would also drop the registry cache,
+//! and every run would then fetch the crates the drivers depend on from the
+//! network; a byte-identical rebuild still shows that such config did not change
+//! the output on the machine that ran the gate.
 //!
 //! `--module <path>` restricts the run to one object (the oracle tests use it).
 //!
@@ -84,8 +105,23 @@ pub const NOT_REBUILDABLE: &[(&str, &str)] = &[
 ];
 const ADC_ETC: &str = "rebuilds, but synth emits one symbol per function (synth#1746) and drops the C-ABI export name os/gust links against; the committed bytes are the older build";
 
-/// Every builder uses exit 3 for "the varve pin does not resolve a tool".
+/// Every builder uses exit 3 for "the varve pin does not resolve a tool", and
+/// then also writes the tool name to the file GALE_REBUILD_REFUSAL names.
 const BUILDER_REFUSED: i32 = 3;
+
+/// Environment the builders must not inherit: each changes what cargo or rustc
+/// does without changing any recorded input.
+pub const SCRUBBED_ENV: &[&str] = &[
+    "RUSTFLAGS",
+    "CARGO_ENCODED_RUSTFLAGS",
+    "CARGO_BUILD_RUSTFLAGS",
+    "RUSTC_WRAPPER",
+    "RUSTC_WORKSPACE_WRAPPER",
+    "CARGO_BUILD_RUSTC_WRAPPER",
+    "CARGO_TARGET_DIR",
+    "CARGO_BUILD_TARGET_DIR",
+    "RUSTUP_TOOLCHAIN",
+];
 
 /// How to rebuild one object.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,10 +174,12 @@ pub enum BuilderOutcome {
     Failed(Option<i32>),
 }
 
-pub fn classify(code: Option<i32>) -> BuilderOutcome {
+/// `marked`: the builder wrote the refusal marker. Exit 3 without it is a
+/// failure (some tool exited 3 under `set -e`), not a refusal.
+pub fn classify(code: Option<i32>, marked: bool) -> BuilderOutcome {
     match code {
         Some(0) => BuilderOutcome::Built,
-        Some(BUILDER_REFUSED) => BuilderOutcome::Refused,
+        Some(BUILDER_REFUSED) if marked => BuilderOutcome::Refused,
         c => BuilderOutcome::Failed(c),
     }
 }
@@ -212,11 +250,53 @@ pub fn crate_list_mismatch(script: &[String]) -> Option<String> {
     })
 }
 
+fn is_known_stale(e: &Entry) -> bool {
+    e.stale_issue.is_some() || e.stale_expires.is_some()
+}
+
+/// The crate of a crate-adjacent object path `drivers/<c>/<c>-cm3.o`.
+fn crate_of(path: &str) -> Option<&str> {
+    let (krate, file) = path.strip_prefix("drivers/")?.split_once('/')?;
+    (file == format!("{krate}-cm3.o")).then_some(krate)
+}
+
+/// Why CRATE_RECIPES differs from the crate-adjacent objects the ledger records
+/// as fresh, if it does. build-crate-object.sh's header promises they are equal:
+/// a crate with a recipe whose object went known-stale, or a fresh crate object
+/// built some other way, is a drift.
+pub fn fresh_crate_mismatch(entries: &[Entry]) -> Option<String> {
+    let mut fresh: Vec<&str> = entries
+        .iter()
+        .filter(|e| is_fresh_claim(e) && !BUILDER_RECIPES.iter().any(|(o, _, _)| *o == e.path))
+        .filter_map(|e| crate_of(&e.path))
+        .collect();
+    fresh.sort();
+    let mut ours: Vec<&str> = CRATE_RECIPES.to_vec();
+    ours.sort();
+    (fresh != ours).then(|| {
+        format!(
+            "CRATE_RECIPES [{}] is not the set of fresh crate-adjacent objects in {LEDGER} [{}]",
+            ours.join(" "),
+            fresh.join(" ")
+        )
+    })
+}
+
 /// The objects to rebuild: every fresh claim, restricted to `only` if given.
-/// Err lists the fresh claims that have no recipe.
+/// Err lists every fresh claim with no recipe, every known-stale entry that is
+/// not listed NOT_REBUILDABLE, and a crate-set drift.
 pub fn plan(entries: &[Entry], only: Option<&str>) -> Result<Vec<(String, Recipe)>, Vec<String>> {
     let mut todo = Vec::new();
     let mut missing = Vec::new();
+    for e in entries.iter().filter(|e| is_known_stale(e)) {
+        if !NOT_REBUILDABLE.iter().any(|(o, _)| *o == e.path) {
+            missing.push(format!(
+                "{}: known-stale, but not listed in NOT_REBUILDABLE with a reason — known-stale is not an opt-out from the rebuild",
+                e.path
+            ));
+        }
+    }
+    missing.extend(fresh_crate_mismatch(entries));
     for e in entries.iter().filter(|e| is_fresh_claim(e)) {
         if only.is_some_and(|o| o != e.path) {
             continue;
@@ -234,6 +314,41 @@ pub fn plan(entries: &[Entry], only: Option<&str>) -> Result<Vec<(String, Recipe
     } else {
         Err(missing)
     }
+}
+
+/// Files under any `target/` directory below `root` modified at or after
+/// `since`: a builder that built in the source tree instead of its scratch dir.
+/// Symlinks are not followed.
+pub fn in_tree_target_writes(root: &Path, since: SystemTime) -> Vec<String> {
+    fn newer(dir: &Path, since: SystemTime, out: &mut Vec<String>) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let Ok(m) = e.path().symlink_metadata() else { continue };
+            if m.is_dir() {
+                newer(&e.path(), since, out);
+            } else if m.modified().is_ok_and(|t| t >= since) {
+                out.push(e.path().display().to_string());
+            }
+        }
+    }
+    fn walk(dir: &Path, since: SystemTime, out: &mut Vec<String>) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let Ok(m) = e.path().symlink_metadata() else { continue };
+            if !m.is_dir() {
+                continue;
+            }
+            if e.file_name() == "target" {
+                newer(&e.path(), since, out);
+            } else {
+                walk(&e.path(), since, out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, since, &mut out);
+    out.sort();
+    out
 }
 
 fn scratch() -> Result<PathBuf, String> {
@@ -276,28 +391,38 @@ pub fn run(repo: &Path, only: Option<&str>) -> Verdict {
         Err(m) => return Verdict::Refused(format!("cannot make a scratch directory: {m}")),
     };
     let mut lines = Vec::new();
+    let mut refusals: Vec<String> = Vec::new();
     let mut before = snapshot(repo, &entries);
+    let drivers = repo.join("drivers");
     for (i, (obj, r)) in todo.iter().enumerate() {
         // A directory per object: a builder that writes some other object's
         // name, or nothing, cannot be satisfied by an earlier one's output.
         let dir = out.join(format!("{i:02}"));
+        let marker = out.join(format!("{i:02}.refused"));
         if let Err(e) = std::fs::create_dir_all(&dir) {
-            let _ = std::fs::remove_dir_all(&out);
-            return Verdict::Refused(format!("{}: {e}", dir.display()));
+            refusals.push(format!("{obj}: cannot make {}: {e}", dir.display()));
+            continue;
         }
-        let builder = repo.join("drivers").join(r.script);
+        let builder = drivers.join(r.script);
         if !builder.is_file() {
             fails.push(format!("{obj}: its builder drivers/{} is missing", r.script));
             continue;
         }
         let what = format!("drivers/{}{}", r.script, r.args.iter().map(|a| format!(" {a}")).collect::<String>());
+        // A second's margin below the start: some filesystems keep mtimes in
+        // whole seconds, and a write in the same second must still count.
+        let start = SystemTime::now() - std::time::Duration::from_secs(1);
+        let mut cmd = Command::new("bash");
+        cmd.arg(&builder).args(&r.args).env(r.out_env, &dir).env("GALE_REBUILD_REFUSAL", &marker).current_dir(repo);
+        for v in SCRUBBED_ENV {
+            cmd.env_remove(v);
+        }
         // Inherited stdout/stderr: the builders are loud on purpose.
-        let status = Command::new("bash").arg(&builder).args(&r.args).env(r.out_env, &dir).current_dir(repo).status();
-        let code = match status {
+        let code = match cmd.status() {
             Ok(s) => s.code(),
             Err(e) => {
-                let _ = std::fs::remove_dir_all(&out);
-                return Verdict::Refused(format!("cannot run bash {what}: {e}"));
+                refusals.push(format!("cannot run bash {what}: {e}"));
+                continue;
             }
         };
         let after = snapshot(repo, &entries);
@@ -305,15 +430,25 @@ pub fn run(repo: &Path, only: Option<&str>) -> Verdict {
             fails.push(format!("{what} wrote the committed {p} in place (it must write only to ${})", r.out_env));
         }
         before = after;
-        match classify(code) {
+        let strays = in_tree_target_writes(&drivers, start);
+        if !strays.is_empty() {
+            fails.push(format!(
+                "{what} wrote {} file(s) into a target/ dir under drivers/ (first: {}) — a builder must use a private target dir",
+                strays.len(),
+                strays[0]
+            ));
+        }
+        match classify(code, marker.is_file()) {
             BuilderOutcome::Built => {}
             BuilderOutcome::Refused => {
-                let _ = std::fs::remove_dir_all(&out);
-                return Verdict::Refused(format!("{what} could not resolve a pinned tool (exit 3) — {obj} not judged"));
+                let tool = std::fs::read_to_string(&marker).unwrap_or_default();
+                refusals.push(format!("{obj}: {what} could not resolve a pinned tool ({}) — not judged", tool.trim()));
+                continue;
             }
             BuilderOutcome::Failed(c) => {
                 let how = c.map_or_else(|| "killed by a signal".to_string(), |c| format!("exit {c}"));
-                fails.push(format!("{obj}: {what} no longer builds it on the pin ({how})"));
+                let unmarked = if c == Some(BUILDER_REFUSED) { ", without the refusal marker" } else { "" };
+                fails.push(format!("{obj}: {what} no longer builds it on the pin ({how}{unmarked})"));
                 continue;
             }
         }
@@ -342,18 +477,29 @@ pub fn run(repo: &Path, only: Option<&str>) -> Verdict {
             lines.push(format!("{o}: not rebuilt (known-stale; {why})"));
         }
     }
-    if fails.is_empty() {
-        lines.push(format!(
-            "{} fresh object(s) rebuilt from source on the pin, all identical to the committed bytes{}",
-            todo.len(),
-            if only.is_some() { " (restricted by --module)" } else { "" }
-        ));
-        Verdict::Pass(lines)
-    } else {
+    verdict(lines, fails, refusals, todo.len(), only.is_some())
+}
+
+/// FAIL if anything failed (refusals are listed too), else REFUSE if any builder
+/// refused, else PASS.
+pub fn verdict(mut lines: Vec<String>, fails: Vec<String>, refusals: Vec<String>, n: usize, restricted: bool) -> Verdict {
+    if !fails.is_empty() {
         lines.push(format!("FAIL: {} problem(s):", fails.len()));
         lines.extend(fails.into_iter().map(|f| format!("  {f}")));
-        Verdict::Fail(lines)
+        if !refusals.is_empty() {
+            lines.push(format!("and {} object(s) not judged (refused):", refusals.len()));
+            lines.extend(refusals.into_iter().map(|f| format!("  {f}")));
+        }
+        return Verdict::Fail(lines);
     }
+    if !refusals.is_empty() {
+        return Verdict::Refused(format!("{} object(s) not judged: {}", refusals.len(), refusals.join("; ")));
+    }
+    lines.push(format!(
+        "{n} fresh object(s) rebuilt from source on the pin, all identical to the committed bytes{}",
+        if restricted { " (restricted by --module)" } else { "" }
+    ));
+    Verdict::Pass(lines)
 }
 
 /// Each rule must fire on a planted input and stay quiet on its control.
@@ -378,11 +524,24 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     ck("one appended byte is found at the old length", first_difference(&obj, &longer) == Some(obj.len()));
     ck("a truncated object is found at the new length", first_difference(&obj, &obj[..obj.len() - 1]) == Some(obj.len() - 1));
     ck("an empty rebuild fails", compare("x", &obj, &[]).is_some());
-    ck("builder exit 0 is a build", classify(Some(0)) == BuilderOutcome::Built);
-    ck("builder exit 3 is a refusal, not a pass", classify(Some(3)) == BuilderOutcome::Refused);
-    ck("builder exit 1 is a failure", classify(Some(1)) == BuilderOutcome::Failed(Some(1)));
-    ck("builder exit 2 (no recipe) is a failure", classify(Some(2)) == BuilderOutcome::Failed(Some(2)));
-    ck("a builder killed by a signal is a failure", classify(None) == BuilderOutcome::Failed(None));
+    ck("builder exit 0 is a build", classify(Some(0), false) == BuilderOutcome::Built);
+    ck("builder exit 3 with the marker is a refusal, not a pass", classify(Some(3), true) == BuilderOutcome::Refused);
+    ck("builder exit 3 WITHOUT the marker (a tool under set -e) is a failure", classify(Some(3), false) == BuilderOutcome::Failed(Some(3)));
+    ck("builder exit 1 is a failure, marker or not", classify(Some(1), true) == BuilderOutcome::Failed(Some(1)));
+    ck("builder exit 2 (no recipe) is a failure", classify(Some(2), false) == BuilderOutcome::Failed(Some(2)));
+    ck("a builder killed by a signal is a failure", classify(None, false) == BuilderOutcome::Failed(None));
+    let is_fail = |v: &Verdict| matches!(v, Verdict::Fail(_));
+    let is_refused = |v: &Verdict| matches!(v, Verdict::Refused(_));
+    ck("verdict: a failure and a refusal together is FAIL", is_fail(&verdict(vec![], vec!["f".into()], vec!["r".into()], 2, false)));
+    ck(
+        "verdict: the FAIL still lists the refusal",
+        matches!(verdict(vec![], vec!["f".into()], vec!["r-listed".into()], 2, false), Verdict::Fail(l) if l.iter().any(|x| x.contains("r-listed"))),
+    );
+    ck("verdict: only a refusal is REFUSE", is_refused(&verdict(vec![], vec![], vec!["r".into()], 2, false)));
+    ck("verdict: neither is PASS", matches!(verdict(vec![], vec![], vec![], 2, false), Verdict::Pass(_)));
+    ck("the scrubbed environment covers RUSTFLAGS, the wrappers, the target dir and RUSTUP_TOOLCHAIN",
+        ["RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER", "CARGO_BUILD_RUSTFLAGS", "CARGO_TARGET_DIR", "RUSTUP_TOOLCHAIN"]
+            .iter().all(|v| SCRUBBED_ENV.contains(v)));
 
     // In-place writes: bytes, or the same bytes rewritten (mtime only).
     let t0 = SystemTime::UNIX_EPOCH;
@@ -406,22 +565,56 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
         ..Entry::default()
     };
     let plain = Entry { path: "os/y.o".into(), ..Entry::default() };
+    // A ledger with every recipe crate fresh, plus one builder object.
+    let full = |extra: Vec<Entry>| -> Vec<Entry> {
+        let mut v: Vec<Entry> = CRATE_RECIPES.iter().map(|c| e(&format!("drivers/{c}/{c}-cm3.o"), false)).collect();
+        v.push(e("drivers/iso-core-fused-cm3.o", false));
+        v.extend(extra);
+        v
+    };
+    ck("control: every fresh crate object and a fresh builder object are planned", plan(&full(vec![]), None).is_ok_and(|p| p.len() == CRATE_RECIPES.len() + 1));
     ck(
-        "control: a fresh crate object and a fresh builder object are both planned",
-        plan(&[e("drivers/wdg-thin/wdg-thin-cm3.o", false), e("drivers/iso-core-fused-cm3.o", false)], None)
-            .is_ok_and(|p| p.len() == 2),
+        "a known-stale object listed NOT_REBUILDABLE is not rebuilt",
+        plan(&full(vec![e("drivers/gpio-thin/gpio-thin-cm3.o", true)]), None).is_ok_and(|p| p.len() == CRATE_RECIPES.len() + 1),
     );
-    ck("a known-stale object is not rebuilt", plan(&[e("drivers/gpio-thin/gpio-thin-cm3.o", true)], None).is_ok_and(|p| p.is_empty()));
-    ck("an entry with no freshness fields is not rebuilt", plan(&[plain], None).is_ok_and(|p| p.is_empty()));
+    ck(
+        "a known-stale object NOT listed NOT_REBUILDABLE FAILS (os-ts with stale lines added)",
+        plan(&full(vec![e("drivers/os-node/os-ts-cm3.o", true)]), None).is_err_and(|m| m.iter().any(|x| x.contains("os-ts-cm3.o") && x.contains("not an opt-out"))),
+    );
+    ck(
+        "a recipe crate whose object went known-stale FAILS the crate-set check",
+        fresh_crate_mismatch(&{
+            let mut v = full(vec![]);
+            v[0].stale_issue = Some("#1".into());
+            v[0].stale_expires = Some("2027-01-31".into());
+            v
+        })
+        .is_some(),
+    );
+    ck("control: the full crate set matches", fresh_crate_mismatch(&full(vec![])).is_none());
+    ck("an entry with no freshness fields is not rebuilt", plan(&full(vec![plain]), None).is_ok_and(|p| p.len() == CRATE_RECIPES.len() + 1));
     ck(
         "a fresh claim with no recipe FAILS (gpio-thin with its stale lines removed)",
-        plan(&[e("drivers/gpio-thin/gpio-thin-cm3.o", false)], None).is_err_and(|m| m[0].contains("no rebuild recipe")),
+        plan(&full(vec![e("drivers/gpio-thin/gpio-thin-cm3.o", false)]), None).is_err_and(|m| m.iter().any(|x| x.contains("no rebuild recipe"))),
     );
     ck(
         "--module restricts the plan to one object",
-        plan(&[e("drivers/wdg-thin/wdg-thin-cm3.o", false), e("drivers/iso-core-fused-cm3.o", false)], Some("drivers/wdg-thin/wdg-thin-cm3.o"))
-            .is_ok_and(|p| p.len() == 1),
+        plan(&full(vec![]), Some("drivers/wdg-thin/wdg-thin-cm3.o")).is_ok_and(|p| p.len() == 1),
     );
+    // In-tree target writes.
+    let tmp = std::env::temp_dir().join(format!("gale-object-rebuild-selftest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let deep = tmp.join("x-thin/target/wasm32-unknown-unknown/release");
+    if std::fs::create_dir_all(&deep).is_ok() && std::fs::write(deep.join("old.wasm"), b"x").is_ok() {
+        let later = SystemTime::now() + std::time::Duration::from_secs(3600);
+        ck("control: an in-tree target/ with no new file is not flagged", in_tree_target_writes(&tmp, later).is_empty());
+        ck("a file written into an in-tree target/ is flagged", in_tree_target_writes(&tmp, SystemTime::UNIX_EPOCH).len() == 1);
+        let _ = std::fs::write(tmp.join("x-thin/src.rs"), b"y");
+        ck("a new file outside target/ is not flagged", in_tree_target_writes(&tmp, SystemTime::UNIX_EPOCH).len() == 1);
+    } else {
+        ck("the in-tree target plant could not be written", false);
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
     ck(
         "a crate recipe passes the crate and redirects OUT",
         recipe("drivers/wdg-thin/wdg-thin-cm3.o")
@@ -446,7 +639,8 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     );
     match std::fs::read_to_string(repo.join(LEDGER)).map_err(|e| e.to_string()).and_then(|t| parse(&t)) {
         Ok(entries) => {
-            ck("the real ledger: every fresh claim has a recipe", plan(&entries, None).is_ok_and(|p| !p.is_empty()));
+            ck("the real ledger: every fresh claim has a recipe, every stale one a listed reason", plan(&entries, None).is_ok_and(|p| !p.is_empty()));
+            ck("the real ledger: CRATE_RECIPES is the fresh crate-adjacent set", fresh_crate_mismatch(&entries).is_none());
             ck(
                 "the real ledger: every NOT_REBUILDABLE object is known-stale",
                 NOT_REBUILDABLE.iter().all(|(o, _)| entries.iter().any(|e| e.path == *o && e.stale_issue.is_some())),

@@ -511,13 +511,108 @@ fn rebuild_that_touches_in_place_fails() {
     assert!(text.contains("in place"), "{text}");
 }
 
-/// Builder exit 3 (the pin does not resolve a tool) is REFUSE, never a pass.
+/// Builder exit 3 with the refusal marker (the pin does not resolve a tool) is
+/// REFUSE, never a pass.
 #[test]
 fn rebuild_refusal_is_refuse_not_pass() {
     let dir = clone("rebuild-refuse");
+    plant_builder(
+        &dir,
+        "cp \"$HERE/.planted.o\" \"$OUT/$1-cm3.o\"; echo synth >> \"$GALE_REBUILD_REFUSAL\"; exit 3",
+        Some(&wdg_bytes()),
+    );
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 3, "builder exit 3 with the marker must REFUSE (exit 3):\n{text}");
+    assert!(text.contains("could not resolve a pinned tool (synth)"), "{text}");
+}
+
+/// Exit 3 WITHOUT the marker is some tool under `set -e` exiting 3: FAIL.
+#[test]
+fn rebuild_unmarked_exit_3_fails() {
+    let dir = clone("rebuild-exit3");
     plant_builder(&dir, "cp \"$HERE/.planted.o\" \"$OUT/$1-cm3.o\"; exit 3", Some(&wdg_bytes()));
     let (rc, text) = rebuild_wdg(&dir);
-    assert_eq!(rc, 3, "builder exit 3 must REFUSE (exit 3):\n{text}");
+    assert_eq!(rc, 1, "an unmarked exit 3 must FAIL:\n{text}");
+    assert!(text.contains("without the refusal marker"), "{text}");
+}
+
+/// A builder that writes into an in-tree target/ dir (even with the right bytes
+/// in $OUT) is caught.
+#[test]
+fn rebuild_into_an_in_tree_target_dir_fails() {
+    let dir = clone("rebuild-target");
+    plant_builder(
+        &dir,
+        "mkdir -p \"$HERE/$1/target/wasm32-unknown-unknown/release\"; echo x > \"$HERE/$1/target/wasm32-unknown-unknown/release/core.wasm\"; cp \"$HERE/.planted.o\" \"$OUT/$1-cm3.o\"",
+        Some(&wdg_bytes()),
+    );
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 1, "an in-tree target/ write must FAIL:\n{text}");
+    assert!(text.contains("into a target/ dir under drivers/"), "{text}");
+}
+
+/// Every builder runs and every finding is reported: one crate fails, the other
+/// crates and the four builder objects refuse. FAIL, and the refusals are listed.
+#[test]
+fn rebuild_reports_failures_and_refusals_together() {
+    let dir = clone("rebuild-mixed");
+    plant_builder(
+        &dir,
+        "if [ \"$1\" = wdg-thin ]; then exit 1; fi; echo wac >> \"$GALE_REBUILD_REFUSAL\"; exit 3",
+        None,
+    );
+    for b in ["build-os-time.sh", "build-os-tl.sh", "build-os-ts.sh", "build-iso-core.sh"] {
+        std::fs::write(dir.join("drivers").join(b), "echo meld >> \"$GALE_REBUILD_REFUSAL\"; exit 3\n").expect("plant");
+    }
+    let (rc, text) = gate(&dir, "object-rebuild");
+    assert_eq!(rc, 1, "a failure among refusals must FAIL:\n{text}");
+    assert!(text.contains("wdg-thin-cm3.o: drivers/build-crate-object.sh wdg-thin no longer builds it"), "{text}");
+    assert!(text.contains("13 object(s) not judged (refused)"), "{text}");
+}
+
+/// --module on an object the ledger does not record as fresh: nothing to
+/// rebuild, so REFUSE rather than pass vacuously.
+#[test]
+fn rebuild_module_not_fresh_refuses() {
+    let dir = clone("rebuild-not-fresh");
+    for m in [STALE_OBJ, "drivers/no-such-object.o"] {
+        let (rc, text) = gate_args(&dir, &["object-rebuild", "--module", m]);
+        assert_eq!(rc, 3, "--module {m} must REFUSE:\n{text}");
+        assert!(text.contains("nothing to rebuild"), "{text}");
+    }
+}
+
+/// Two stale_ lines on an object that HAS a recipe (os-ts) are not a way out
+/// of its rebuild: both gates fail it.
+#[test]
+fn known_stale_with_a_recipe_fails() {
+    let dir = clone("stale-opt-out");
+    edit_entry(&dir, "drivers/os-node/os-ts-cm3.o", |l| {
+        Some(if l.starts_with("toolchain = ") {
+            format!("{l}\nstale_issue = \"#506\"\nstale_expires = \"2027-01-31\"")
+        } else {
+            l.to_string()
+        })
+    });
+    assert_fails_on(&dir, "object-freshness", "os-ts-cm3.o", "not an opt-out");
+    assert_fails_on(&dir, "object-rebuild", "os-ts-cm3.o", "not an opt-out");
+}
+
+/// A recipe crate whose object goes known-stale breaks build-crate-object.sh's
+/// promise that its crate list is the fresh crate-adjacent set.
+#[test]
+fn crate_list_must_equal_the_fresh_crate_objects() {
+    let dir = clone("crate-set");
+    edit_entry(&dir, WDG_OBJ, |l| {
+        Some(if l.starts_with("toolchain = ") {
+            format!("{l}\nstale_issue = \"#506\"\nstale_expires = \"2027-01-31\"")
+        } else {
+            l.to_string()
+        })
+    });
+    let (rc, text) = gate(&dir, "object-rebuild");
+    assert_eq!(rc, 1, "a crate-set drift must FAIL:\n{text}");
+    assert!(text.contains("is not the set of fresh crate-adjacent objects"), "{text}");
 }
 
 /// Any other non-zero exit is a FAIL, even with the right bytes in $OUT.
@@ -549,11 +644,31 @@ fn rebuild_crate_list_drift_fails() {
 
 /// The real wdg-thin builder reproduces the committed bytes.
 #[test]
-#[ignore = "needs varve + the pinned layer; run by the object-rebuild CI job"]
+#[ignore = "needs varve + the pinned layer; run by the object-freshness CI job"]
 fn real_rebuild_of_wdg_thin_passes() {
     let dir = clone("real-wdg");
     let (rc, text) = rebuild_wdg(&dir);
     assert_eq!(rc, 0, "the real wdg-thin rebuild must PASS:\n{text}");
+}
+
+/// A stale core wasm left in an in-tree target/ must not reach the output.
+/// build-reloc-cores.sh used to `find <crate>/target` for the core, and picked a
+/// pre-existing one up when cargo built elsewhere. Garbage there now changes
+/// nothing: iso-core still rebuilds byte-identical, and the plant is untouched.
+#[test]
+#[ignore = "needs varve + the pinned layer; run by the object-freshness CI job"]
+fn stale_in_tree_core_does_not_reach_the_output() {
+    let dir = clone("real-stale-core");
+    let rel = dir.join("drivers/hm-thin/target/wasm32-unknown-unknown/release");
+    std::fs::create_dir_all(&rel).expect("plant dir");
+    let planted = rel.join("gust_hm_thin.wasm");
+    std::fs::write(&planted, b"\0asm stale core").expect("plant wasm");
+    let ok = Command::new("touch").args(["-t", "202001010000"]).arg(&planted).status().expect("touch");
+    assert!(ok.success());
+    let before = std::fs::metadata(&planted).and_then(|m| m.modified()).expect("mtime");
+    let (rc, text) = gate_args(&dir, &["object-rebuild", "--module", "drivers/iso-core-fused-cm3.o"]);
+    assert_eq!(rc, 0, "iso-core must rebuild byte-identical despite the stale core:\n{text}");
+    assert_eq!(std::fs::metadata(&planted).and_then(|m| m.modified()).expect("mtime"), before, "the plant was touched");
 }
 
 /// The negative control for dropping the date rule: a code change to wdg-thin
@@ -561,7 +676,7 @@ fn real_rebuild_of_wdg_thin_passes() {
 /// record matches the tree; this is its stated blind spot) and passes;
 /// object-rebuild builds different bytes and fails.
 #[test]
-#[ignore = "needs varve + the pinned layer; run by the object-rebuild CI job"]
+#[ignore = "needs varve + the pinned layer; run by the object-freshness CI job"]
 fn rerecorded_without_rebuild_is_caught_by_the_rebuild() {
     let dir = clone("real-rerecord");
     let p = dir.join(WDG_SRC);
