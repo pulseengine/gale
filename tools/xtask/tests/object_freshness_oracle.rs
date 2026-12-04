@@ -1,4 +1,5 @@
-//! Planted-input oracle for the object-freshness and binary-ledger gates (gale#506).
+//! Planted-input oracle for the object-freshness, binary-ledger and
+//! object-rebuild gates (gale#506).
 //!
 //! Each test clones the repository (with the working tree's uncommitted diff
 //! applied), plants ONE bad input in the clone's working tree, and runs the
@@ -62,8 +63,13 @@ fn clone_with(name: &str, shallow: bool) -> PathBuf {
 }
 
 fn gate(dir: &Path, name: &str) -> (i32, String) {
+    gate_args(dir, &[name])
+}
+
+fn gate_args(dir: &Path, args: &[&str]) -> (i32, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_xtask"))
-        .args(["check", name])
+        .arg("check")
+        .args(args)
         .current_dir(dir)
         .output()
         .expect("xtask runs");
@@ -190,16 +196,15 @@ fn expired_ledger_entry_fails() {
     assert_fails_on(&dir, "object-freshness", "gpio-thin-cm3.o", "EXPIRED");
 }
 
-/// An input with no commit date must REFUSE, not be skipped. wdg-thin is a FRESH
-/// claim (recorded fresh at covalent 2026.11.7), so the date cross-check runs, and an
-/// untracked source file is added to its input dir. Skipping undated inputs
-/// (a `filter_map`) let the newest date come from the rest.
+/// An untracked file in a fresh claim's input dir is an input: a new source
+/// file changes the build before it is committed. (Under the date rule this
+/// REFUSED for want of a commit date; the digest sees it directly.)
 #[test]
-fn undated_input_of_a_fresh_claim_refuses() {
-    let dir = clone("undated-input");
+fn untracked_input_of_a_fresh_claim_fails() {
+    let dir = clone("untracked-input");
     strip_wdg_stale(&dir);
     std::fs::write(dir.join("drivers/wdg-thin/src/planted.rs"), "// untracked\n").expect("plant file");
-    assert_refuses(&dir, "object-freshness", "drivers/wdg-thin/src/planted.rs");
+    assert_fails(&dir, "object-freshness", "inputs changed");
 }
 
 /// A declared input that resolves to no file must REFUSE, naming it.
@@ -248,23 +253,36 @@ fn root_crate_edit_fails() {
     assert_fails_on(&dir, "object-freshness", "mpu-thin-cm3.o", "inputs changed");
 }
 
-/// The thin drivers' synth flags live only in RESULTS.md: a flag edit is an input change.
+/// A thin driver with no builder recipe (gpio-thin) keeps its synth flags only in
+/// RESULTS.md: a flag edit is an input change.
 #[test]
 fn results_md_flag_edit_fails() {
     let dir = clone("flags");
-    let p = dir.join("drivers/wdg-thin/RESULTS.md");
+    let p = dir.join("drivers/gpio-thin/RESULTS.md");
     let text = std::fs::read_to_string(&p).expect("RESULTS.md");
     assert!(text.contains("--all-exports --relocatable"), "the plant needs the flag text");
     std::fs::write(&p, text.replacen("--all-exports --relocatable", "--all-exports --relocatable --no-optimize", 1)).expect("edit");
-    assert_fails(&dir, "object-freshness", "inputs changed");
+    assert_fails_on(&dir, "object-freshness", "gpio-thin-cm3.o", "inputs changed");
 }
 
 /// The control for the one above: prose in RESULTS.md is not an input.
 #[test]
 fn results_md_prose_edit_passes() {
     let dir = clone("prose");
+    append(&dir, "drivers/gpio-thin/RESULTS.md", "\nA planted paragraph of prose.\n");
     append(&dir, "drivers/wdg-thin/RESULTS.md", "\nA planted paragraph of prose.\n");
     assert_passes(&dir, "object-freshness");
+}
+
+/// The ten crate-adjacent objects with a recipe are built by one script: an edit
+/// to it is an input change of every one of them.
+#[test]
+fn crate_builder_edit_fails() {
+    let dir = clone("crate-builder");
+    append(&dir, "drivers/build-crate-object.sh", "# planted\n");
+    for obj in ["wdg-thin-cm3.o", "mpu-thin-cm3.o", "dma-own-cm3.o"] {
+        assert_fails_on(&dir, "object-freshness", obj, "inputs changed");
+    }
 }
 
 /// rust-toolchain.toml beyond its channel.
@@ -294,22 +312,31 @@ fn unlisted_path_include_refuses() {
     assert_refuses(&dir, "object-freshness", "drivers/uart-thin/src/lib.rs");
 }
 
-/// A fresh claim with no rebuild behind it (gpio-thin's stale lines removed, nothing
-/// committed): the object predates its inputs, so the claim is contradicted.
-/// Fails if the date comparison is reversed.
+/// A fresh claim on an object nothing can rebuild (gpio-thin's stale lines
+/// removed): no recipe, so no rebuild can back the claim. Both gates fail it.
 #[test]
-fn unrebuilt_fresh_claim_fails() {
+fn fresh_claim_without_a_recipe_fails() {
     let dir = clone("fresh-claim");
     strip_stale(&dir, STALE_OBJ);
-    assert_fails_on(&dir, "object-freshness", "gpio-thin-cm3.o", "claims the object is fresh");
+    assert_fails_on(&dir, "object-freshness", "gpio-thin-cm3.o", "no recipe");
+    assert_fails_on(&dir, "object-rebuild", "gpio-thin-cm3.o", "no rebuild recipe");
 }
 
-/// The same fresh claim in a `--depth 1` clone, where git dates mean nothing.
+/// The same fresh claim in a `--depth 1` clone: the gate no longer reads git
+/// dates, so a shallow clone answers -- and still fails the claim.
 #[test]
-fn fresh_claim_in_shallow_clone_refuses() {
+fn fresh_claim_in_shallow_clone_still_fails() {
     let dir = clone_with("shallow", true);
     strip_stale(&dir, STALE_OBJ);
-    assert_refuses(&dir, "object-freshness", "shallow");
+    assert_fails_on(&dir, "object-freshness", "gpio-thin-cm3.o", "no recipe");
+}
+
+/// The control for the one above: an unchanged shallow clone passes. The date
+/// rule REFUSED here (exit 3), which is why CI needed fetch-depth: 0.
+#[test]
+fn shallow_clone_answers() {
+    let dir = clone_with("shallow-control", true);
+    assert_passes(&dir, "object-freshness");
 }
 
 /// Garbage whose hash was re-recorded matches its record; it is still not an object.
@@ -373,4 +400,181 @@ fn shared_builder_library_edit_fails() {
     for obj in ["os-time-cm3.o", "os-tl-cm3.o", "os-ts-cm3.o"] {
         assert_fails_on(&dir, "object-freshness", obj, "inputs changed");
     }
+}
+
+// ---- object-rebuild, with planted builders (gale#506, ci-rebuild). ----
+//
+// The plants replace drivers/build-crate-object.sh in the clone with a fake that
+// keeps its `--list` answer and, for the build, copies a PREPARED object into
+// $OUT (or somewhere else). No toolchain is needed, so these run wherever the
+// rest of the oracle runs. `--module` aims the gate at wdg-thin alone.
+
+const CRATES: &str = "dma-own hm-thin i2c-thin mpu-thin pwm-thin spi-thin switch-thin timer-thin uart-thin wdg-thin";
+
+/// Replace the crate builder in `dir` with `body` (bash, after `--list` is handled;
+/// `$HERE` is drivers/, `$1` the crate), and put `planted` at drivers/.planted.o.
+fn plant_builder(dir: &Path, body: &str, planted: Option<&[u8]>) {
+    let script = format!(
+        "#!/usr/bin/env bash\nset -euo pipefail\nHERE=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n\
+         if [ \"${{1:-}}\" = --list ]; then printf '%s\\n' {CRATES}; exit 0; fi\n{body}\n"
+    );
+    std::fs::write(dir.join("drivers/build-crate-object.sh"), script).expect("plant builder");
+    if let Some(b) = planted {
+        std::fs::write(dir.join("drivers/.planted.o"), b).expect("plant object");
+    }
+}
+
+fn rebuild_wdg(dir: &Path) -> (i32, String) {
+    gate_args(dir, &["object-rebuild", "--module", WDG_OBJ])
+}
+
+fn wdg_bytes() -> Vec<u8> {
+    std::fs::read(repo().join(WDG_OBJ)).expect("wdg-thin object")
+}
+
+/// The control: a builder that writes the committed bytes into $OUT passes.
+#[test]
+fn rebuild_control_identical_bytes_pass() {
+    let dir = clone("rebuild-control");
+    plant_builder(&dir, "cp \"$HERE/.planted.o\" \"$OUT/$1-cm3.o\"", Some(&wdg_bytes()));
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 0, "identical bytes must PASS:\n{text}");
+    assert!(text.contains("byte-identical"), "{text}");
+}
+
+#[test]
+fn rebuild_flipped_byte_fails_at_its_offset() {
+    let dir = clone("rebuild-flip");
+    let mut b = wdg_bytes();
+    assert!(b.len() > 0x100);
+    b[0x100] ^= 1;
+    plant_builder(&dir, "cp \"$HERE/.planted.o\" \"$OUT/$1-cm3.o\"", Some(&b));
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 1, "a flipped byte must FAIL:\n{text}");
+    assert!(text.contains("differs from the committed object at byte 0x100"), "{text}");
+}
+
+#[test]
+fn rebuild_appended_byte_fails_at_the_old_length() {
+    let dir = clone("rebuild-append");
+    let mut b = wdg_bytes();
+    let len = b.len();
+    b.push(0);
+    plant_builder(&dir, "cp \"$HERE/.planted.o\" \"$OUT/$1-cm3.o\"", Some(&b));
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 1, "an appended byte must FAIL:\n{text}");
+    assert!(text.contains(&format!("at byte {len:#x}")), "{text}");
+}
+
+#[test]
+fn rebuild_missing_byte_fails() {
+    let dir = clone("rebuild-truncate");
+    let b = wdg_bytes();
+    plant_builder(&dir, "cp \"$HERE/.planted.o\" \"$OUT/$1-cm3.o\"", Some(&b[..b.len() - 1]));
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 1, "a missing byte must FAIL:\n{text}");
+    assert!(text.contains(&format!("at byte {:#x}", b.len() - 1)), "{text}");
+}
+
+#[test]
+fn rebuild_that_writes_nothing_fails() {
+    let dir = clone("rebuild-nothing");
+    plant_builder(&dir, "exit 0", None);
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 1, "exit 0 with no object must FAIL:\n{text}");
+    assert!(text.contains("wrote no wdg-thin-cm3.o"), "{text}");
+}
+
+/// A builder that ignores $OUT and writes the committed object in place: the
+/// object it leaves is even the right bytes, so only the in-place check sees it.
+#[test]
+fn rebuild_that_writes_in_place_fails() {
+    let dir = clone("rebuild-in-place");
+    plant_builder(&dir, "cp \"$HERE/.planted.o\" \"$HERE/$1/$1-cm3.o\"", Some(&wdg_bytes()));
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 1, "an in-place write must FAIL:\n{text}");
+    assert!(text.contains("wrote the committed drivers/wdg-thin/wdg-thin-cm3.o in place"), "{text}");
+}
+
+/// The same, but it ALSO writes the right bytes to $OUT and only touches the
+/// committed file: the mtime is the only evidence.
+#[test]
+fn rebuild_that_touches_in_place_fails() {
+    let dir = clone("rebuild-touch");
+    plant_builder(
+        &dir,
+        "cp \"$HERE/.planted.o\" \"$OUT/$1-cm3.o\"; touch -t 203001010000 \"$HERE/$1/$1-cm3.o\"",
+        Some(&wdg_bytes()),
+    );
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 1, "an in-place touch must FAIL:\n{text}");
+    assert!(text.contains("in place"), "{text}");
+}
+
+/// Builder exit 3 (the pin does not resolve a tool) is REFUSE, never a pass.
+#[test]
+fn rebuild_refusal_is_refuse_not_pass() {
+    let dir = clone("rebuild-refuse");
+    plant_builder(&dir, "cp \"$HERE/.planted.o\" \"$OUT/$1-cm3.o\"; exit 3", Some(&wdg_bytes()));
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 3, "builder exit 3 must REFUSE (exit 3):\n{text}");
+}
+
+/// Any other non-zero exit is a FAIL, even with the right bytes in $OUT.
+#[test]
+fn rebuild_failure_exit_fails() {
+    let dir = clone("rebuild-exit1");
+    plant_builder(&dir, "cp \"$HERE/.planted.o\" \"$OUT/$1-cm3.o\"; exit 1", Some(&wdg_bytes()));
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 1, "builder exit 1 must FAIL:\n{text}");
+    assert!(text.contains("no longer builds it"), "{text}");
+}
+
+/// A builder whose crate list drifts from the gate's: FAIL, so a crate cannot
+/// be dropped from the script while the gate still believes it is rebuilt.
+#[test]
+fn rebuild_crate_list_drift_fails() {
+    let dir = clone("rebuild-list");
+    let p = dir.join("drivers/build-crate-object.sh");
+    let text = std::fs::read_to_string(&p).expect("builder");
+    assert!(text.contains(" wdg-thin\""), "the plant needs the CRATES line");
+    std::fs::write(&p, text.replacen(" wdg-thin\"", "\"", 1)).expect("edit");
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 1, "a crate-list drift must FAIL:\n{text}");
+    assert!(text.contains("--list says"), "{text}");
+}
+
+// ---- object-rebuild with the real toolchain. Needs varve and the pinned layer;
+// run by the object-rebuild CI job (`cargo test ... -- --ignored`), not skipped there.
+
+/// The real wdg-thin builder reproduces the committed bytes.
+#[test]
+#[ignore = "needs varve + the pinned layer; run by the object-rebuild CI job"]
+fn real_rebuild_of_wdg_thin_passes() {
+    let dir = clone("real-wdg");
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 0, "the real wdg-thin rebuild must PASS:\n{text}");
+}
+
+/// The negative control for dropping the date rule: a code change to wdg-thin
+/// with the record RE-TAKEN but no rebuild. object-freshness cannot see it (the
+/// record matches the tree; this is its stated blind spot) and passes;
+/// object-rebuild builds different bytes and fails.
+#[test]
+#[ignore = "needs varve + the pinned layer; run by the object-rebuild CI job"]
+fn rerecorded_without_rebuild_is_caught_by_the_rebuild() {
+    let dir = clone("real-rerecord");
+    let p = dir.join(WDG_SRC);
+    let src = std::fs::read_to_string(&p).expect("wdg-thin source");
+    std::fs::write(&p, format!("{src}\n#[no_mangle]\npub extern \"C\" fn planted_export(x: u32) -> u32 {{ x.wrapping_mul(2654435761) }}\n"))
+        .expect("edit source");
+    let out = Command::new(env!("CARGO_BIN_EXE_xtask")).arg("freshness-record").current_dir(&dir).output().expect("xtask runs");
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let mut lines = text.lines().skip_while(|l| *l != format!("path = \"{WDG_OBJ}\""));
+    let rec = lines.nth(2).expect("inputs_sha256 line").split("  #").next().expect("line").to_string();
+    edit_entry(&dir, WDG_OBJ, |l| Some(if l.starts_with("inputs_sha256 = ") { rec.clone() } else { l.to_string() }));
+    assert_passes(&dir, "object-freshness");
+    let (rc, text) = rebuild_wdg(&dir);
+    assert_eq!(rc, 1, "the rebuild must FAIL on the unrebuilt object:\n{text}");
+    assert!(text.contains("differs from the committed object"), "{text}");
 }
