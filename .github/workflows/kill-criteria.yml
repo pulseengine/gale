@@ -505,12 +505,10 @@ jobs:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","light"]') || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
+      # A shallow checkout is enough: object-freshness no longer reads git dates
+      # (its shallow-clone refusal is gone, gale#506), and the xtask tests pass in
+      # a --depth 1 clone (measured: 66 unit + 34 oracle, exit 0).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          # The xtask tests below include the object-freshness oracle, which clones
-          # this checkout; from a shallow checkout every clone is shallow and the
-          # gate REFUSES (exit 3) where the oracle expects its FAIL (exit 1).
-          fetch-depth: 0
       # Self-hosted `light` runners do not promise a preinstalled toolchain.
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
         with:
@@ -655,19 +653,55 @@ jobs:
         run: cargo xtask check pin-agreement
 
 
+  # One required job holds both halves of freshness: the record (object-freshness)
+  # and the rebuild (object-rebuild). The rebuild runs HERE, not in a job of its
+  # own, so it is required from the first merge with no branch-protection change:
+  # this job's name is the required context, and dropping the git-date rule from
+  # it must not leave the merge gate weaker (gale#506, owner decision 2026-12-04).
   object-freshness:
     name: "committed objects are not older than their sources"
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","rust-cpu"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 30
+    # 14 objects rebuilt from cold, each with its own private cargo target dir.
+    timeout-minutes: 75
     steps:
+      # Shallow is enough: the gate reads content, not git dates (gale#506).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0        # the fresh-claim cross-check compares git commit dates
       # Install the pinned toolchain rather than rely on rustup auto-installing it
       # on first use (rustup 1.29 warns that is deprecated for most commands).
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
         with:
           toolchain: 1.100.0
+          targets: wasm32-unknown-unknown
+
+      # The rebuild takes every tool from the varve pin. Same two steps as
+      # pin-agreement: the binary, then the layer.
+      - name: Install the pinned toolchain
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-connrefused --retry-delay 2 \
+               -o /tmp/varve-install.sh \
+               https://raw.githubusercontent.com/pulseengine/varve/main/install.sh
+          sh /tmp/varve-install.sh
+          echo "$HOME/.varve/bin" >> "$GITHUB_PATH"
+
+      - name: Lay down the pinned layer
+        run: |
+          set -euo pipefail
+          varve install
+          varve inspect --json > /dev/null
+
+      # build-iso-core.sh reads the object it built with nm and size (its seam
+      # set and SRAM checks) and runs check-data-overlap.py; neither builds it.
+      - name: Install arm binutils and check python3
+        run: |
+          set -euo pipefail
+          if ! command -v arm-none-eabi-nm >/dev/null || ! command -v arm-none-eabi-size >/dev/null; then
+            sudo apt-get update -qq -o APT::Update::Error-Mode=any
+            sudo apt-get install -y -qq binutils-arm-none-eabi
+          fi
+          arm-none-eabi-nm --version >/dev/null
+          arm-none-eabi-size --version >/dev/null
+          python3 --version
 
       # Four objects went stale for 5-7 weeks unnoticed (gale#334): nothing
       # rebuilds a committed object when its sources change. The first version
@@ -676,6 +710,11 @@ jobs:
       # garbage committed as wdg-thin-cm3.o read `ok`. It is now a content
       # check against the sha256 / inputs_sha256 / toolchain recorded in
       # binaries.toml, and a known-stale entry names an issue and an expiry.
+      # A fresh claim is backed by the object-rebuild steps below, which rebuild
+      # the object and compare bytes; the git-date cross-check that used to
+      # stand in for it could not pass a byte-identical rebuild (gale#506, owner
+      # decision 2026-12-04). This job's name is a required context, so it keeps
+      # its old wording.
       #
       # The Python twin (check-object-freshness.py) is retired here rather than
       # kept in the gale#368 shadow comparison: it implemented the date
@@ -688,6 +727,24 @@ jobs:
 
       - name: Every committed object matches its recorded hash, inputs and toolchain
         run: cargo xtask check object-freshness
+
+      # The evidence behind every fresh claim: each object binaries.toml records
+      # as fresh is rebuilt by its builder into a scratch dir and must equal the
+      # committed bytes. A builder that writes a committed file in place, or into
+      # an in-tree target/, FAILS; one that cannot resolve a pinned tool REFUSES.
+      - name: Negative control — byte, in-place, in-tree target, refusal and stale opt-out plants
+        run: cargo xtask check object-rebuild --self-test
+
+      # The oracle's toolchain-dependent half: the real wdg-thin rebuild passes; a
+      # record re-taken after a code change without a rebuild passes
+      # object-freshness and fails the rebuild; a stale core in an in-tree target/
+      # does not reach iso-core. Ignored where varve is absent; run here.
+      - name: Planted inputs that need the pinned toolchain
+        run: cargo test --locked --manifest-path tools/xtask/Cargo.toml --test object_freshness_oracle -- --ignored
+
+      - name: Every fresh object is rebuilt on the pin and equals the committed bytes
+        run: cargo xtask check object-rebuild
+
 
   # gale#294 put 19 contexts on main; gale#340 was one of them quietly acquiring
   # the shape where it can never report. Nothing was watching that invariant --
