@@ -332,3 +332,45 @@ fn garbage_with_rerecorded_hash_fails() {
     assert_fails(&dir, "object-freshness", "not a relocatable object");
     assert_fails(&dir, "binary-ledger", "not a relocatable object");
 }
+
+// ---- The os-node objects, recorded fresh after the builder repair (gale#506). ----
+
+const OS_TIME_OBJ: &str = "drivers/os-node/os-time-cm3.o";
+const OS_TL_OBJ: &str = "drivers/os-node/os-tl-cm3.o";
+
+/// One flipped byte in a rebuilt object no longer matches its record. The byte
+/// lies past the ELF header (inside .text when this was written), so the planted
+/// object still reads as a relocatable ARM ELF: only the hash can catch it.
+#[test]
+fn one_byte_change_to_rebuilt_os_node_fails() {
+    let dir = clone("os-node-byte");
+    let p = dir.join(OS_TIME_OBJ);
+    let mut bytes = std::fs::read(&p).expect("os-time object");
+    let at = 0x200;
+    assert!(bytes.len() > at, "the plant needs a byte at {at:#x}");
+    bytes[at] ^= 0x01;
+    std::fs::write(&p, bytes).expect("plant byte");
+    assert_fails_on(&dir, "object-freshness", "os-time-cm3.o", "bytes hash to");
+    assert_fails_on(&dir, "binary-ledger", "os-time-cm3.o", "sha256");
+}
+
+/// A recorded inputs digest that does not match the tree: the record is stale.
+#[test]
+fn stale_inputs_digest_for_os_node_fails() {
+    let dir = clone("os-node-inputs");
+    edit_entry(&dir, OS_TL_OBJ, |l| {
+        Some(if l.starts_with("inputs_sha256") { format!("inputs_sha256 = \"{}\"", "0".repeat(64)) } else { l.to_string() })
+    });
+    assert_fails_on(&dir, "object-freshness", "os-tl-cm3.o", "inputs changed");
+}
+
+/// The three builders source one shared script; an edit to it is an input change
+/// of every object they build.
+#[test]
+fn shared_builder_library_edit_fails() {
+    let dir = clone("os-node-lib");
+    append(&dir, "drivers/lib-os-node.sh", "# planted\n");
+    for obj in ["os-time-cm3.o", "os-tl-cm3.o", "os-ts-cm3.o"] {
+        assert_fails_on(&dir, "object-freshness", obj, "inputs changed");
+    }
+}
