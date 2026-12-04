@@ -41,14 +41,15 @@
 # (.strtab). .text, .rel.text, all non-LOCAL and undefined symbols and every other section are
 # identical, so the loaded code is the same.
 # They carry no stale_ lines and read `recorded-fresh (not rebuilt)`: the gate trusts the
-# record and cross-checks it against git dates, it does not rebuild. 8 remain known-stale,
+# record and cross-checks it against git dates, it does not rebuild. 10 remain known-stale,
 # each with its reason in a comment: breadth and os-{time,tl,ts} (no builder can produce them
-# on either pin; #506), and adc/can/dac/gpio-thin (rebuilt but held back by synth#1746).
+# on either pin; #506), adc/can/dac/gpio-thin (rebuilt but held back by synth#1746), and
+# iso-core-fused and mpu-thin (inputs moved by an unreached plain/src module, gale#573).
 # Their records were re-taken at the 2026.11.7 pin and the current inputs; the bytes are the
 # old ones. Clearing one = rebuild it, re-validate, replace its four freshness lines with the
 # freshness-record output, and drop its two stale_ lines.
 #
-# DEADLINE: the 8 expire 2027-01-31. From 2027-02-01 UTC this required check FAILS EVERY PR
+# DEADLINE: the 10 expire 2027-01-31. From 2027-02-01 UTC this required check FAILS EVERY PR
 # until they are rebuilt and re-validated on silicon, or the date is re-decided here.
 # The gate prints a ::warning:: from 21 days before the earliest expiry.
 
@@ -160,8 +161,14 @@ regenerate = "drivers/i2c-thin/RESULTS.md"
 [[binary]]
 path = "drivers/iso-core-fused-cm3.o"
 sha256 = "b2e5236f4e1c7f8989fbe539526bbf6a5dc2faa7c41cf7008be575644730a075"
-inputs_sha256 = "298683ded631d6287e95342dfd953696402bb01727086e2f51b12a023a9b5d21"
+inputs_sha256 = "15b0f47c3c218ff4ec05aff97933148048215e2feeff99d80683051cb4bbdb8e"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
+# gale#573 added plain/src/failsafe_io.rs, a module of the root gale crate that this
+# object's crate reaches but never calls, so its recorded inputs moved while its bytes
+# are those of the previous inputs. Not rebuilt in that change (the CI rebuild lane owns
+# object rebuilds); comes off when the object is rebuilt on the current inputs.
+stale_issue = "#573"
+stale_expires = "2027-01-31"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
 why = "switch+hm+mpu fused into one object; linked into gust_iso, whose Renode gate runs it."
@@ -187,8 +194,14 @@ regenerate = "drivers/build-dissolve-gustos.sh"
 [[binary]]
 path = "drivers/mpu-thin/mpu-thin-cm3.o"
 sha256 = "9a61394c3144dc7d7c2d62ba6fa50202969abd4d59734b227b6953f3376cc450"
-inputs_sha256 = "9b87cc84d6fce1e44cbe4d0897048ffe8077257ecd75bc0f0d957d6d9277b8d6"
+inputs_sha256 = "01004285cba6b125b7606878c5da8add48ef2321f1dfe5073d454d43f7152365"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
+# gale#573 added plain/src/failsafe_io.rs, a module of the root gale crate that this
+# object's crate reaches but never calls, so its recorded inputs moved while its bytes
+# are those of the previous inputs. Not rebuilt in that change (the CI rebuild lane owns
+# object rebuilds); comes off when the object is rebuilt on the current inputs.
+stale_issue = "#573"
+stale_expires = "2027-01-31"
 kind = "synth-object"
 consumer = "drivers/check-driver-components.py"
 needle = "root.glob(\"*-thin\")"
