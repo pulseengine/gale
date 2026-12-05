@@ -47,3 +47,11 @@ nothing to enforce with.
 And the qemu result is not evidence about Renode, nor the reverse: three platforms,
 three behaviours — qemu enforces, Renode does not, silicon enforces. Only naming the
 platform makes any of these results reproducible.
+
+**Scope of "Renode does not" (added 2026-12-05).** The Renode results above are for
+**privileged** accesses: Renode ignores `MPU_CTRL.PRIVDEFENA`, so a privileged access
+that matches no enabled region gets the default map and lands. For **unprivileged**
+accesses Renode does deny. `gust_two_tenant` relies on that: its tenant A runs with
+`CONTROL.nPRIV=1`, and its escape faults on Renode (CI job `gust-renode`) with regions
+programmed and lands without them. So: Renode is usable for unprivileged containment
+only, and is never evidence about silicon.

@@ -3,6 +3,8 @@
 # Checked by `cargo xtask check platform-decl`. Owner decision 2026-12-01: bare
 # metal (ARMv7-M MPU, unprivileged tenants) declares fault-containment, not
 # authority-containment.
+# What the matched pair shows today: one unprivileged tenant (A) whose escape
+# toward B faults; B itself is not run as a tenant (see `mechanism`).
 
 schema = 1
 port = "baremetal"
@@ -16,7 +18,7 @@ timing_note = "silicon measurements only; an emulator's cycle counts are not dev
 
 [protection]
 level = "fault-containment"
-mechanism = "ARMv7-M PMSAv7 MPU programmed by the verified partition switch; tenants run unprivileged"
+mechanism = "ARMv7-M PMSAv7 MPU programmed by the verified partition switch; the tenant runs unprivileged (CONTROL.nPRIV=1). In the matched pair (gust_two_tenant) only tenant A is entered unprivileged; tenant B is never entered, only read back. Unprivileged tenants in general are REQ-OS-UNPRIV-001, still open"
 granularity = "an MPU region: a power of two of at least 32 bytes, aligned to its size"
 scope = "every region the partition switch programs for the running tenant; default-map access denied to unprivileged code"
 privilege_separation = true

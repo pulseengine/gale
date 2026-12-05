@@ -154,9 +154,9 @@ src/*.rs          Verus-annotated Rust (39 modules, single source of truth)
 ### Formal verification (via Bazel + Nix, CI-gated on source changes):
 
 - **Verus (SMT/Z3):** 805 verified by Z3 (0 errors). That figure counts 72 vacuous proof fns, and 135 functions are `external_body` (assumed): all of ipc, net_buf, pm, mmu and usage, plus helpers in poll, sched and the hardware seams (gale#509).
-- **Rocq:** 10 fully-proven abstract invariant modules (0 Admitted): 9 over Z-valued math for the Zephyr primitives, plus `executor_proofs.v` — an N-bitmask model of the gust executor proving no-lost-wakeups (see below). NOT connected to the Rust code — proofs reason about hand-written mathematical models, not the rocq-of-rust translation. The scheduler model has proofs for its ready queue and still contains admits. Poll and thread lifecycle remain `Admitted` stubs.
+- **Rocq:** 10 fully-proven abstract invariant modules (0 Admitted): 9 over Z-valued math for the Zephyr primitives, plus `executor_proofs.v` — an N-bitmask model of the gust executor proving no-lost-wakeups (see below). NOT connected to the Rust code — proofs reason about hand-written mathematical models, not the rocq-of-rust translation. The scheduler model has proofs for its ready queue and still contains admits. Poll and thread lifecycle remain `Admitted` stubs. The proof-completeness gate pins those 64 admits (it fails if the count changes); it does not refuse them.
 - **Lean 4:** mathematical proofs — RMA bound, priority ceiling protocol, priority queue ordering. Pure scheduling theory, not implementation proofs.
-- **Kani BMC:** bounded model checking harnesses at the repo root and in `ffi/`, run by the Formal Verification workflow. The 67 harnesses under `drivers/` run in no CI workflow (gale#509).
+- **Kani BMC:** bounded model checking harnesses at the repo root and in `ffi/`, run by the Formal Verification workflow. The driver crates' harnesses (101 across 14 crates, measured 2026-11-20 by `cargo xtask check kani-coverage`) run in the required job "Kani BMC (driver crates)"; the main job's name still says "185 harnesses", a stale count kept because it is a required context.
 
 ### Executor no-lost-wakeups: one property, three independent tracks
 
