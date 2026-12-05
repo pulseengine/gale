@@ -2,6 +2,9 @@ property set Gust_Target_Props is
   Base           : aadlinteger applies to (memory, device);
   Length         : aadlinteger applies to (memory);
   Present        : aadlboolean applies to (device);
+  -- MPU region count (MPU_TYPE.DREGION); 0 when the part has no MPU. Read by
+  -- gust-target-gen (emit_rs.rs). Used by every target model, undeclared until 2026-12-05.
+  Dregion        : aadlinteger applies to (device);
   -- Imported from targets/reference (vendor-derived, cross-checked): the model carries
   -- its base for completeness, but no driver claims it, so it gets an address constant
   -- (target::periph::NAME) and NO gust:hal capability until a driver models it fully.
