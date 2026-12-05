@@ -1,6 +1,6 @@
 # gale + gust in the browser
 
-**One wasm module (~3.3 KB)** running two things, clearly separated, both the *same code*
+**One wasm module (4,969 B; `build.sh` on rustc 1.100.0, 2026-12-05)** running two things, clearly separated, both the *same code*
 that targets the Cortex-M3:
 
 1. **gale verified components** — the actual formally-verified decision functions

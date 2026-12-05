@@ -1,9 +1,10 @@
 # gust-posix: the POSIX host port (library-OS mode)
 
 The hosted port of gust, step 4 of `docs/architecture/three-modes-two-axes.md`.
-Targeted: Linux (x86-64, aarch64) and macOS (arm64). Run so far on arm64 macOS
-only; the Linux runs are CI jobs (workflow gust-hosted) that have not reported
-yet, so Linux is targeted, not supported. One process, one thread, `mprotect`.
+Runs on Linux (x86-64, aarch64) and macOS (arm64). The Linux legs of CI workflow
+gust-hosted are green on main (ecbb9df8, 2026-12-04) and on PRs. The macOS leg
+runs too, though GitHub's hosted macOS arm64 pool has cancelled it before start for
+capacity. One process, one thread, `mprotect`.
 
 | Module | What it does |
 |---|---|
