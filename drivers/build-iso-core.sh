@@ -90,7 +90,9 @@ echo ""
 echo "== 3. GATE: data segments must be DISJOINT (gale#266) =="
 # This is the gate that could not exist while the only fitting build was the one
 # that failed it. check-data-overlap.py exits 5 on any overlapping pair.
-python3 "$HERE/check-data-overlap.py" "$T/iso.fused.wasm" || exit 5
+# check-data-overlap.py calls `wasm-tools` by name: give it the pinned one, not
+# whatever PATH has (the self-hosted runner has none, gale#580).
+PATH="$(dirname "$WT"):$PATH" python3 "$HERE/check-data-overlap.py" "$T/iso.fused.wasm" || exit 5
 
 echo ""
 echo "== 4. loom optimize -> synth compile --target cortex-m3 =="
