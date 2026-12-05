@@ -79,6 +79,10 @@ echo "== 2. meld fuse --memory shared --pack-rebase --share-stack =="
 "$MELD" fuse "$T/hm-thin.comp.wasm" "$T/mpu-thin.comp.wasm" "$T/switch-thin.comp.wasm" \
   --memory shared --pack-rebase --share-stack -o "$T/iso.fused.wasm" 2>"$T/meld.err" \
   || { echo "  FAILED:"; sed 's/^/    /' "$T/meld.err" | head -20; exit 1; }
+for f in hm-thin mpu-thin switch-thin; do
+  if command -v sha256sum >/dev/null; then sha256sum "$T/$f.comp.wasm"; else shasum -a 256 "$T/$f.comp.wasm"; fi | awk -v n="$f" '{print "  sha256 " n ".comp.wasm: " $1}'
+done
+if command -v sha256sum >/dev/null; then sha256sum "$T/iso.fused.wasm"; else shasum -a 256 "$T/iso.fused.wasm"; fi | awk '{print "  sha256 iso.fused.wasm: " $1}'
 pages="$("$WT" print "$T/iso.fused.wasm" 2>/dev/null | grep -oE '\(memory \(;0;\) [0-9]+' | grep -oE '[0-9]+$' | head -1)"
 printf '  fused core: %s B, declared arena %s page(s)\n' "$(wc -c <"$T/iso.fused.wasm" | tr -d ' ')" "${pages:-?}"
 
@@ -92,6 +96,7 @@ echo ""
 echo "== 4. loom optimize -> synth compile --target cortex-m3 =="
 "$LOOM" optimize "$T/iso.fused.wasm" --passes inline --attestation false -o "$T/iso.loom.wasm" >/dev/null 2>&1 \
   || { echo "  loom FAILED"; exit 1; }
+if command -v sha256sum >/dev/null; then sha256sum "$T/iso.loom.wasm"; else shasum -a 256 "$T/iso.loom.wasm"; fi | awk '{print "  sha256 iso.loom.wasm: " $1}'
 "$SYNTH" compile "$T/iso.loom.wasm" --target cortex-m3 --all-exports --relocatable \
   --native-pointer-abi -o "$OBJ" 2>"$T/synth.err" \
   || { echo "  FAILED:"; sed 's/^/    /' "$T/synth.err" | head -20; exit 1; }
