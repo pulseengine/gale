@@ -6,7 +6,12 @@ struct NoAlloc;
 unsafe impl GlobalAlloc for NoAlloc { unsafe fn alloc(&self,_:Layout)->*mut u8{core::ptr::null_mut()} unsafe fn dealloc(&self,_:*mut u8,_:Layout){} }
 #[global_allocator] static A: NoAlloc = NoAlloc;
 
-wit_bindgen::generate!({ world: "gust:os/time-provider@0.1.0", path: ["../../wit/hal", "../../wit/os"], generate_all });
+// disable_run_ctors_once_workaround: this crate has no constructors
+// (`__wasm_call_ctors` is empty), so the guard only added a linear-memory load and
+// store at every export entry (gale#516). Those memory ops are why loom 1.5.1
+// reverted inlining deadline/elapsed into the os-time and os-tl nodes, leaving
+// u64-argument calls that synth 0.90.0 declines (synth#929, #1785). gale#506.
+wit_bindgen::generate!({ world: "gust:os/time-provider@0.1.0", path: ["../../wit/hal", "../../wit/os"], generate_all, disable_run_ctors_once_workaround: true });
 use crate::gust::hal::mmio::read32;
 use exports::gust::os::time::Guest;
 

@@ -23,7 +23,12 @@
 # premise is broken, and --share-stack must come off.
 #
 # Exit: 0 = built and gated; 1 = a stage failed; 2 = the seam set is wrong;
+#       3 = the varve pin does not resolve a tool;
 #       5 = data segments overlap (the gale#266 defect, now a HARD gate).
+#
+# OUT (default: this directory) is where the object is written. The default
+# REGENERATES the committed object in place; `cargo xtask check object-rebuild`
+# always sets OUT to a scratch directory and fails if a committed object moves.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -32,26 +37,31 @@ OBJ="$OUT/iso-core-fused-cm3.o"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 
-# Pins, not whatever is on PATH — a footprint measured with a different toolchain
-# is not comparable to the numbers recorded in the RESULTS.md files.
-MELD="${MELD:-$HOME/pe-toolchain/meld-0.48.0/meld}"; [ -x "$MELD" ] || MELD="meld"
-SYNTH="${SYNTH:-$HOME/pe-toolchain/synth-0.57.0/synth}"; [ -x "$SYNTH" ] || SYNTH="synth"
-LOOM="${LOOM:-loom}"
+# Tools come from the varve pin ONLY: no PATH fallback and no per-tool override.
+# The old defaults ($HOME/pe-toolchain/meld-0.48.0, synth-0.57.0, then whatever
+# `meld`/`synth`/`loom` PATH held) built an object that binaries.toml does not
+# record against the pin, and `cargo xtask check object-rebuild` compares this
+# script's output with the committed bytes. Exit 3 = the pin does not resolve a
+# tool (the gate reads that as REFUSE, not as a failed build).
+REPO="$(cd "$HERE/.." && pwd)"
+pinned() {
+  local out
+  if ! out="$(cd "$REPO" && varve which "$1" 2>/dev/null)" || [ -z "$out" ]; then
+    echo "FATAL: the varve pin does not resolve '$1' (no PATH fallback)" >&2
+    # Exit 3 alone is not a refusal to object-rebuild: under set -e any tool that
+    # exits 3 would read the same. The gate names a marker file; writing it is
+    # what makes this exit a REFUSE.
+    [ -z "${GALE_REBUILD_REFUSAL:-}" ] || printf '%s\n' "$1" >> "$GALE_REBUILD_REFUSAL"
+    exit 3
+  fi
+  printf '%s\n' "${out%%$'\n'*}"
+}
+WT="$(pinned wasm-tools)"
+MELD="$(pinned meld)"
+LOOM="$(pinned loom)"
+SYNTH="$(pinned synth)"
 
-# The version is pinned in TWO places — this default and MELD_VERSION in
-# .github/workflows/gustos-dissolve.yml — and they DID drift: the local default
-# moved to 0.48.0 while CI still installed 0.41.3, so CI fell through to a meld
-# with no --pack-rebase and failed deep inside the fuse with "unexpected
-# argument". Check up front instead of discovering it there.
-meld_ver="$("$MELD" --version 2>/dev/null | awk '{print $2}')"
-case "$meld_ver" in
-  0.4[89].*|0.[5-9][0-9].*|[1-9].*) : ;;
-  *) echo "FATAL: meld $meld_ver is too old — this build needs >= 0.48.0 for" >&2
-     echo "       --pack-rebase / --share-stack. Set \$MELD, or bump MELD_VERSION" >&2
-     echo "       in .github/workflows/gustos-dissolve.yml if this is CI." >&2
-     exit 1 ;;
-esac
-
+# arm binutils only INSPECT the object (seam set, SRAM); they do not build it.
 NM="${NM:-arm-none-eabi-nm}"
 SIZE="${SIZE:-arm-none-eabi-size}"
 
@@ -61,14 +71,19 @@ printf 'tools: meld %s / loom %s / synth %s\n\n' \
   "$("$SYNTH" --version 2>/dev/null | awk '{print $2}')"
 
 echo "== 1. relocatable cores + components (--emit-relocs, __heap_base, 1-page arena) =="
-OUT="$T" bash "$HERE/build-reloc-cores.sh" hm-thin mpu-thin switch-thin
+# From $HERE: build-reloc-cores.sh takes crate directories relative to the cwd.
+( cd "$HERE" && OUT="$T" WASM_TOOLS="$WT" bash "$HERE/build-reloc-cores.sh" hm-thin mpu-thin switch-thin )
 
 echo ""
 echo "== 2. meld fuse --memory shared --pack-rebase --share-stack =="
 "$MELD" fuse "$T/hm-thin.comp.wasm" "$T/mpu-thin.comp.wasm" "$T/switch-thin.comp.wasm" \
   --memory shared --pack-rebase --share-stack -o "$T/iso.fused.wasm" 2>"$T/meld.err" \
   || { echo "  FAILED:"; sed 's/^/    /' "$T/meld.err" | head -20; exit 1; }
-pages="$(wasm-tools print "$T/iso.fused.wasm" 2>/dev/null | grep -oE '\(memory \(;0;\) [0-9]+' | grep -oE '[0-9]+$' | head -1)"
+for f in hm-thin mpu-thin switch-thin; do
+  if command -v sha256sum >/dev/null; then sha256sum "$T/$f.comp.wasm"; else shasum -a 256 "$T/$f.comp.wasm"; fi | awk -v n="$f" '{print "  sha256 " n ".comp.wasm: " $1}'
+done
+if command -v sha256sum >/dev/null; then sha256sum "$T/iso.fused.wasm"; else shasum -a 256 "$T/iso.fused.wasm"; fi | awk '{print "  sha256 iso.fused.wasm: " $1}'
+pages="$("$WT" print "$T/iso.fused.wasm" 2>/dev/null | grep -oE '\(memory \(;0;\) [0-9]+' | grep -oE '[0-9]+$' | head -1)"
 printf '  fused core: %s B, declared arena %s page(s)\n' "$(wc -c <"$T/iso.fused.wasm" | tr -d ' ')" "${pages:-?}"
 
 echo ""
@@ -81,6 +96,7 @@ echo ""
 echo "== 4. loom optimize -> synth compile --target cortex-m3 =="
 "$LOOM" optimize "$T/iso.fused.wasm" --passes inline --attestation false -o "$T/iso.loom.wasm" >/dev/null 2>&1 \
   || { echo "  loom FAILED"; exit 1; }
+if command -v sha256sum >/dev/null; then sha256sum "$T/iso.loom.wasm"; else shasum -a 256 "$T/iso.loom.wasm"; fi | awk '{print "  sha256 iso.loom.wasm: " $1}'
 "$SYNTH" compile "$T/iso.loom.wasm" --target cortex-m3 --all-exports --relocatable \
   --native-pointer-abi -o "$OBJ" 2>"$T/synth.err" \
   || { echo "  FAILED:"; sed 's/^/    /' "$T/synth.err" | head -20; exit 1; }

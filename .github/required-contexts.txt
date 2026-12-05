@@ -29,3 +29,5 @@ a Rocq proof that is merely STATED cannot pass as proven
 no proof fn proves nothing, and no new contract is assumed
 the honesty doc states the measured trusted base (gale#467)
 axiom audit reads the compiled objects (Rocq + Lean)
+the two-tenant verdict words agree between the image and os/gust-verdict
+the post-deploy trusted-base check can tell a wrong SHA apart

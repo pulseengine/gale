@@ -67,11 +67,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Install nightly Rust + rust-src
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs nightly-2026-09-17 (nightly-branch SHA)
-        with:
-          toolchain: nightly-2026-09-17
-          components: rust-src
+      # Installed, not made the default: dtolnay/rust-toolchain runs `rustup default`,
+      # which left shared self-hosted runners on a nightly without clippy (smithy#384).
+      # Every cargo call below names +nightly-2026-09-17 explicitly.
+      - name: Install nightly Rust with rust-src (not the default)
+        run: rustup toolchain install nightly-2026-09-17 --profile minimal --component rust-src --no-self-update
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
