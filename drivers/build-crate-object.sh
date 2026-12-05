@@ -82,6 +82,10 @@ echo "== cargo build $CRATE (wasm32, release, --locked)"
     cargo build --locked --release --target wasm32-unknown-unknown --quiet --config "$REMAP_CFG" )
 [ -f "$CORE" ] || { echo "FATAL: cargo wrote no $CORE" >&2; exit 1; }
 digest "$CORE" cargo-wasm
+# The cargo wasm itself, base64 on one line, so a CI transcript carries the
+# exact bytes for a cross-host diff (a few KB per crate; printed only when the
+# gate shows the transcript, i.e. on failure).
+echo "  wasm-b64 cargo-wasm: $(base64 < "$CORE" | tr -d '\n')"
 
 # component new -> meld fuse --memory shared: the recipe of the three isolation
 # cores when each is dissolved on its own (their RESULTS.md "Reproduce" blocks).
