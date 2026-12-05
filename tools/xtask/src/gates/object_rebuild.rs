@@ -468,7 +468,13 @@ pub fn run(repo: &Path, only: Option<&str>) -> Verdict {
         };
         match compare(obj, &committed, &rebuilt) {
             None => lines.push(format!("{obj}: rebuilt, byte-identical ({} B, sha256 {})", rebuilt.len(), crate::sha256::hex(&rebuilt))),
-            Some(f) => fails.push(f),
+            Some(f) => {
+                // The rebuilt bytes, base64 on one line: a differing rebuild on CI
+                // hands over its exact object (gale#580: the reference host is CI's
+                // Linux x64, and a developer Mac cannot produce those bytes).
+                println!("rebuilt-b64 {obj} sha256 {}: {}", crate::sha256::hex(&rebuilt), base64(&rebuilt));
+                fails.push(f)
+            }
         }
     }
     let _ = std::fs::remove_dir_all(&out);
@@ -653,5 +659,32 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
         Verdict::Fail(lines)
     } else {
         Verdict::Pass(lines)
+    }
+}
+
+/// Standard base64 (RFC 4648, with padding), so a CI transcript can carry a
+/// rebuilt object's exact bytes. No dependency: the lockfile stays as it is.
+pub fn base64(bytes: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for c in bytes.chunks(3) {
+        let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+        s.push(A[(n >> 18) as usize & 63] as char);
+        s.push(A[(n >> 12) as usize & 63] as char);
+        s.push(if c.len() > 1 { A[(n >> 6) as usize & 63] as char } else { '=' });
+        s.push(if c.len() > 2 { A[n as usize & 63] as char } else { '=' });
+    }
+    s
+}
+
+#[cfg(test)]
+mod base64_tests {
+    use super::base64;
+    #[test]
+    fn rfc4648_vectors() {
+        for (i, o) in [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foob", "Zm9vYg=="), ("fooba", "Zm9vYmE="), ("foobar", "Zm9vYmFy")] {
+            assert_eq!(base64(i.as_bytes()), o, "base64({i:?})");
+        }
+        assert_eq!(base64(&[0xff, 0xfe, 0x00]), "//4A");
     }
 }
