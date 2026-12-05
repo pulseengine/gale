@@ -13,47 +13,18 @@
 # SIGSEGV vs SIGBUS): x86-64 Linux, aarch64 Linux, arm64 macOS. Every step is a
 # `cargo xtask` command; no verdict logic lives in this file.
 #
-# Not a required context (adding it is the owner's call), so the path filter is
-# allowed: tools/check-required-contexts.py rejects path filters only on
-# workflows that produce required contexts.
+# The two Linux legs are required contexts (owner decision 135d76, 2026-12-05),
+# so this workflow has no path filter and runs on merge_group too: a required
+# context must report on every PR and in the queue. macOS stays advisory.
 
 name: gust hosted
 
 on:
   push:
     branches: [main]
-    paths:
-      - "ports/host/**"
-      - "os/gust-hosted/**"
-      - "os/gust-verdict/**"
-      - "tools/xtask/**"
-      # The runner builds the root gale crate, whose lib is plain/src: the switch
-      # under test is plain/src/mpu_switch.rs (src/ is its verified source).
-      - "plain/src/**"
-      - "src/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".cargo/config.toml"
-      # The bare-metal image the hosted runner mirrors.
-      - "os/gust/src/bin/gust_two_tenant.rs"
-      - ".github/workflows/gust-hosted.yml"
   pull_request:
     branches: [main]
-    paths:
-      - "ports/host/**"
-      - "os/gust-hosted/**"
-      - "os/gust-verdict/**"
-      - "tools/xtask/**"
-      # The runner builds the root gale crate, whose lib is plain/src: the switch
-      # under test is plain/src/mpu_switch.rs (src/ is its verified source).
-      - "plain/src/**"
-      - "src/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".cargo/config.toml"
-      # The bare-metal image the hosted runner mirrors.
-      - "os/gust/src/bin/gust_two_tenant.rs"
-      - ".github/workflows/gust-hosted.yml"
+  merge_group:
 
 permissions:
   contents: read
