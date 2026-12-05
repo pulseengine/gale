@@ -70,10 +70,18 @@ LIB="$(printf 'gust_%s' "$CRATE" | tr '-' '_')"
 CORE="$T/target/wasm32-unknown-unknown/release/$LIB.wasm"
 OBJ="$CRATE-cm3.o"
 
+# Each intermediate's sha256 goes to the transcript, so a rebuild that differs
+# across hosts names the stage where it diverged (gale#580: Linux x64 vs macOS).
+digest() {
+  if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi \
+    | awk -v n="$2" '{print "  sha256 " n ": " $1}'
+}
+
 echo "== cargo build $CRATE (wasm32, release, --locked)"
 ( cd "$HERE/$CRATE" && CARGO_TARGET_DIR="$T/target" \
     cargo build --locked --release --target wasm32-unknown-unknown --quiet --config "$REMAP_CFG" )
 [ -f "$CORE" ] || { echo "FATAL: cargo wrote no $CORE" >&2; exit 1; }
+digest "$CORE" cargo-wasm
 
 # component new -> meld fuse --memory shared: the recipe of the three isolation
 # cores when each is dissolved on its own (their RESULTS.md "Reproduce" blocks).
@@ -81,11 +89,13 @@ component_fuse() {
   echo "== wasm-tools component new; meld fuse --memory shared"
   "$WT" component new "$CORE" -o "$T/comp.wasm"
   "$MELD" fuse "$T/comp.wasm" --memory shared -o "$T/fused.wasm"
+  digest "$T/fused.wasm" fused-wasm
   INLINE_IN="$T/fused.wasm"
 }
 inline() {
   echo "== loom optimize --passes inline"
   "$LOOM" optimize "$1" --passes inline --attestation false -o "$T/loom.wasm"
+  digest "$T/loom.wasm" loom-wasm
 }
 
 case "$CRATE" in
