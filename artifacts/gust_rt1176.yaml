@@ -1,0 +1,92 @@
+# RT1176 target and drivers (gale#572, seam gale-jess/rt1176-imu-iolink, option
+# gust-thin-generated, decided by the gale owner 2026-12-05). PR 1 scope: the
+# target model with two-source address provenance, lpspi-thin and lpuart-thin
+# with Kani. M7 only. Board facts come from a third, board-level source (a
+# flight-stack board port; the pinned Zephyr fork has no 6X-RT devicetree).
+artifacts:
+  - id: REQ-TARGET-RT1176-001
+    type: sw-req
+    title: "The RT1176 CM7 is a target model whose every peripheral and memory address rests on two pinned sources"
+    status: implemented
+    release: v0.11.0
+    description: "targets/rt1176.aadl SHALL model the RT1176 Cortex-M7 side (ITCM in the generator's flash slot, DTCM in its sram slot, OCRAM1/OCRAM2 declared, the MPU, LPSPI1..6 and LPUART6 as driver-claimed devices, the other LPUARTs address-only) and SHALL be generated like the STM32 models (targets/generated/gust_target_rt1176.rs, memory-rt1176.x, world-rt1176.wit). Every base SHALL equal BOTH targets/reference/rt1176.peripherals.tsv, imported from the vendor SVD for the CM7 core (pinned by commit, sha256 1a07f224ffc5eff2d4eb0d4227f1349c53368dcc710ea86c7ec002aed650c7bc, repo and path in the table header), AND targets/reference/rt1176.dts.tsv, imported from the SoC devicetree of the pinned fork (pulseengine/zephyr@9550d256a582f4a19bc5bee650310b29a606c64b, four dtsi files, each sha256-recorded). Both tables are written by `cargo xtask import-rt1176` (Rust; no new Python), which refuses when the two sources disagree on a base a gale driver uses. At import: 192 SVD peripherals with a non-zero base, 116 labelled devicetree nodes, 72 names in both agree, 1 disagrees (IOMUXC_LPSR_GPR: SVD 0x40C0C000, devicetree 0x40C08000), which the model may not carry. BOARD FACTS: the pinned fork has no devicetree for the 6X-RT, so targets/reference/rt1176.board.tsv comes from a THIRD, board-level source, also written by import-rt1176: a flight-stack board port, pinned by commit with three files (blob and sha256 of each in the table header). CAVEAT: a port, not the schematic, and not observed on the unit. From it, with all 3 board revisions of the port required to agree: IMU domain 2 is on LPSPI2; its chip select is GPIO3_IO24 (pad GPIO_AD_25), a GPIO and not an LPSPI PCS; DRDY GPIO2_IO07 (GPIO_EMC_B1_39); sensor power enable GPIO1_IO22 (GPIO_EMC_B1_22); the IO link (the port's IO-processor serial) is LPUART6, TX pad GPIO_EMC_B1_40, RX pad GPIO_EMC_B1_41. The IMU part differs by revision and is not recorded. The model carries these as devices Imu2 (on LPSPI2), Imu2_Cs, Imu2_Drdy, Imu2_Power (GPIO instance and pin) and Io_Link (on LPUART6); gust-target-gen --board-reference and the target-reference gate hold them to the table. Pads are in the table only. OPEN, not settled by any source used: the LPUART6 clock root and the MPU region count. Kill-criterion: a modelled base that differs from either source, or a peripheral modelled although the sources disagree on it, passes `cargo xtask check target-reference`."
+    tags: [gust, target-model, rt1176, reference, provenance]
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+      - type: refines
+        target: REQ-TARGET-MODEL-001
+
+  - id: VER-TARGET-RT1176-001
+    type: sw-verification
+    title: "target-reference holds the RT1176 model to the vendor SVD and the devicetree (planted: shifted LPUART6, missing LPSPI row, missing table)"
+    status: implemented
+    release: v0.11.0
+    description: "`cargo xtask check target-reference` compares every RT1176 device base with rt1176.peripherals.tsv (the vendor SVD) as for the STM32 parts, and additionally, for a SoC that has a <stem>.dts.tsv: a device a driver claims must be in the devicetree table at the model's base; an address-only device the devicetree names must agree with it; a peripheral the import recorded as disputed may not be modelled; every memory must equal the devicetree region of the same name in base and size. Both tables are sha256-recorded in targets/reference/SHA256SUMS like the STM32 tables. `cargo xtask check rt1176-repl` closes the last hop: every peripheral and TCM in os/gust/renode-test/rt1176.repl equals its generated constant. PLANTED inputs, run and shown failing in --self-test: (target-reference) a board bus device (Imu2) off the peripheral its board row names; the model's LPUART6 at 0x40094000; LPUART6 shifted in the devicetree table only; the LPSPI2 row missing from the SVD table; the LPSPI2 row missing from the devicetree table; no rt1176.peripherals.tsv for the RT1176 model; ITCM length differing from the devicetree; a disputed peripheral modelled address-only; (rt1176-repl) lpspi2 and lpuart6 shifted, an instance the target claims dropped from the platform, an unexplained entry, a moved NVIC. Importer unit tests plant an LPUART6 shift in one source, a used peripheral missing from one source, board revisions disagreeing on the IMU chip select, a pad comment naming another GPIO, and the IO-processor serial on another UART; each refuses the import. Generator unit tests plant a moved CS GPIO, the IMU bus off LPSPI2 and a missing GPIO row. Run live on the real tree (2026-12-08): the model's LPUART6 at 0x40094000 fails target-reference against BOTH the SVD table and the devicetree table; the model's CS at GPIO3_IO25 makes regen.sh fail (`board GPIOs ... != board reference`). SCOPE: bases, memory sizes and board GPIO numbers only; offsets, IRQ numbers, FIFO depths and pads are not compared with the model; the sources are trusted (a row wrong in both SoC sources passes, and the board facts rest on the one board port). Kill-criterion: any planted input above passes."
+    tags: [gust, target-model, rt1176, reference, gate, verification]
+    links:
+      - type: verifies
+        target: REQ-TARGET-RT1176-001
+      - type: related-to
+        target: VER-TARGET-REFERENCE-001
+
+  - id: REQ-DRV-LPSPI-001
+    type: sw-req
+    title: "The RT1176 LPSPI is a verified thin-seam driver with a FIFO-aware transfer FSM (lpspi-thin)"
+    status: implemented
+    release: v0.11.0
+    description: "drivers/lpspi-thin SHALL be a component (world gust:lpspi/lpspi-driver, in the crate: import gust:hal/mmio, export gust:lpspi/lpspi; a package beside gust:hal so the published seam and the committed objects built from it are untouched) whose TCR and CCR words are pure bit arithmetic and whose transfer FSM decides from one FSR read how many bytes to push to the TX FIFO and pop from the RX FIFO, keeping bytes in flight at most the FIFO depth (16, the devicetree's fifo size) so the RX FIFO cannot overflow whatever the FSR says. Polled and non-blocking: no export waits on a status bit. Instance-agnostic (base is an argument). The burst takes a chip-select mode, HwPcs(0..=3) or External: on the 6X-RT the IMU chip select is a GPIO, so its bus uses External, whose command words carry CONT = CONTC = 0 and PCS = 0 and never request a held hardware chip select; the embedder drives the GPIO around the burst. (No TCR value stops the LPSPI toggling its internal PCS0; that PCS0 has no pad is the embedder's pin-mux fact.) With HwPcs, the 13-byte burst (address byte + 12 data bytes) is one chip-select assertion via CONT = 1 / CONTC = 0 then CONT = 0. FIFO-watermark (interrupt) mode is not in PR 1; the polled burst read is the baseline. Kill-criterion: a Kani harness in drivers/lpspi-thin fails."
+    tags: [gust, driver, spi, lpspi, rt1176, thin-seam, kani]
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+      - type: refines
+        target: REQ-DRV-SPI-001
+      - type: satisfies
+        target: REQ-DRV-COMPONENT-001
+
+  - id: VER-DRV-LPSPI-001
+    type: sw-verification
+    title: "lpspi-thin — Kani 11/11: TCR/CCR fields, External CS never holds a PCS, one-CS 13-byte HwPcs burst, exclusive bus, in-flight <= FIFO depth, total step (planted: FIFO bound off by one, External encoder with CONT)"
+    status: implemented
+    release: v0.11.0
+    description: "cargo kani in drivers/lpspi-thin, run 2026-12-08 on the host: 11 successfully verified harnesses, 0 failures, 11 total. Kani proves the pure config and FSM functions; mmio is stubbed, so this is evidence about neither register effects nor the silicon. Harnesses: TCR fields never overlap or overflow, FRAMESZ = bits - 1, PCS <= 3, out of range is the fault value; CCR fields round-trip; External chip select: for every mode and prescale neither burst command word sets CONT or CONTC, both select PCS0, nothing is held across a frame, the same through the scalar ABI, and a cs value that is no mode faults; HwPcs: a 13-byte burst is one chip-select assertion under the CONT/CONTC abstraction taken from the SVD's enumerated-value descriptions (control: without CONT, 13); begin while Active is BusBusy and the packed ABI returns the fault value; one step from any valid state and any FSR keeps in flight <= 16, pops <= RXCOUNT, pushes <= TX room, drops the remaining count by exactly push + pop and by >= 1 whenever progress is possible, Complete iff the last byte popped; the step is total; a 13-byte run under arbitrary FSR answers ends with exactly 13 pushed and 13 popped (cover satisfied); the packed state round-trips. PLANTED (#[kani::should_panic], each shown failing on its intended assertion): planted_fifo_bound_off_by_one_is_caught (depth 17 breaks in flight <= 16) and planted_external_cs_with_cont_is_caught (an External encoder that sets CONT). MUTANT, run: depth - left -> depth + 1 - left in plan_with makes the one-step harness FAIL on the in-flight bound; the 13-byte run harness does not catch it (13 bytes cannot reach 17 in flight). Kill-criterion: any harness fails, or a planted harness stops panicking."
+    tags: [gust, lpspi, kani, verification]
+    links:
+      - type: verifies
+        target: REQ-DRV-LPSPI-001
+
+  - id: VER-DRV-LPSPI-002
+    type: sw-verification
+    title: "lpspi-thin register-effect gate on a RAM-mapped LPSPI window of the RT1176 platform (not built in PR 1)"
+    status: proposed
+    release: v0.11.0
+    description: "PLANNED, not built: a gust bin linking the dissolved lpspi-thin writes TCR/CCR on a RAM-mapped LPSPI window at a generated base, the robot reads them back via sysbus, and a second ELF built with a wrong mode must fail the same robot (the planted input). Not built in PR 1 because it needs a committed dissolved object (object_freshness requires it to equal CI's Linux build, and the plan prefers not committing one in PR 1). (The IMU's instance is now known from the board port: LPSPI2, chip select on a GPIO.) Note: Renode 1.17.0's IMXRT_LPSPI model reads PARAM 0x202 (a 4-word FIFO) where the SVD gives 0x40404 (16), so a FIFO-depth test against the model would not be faithful. What exists: os/gust/renode-test/rt1176.repl (the M7 part of jess's rt1176-dualcore.repl plus LPSPI1..6 and LPUART6), address-checked by `cargo xtask check rt1176-repl`. When built, the gate is evidence about what the driver writes, not about Renode's LPSPI model or the board. Kill-criterion: the wrong-mode ELF passes the robot."
+    tags: [gust, lpspi, renode, verification]
+    links:
+      - type: verifies
+        target: REQ-DRV-LPSPI-001
+
+  - id: REQ-DRV-LPUART-001
+    type: sw-req
+    title: "The RT1176 LPUART is a verified thin-seam driver with an exact-only baud divisor and a non-blocking transmit (lpuart-thin)"
+    status: implemented
+    release: v0.11.0
+    description: "drivers/lpuart-thin SHALL be a component (world gust:lpuart/lpuart-driver, in the crate: import gust:hal/mmio, export gust:lpuart/lpuart). It SHALL pick OSR and SBR so that baud = clk / ((OSR + 1) * SBR) holds exactly, with OSR in 7..=31 (no BOTHEDGE needed, per the SVD's OSR descriptions) and SBR in 1..=8191, and SHALL reject an inexact request as a fault without writing a register, never rounding. BAUD and FIFO SHALL be written only while CTRL has TE = RE = 0, and DATA only once TE = 1. Transmit SHALL be non-blocking: tx-budget returns how many bytes fit the TX FIFO (depth 4, the SVD's FIFO reset value) without waiting. Receive errors rank overrun, framing, noise, then data. The LPUART6 clock root is not settled by the pinned sources, so the clock is the caller's argument; 1.5 Mbaud on the wire is not claimed. Kill-criterion: a Kani harness in drivers/lpuart-thin fails."
+    tags: [gust, driver, uart, lpuart, rt1176, thin-seam, kani]
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+      - type: satisfies
+        target: REQ-DRV-COMPONENT-001
+
+  - id: VER-DRV-LPUART-001
+    type: sw-verification
+    title: "lpuart-thin — Kani 9/9: exact baud or fault (every clock at 1.5 Mbaud, every baud at 24 MHz), TE/RE-gated init, budget within FIFO room, 12-byte frame once in order, RX priority (planted: 1.5 Mbaud at 80 MHz, DATA with TE clear)"
+    status: implemented
+    release: v0.11.0
+    description: "cargo kani in drivers/lpuart-thin, run 2026-12-08 on the host: 9 successfully verified harnesses, 0 failures, 9 total (152 s). Kani proves the pure config, gating and budget functions; mmio is stubbed. Harnesses: at 1.5 Mbaud for every u32 clock, and from 24 MHz for every u32 baud, baud_fields returns only exact pairs with OSR in 7..=31 and SBR in 1..=8191 and faults only when no such pair exists; 1.5 Mbaud from 24 MHz is OSR 15, SBR 1 (arithmetic only; LPUART6's clock root is open); init writes BAUD and FIFO only while TE = RE = 0 and enables last, with no DATA write; tx_budget never exceeds the FIFO room or the frame's remainder and is non-zero when both allow; a 12-byte frame under any TXCOUNT sequence goes out in index order, each byte once (cover satisfied); RX priority. NOT PROVEN: exactness for an arbitrary (clock, baud) pair; with both symbolic CBMC did not finish in 14 minutes, and sbr_for alone with all three inputs symbolic did not finish in 12; both harnesses were removed rather than left to time out. PLANTED (#[kani::should_panic], each shown failing on its intended check): planted_1500000_from_80mhz_is_rejected (unwrap of the fault) and planted_data_write_with_te_clear_is_caught (may_write(DATA, ctrl)). Kill-criterion: any harness fails, or a planted harness stops panicking."
+    tags: [gust, lpuart, kani, verification]
+    links:
+      - type: verifies
+        target: REQ-DRV-LPUART-001
