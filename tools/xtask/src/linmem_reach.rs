@@ -13,6 +13,25 @@
 //! 1. `llvm-objdump -d` of the image (the rustup llvm-tools of the pinned
 //!    toolchain, or `$LLVM_OBJDUMP`, or `--objdump`). Functions are the
 //!    transcript's `<sym>:` labels, keyed by address (local names repeat).
+//!
+//!    The verdict depends on objdump's DECODE MODE. objdump decides code vs
+//!    data from the ARM mapping symbols: `$t` (Thumb code) and `$d` (data)
+//!    switch the mode, and it stays switched until the next one. synth's
+//!    relocatable objects carry no mapping symbols, so in an image where synth
+//!    code follows a `$d` (a Rust function's literal pool) with no `$t` in
+//!    between, every synth function is shown as `.word` data: no function, no
+//!    r11 access, and a vacuous PASS (seen on a cortex-m7 cascade image: 8
+//!    functions decoded where the ELF has 42 FUNC symbols). So the gate:
+//!    - FORCES the mode: it disassembles a temporary copy made by
+//!      `llvm-objcopy --add-symbol '$t.lrN=<section>:<offset>,local'` (same
+//!      llvm-tools; `$LLVM_OBJCOPY` overrides) at every Thumb FUNC symbol start
+//!      (value bit 0 set; the bit stripped). Existing `$d` symbols are kept, so
+//!      literal pools after them stay data. No llvm-objcopy: REFUSED;
+//!    - CHECKS the result against a denominator (see `coverage`): every FUNC
+//!      symbol in an executable section must have an instruction decoded at its
+//!      start, and at most half of its sized range may show as data or
+//!      `<unknown>`; otherwise REFUSED, naming the symbols. An image with no
+//!      FUNC symbol at all (stripped) is REFUSED. The counts are printed.
 //! 2. Roots: the ELF entry, every `.vector_table` word that is a function
 //!    address (r11 NOT SET by the image there), `--root SYM` (not set), and
 //!    every function whose address appears as a data word in an allocated
@@ -52,6 +71,9 @@
 //!   in allocated sections and register constants, not addresses computed any
 //!   other way. The count of reachable indirect calls is printed;
 //! - callees are assumed to preserve r11 (AAPCS callee-saved);
+//! - code that has no FUNC symbol is outside the decode-coverage denominator;
+//!   a synth literal pool (no `$d` either) is decoded as instructions, which can
+//!   add spurious edges or forget constants but not hide a whole function;
 //! - nothing at run time: a BACKED verdict says the window exists and is the
 //!   right size in the image, not that it holds the wasm data segment's
 //!   initial bytes.
@@ -86,6 +108,21 @@ pub struct Image {
     pub objects: Vec<(String, u32, u32)>,
     /// Every named symbol's value, for `--root`.
     pub symbols: BTreeMap<String, u32>,
+    /// FUNC symbols in executable sections: the decode-coverage denominator.
+    pub funcs: Vec<FuncSym>,
+}
+
+/// One STT_FUNC symbol in an executable section.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FuncSym {
+    pub name: String,
+    /// Start address, Thumb bit cleared.
+    pub addr: u32,
+    pub size: u32,
+    /// The symbol value had bit 0 set.
+    pub thumb: bool,
+    pub section: String,
+    pub section_addr: u32,
 }
 
 fn u16_at(b: &[u8], o: usize) -> Result<u64, String> {
@@ -117,12 +154,16 @@ pub fn read_image(b: &[u8]) -> Result<Image, String> {
     let str_off = u32_at(b, sh(shstrndx) + 16)? as usize;
     let mut img = Image { entry: Some(u32_at(b, 24)? as u32), ..Default::default() };
     let mut ram_idx = BTreeSet::new();
+    let mut exec: BTreeMap<usize, (String, u32)> = BTreeMap::new();
     for i in 0..shnum {
         let name = cstr(b, str_off + u32_at(b, sh(i))? as usize)?;
         let (kind, flags, addr) = (u32_at(b, sh(i) + 4)?, u32_at(b, sh(i) + 8)?, u32_at(b, sh(i) + 12)?);
         let (off, size) = (u32_at(b, sh(i) + 16)? as usize, u32_at(b, sh(i) + 20)? as usize);
         if flags & SHF_ALLOC == 0 || size == 0 {
             continue;
+        }
+        if flags & SHF_EXECINSTR != 0 {
+            exec.insert(i, (name.clone(), addr as u32));
         }
         if flags & SHF_WRITE != 0 || kind == SHT_NOBITS {
             img.ram.push((name.clone(), addr as u32, (addr as usize + size) as u32));
@@ -159,6 +200,18 @@ pub fn read_image(b: &[u8]) -> Result<Image, String> {
                 continue;
             }
             img.symbols.insert(name.clone(), value);
+            if info & 0xf == 2 {
+                if let Some((section, section_addr)) = exec.get(&shndx) {
+                    img.funcs.push(FuncSym {
+                        name: name.clone(),
+                        addr: value & !1,
+                        size: sz,
+                        thumb: value & 1 == 1,
+                        section: section.clone(),
+                        section_addr: *section_addr,
+                    });
+                }
+            }
             if info & 0xf == 1 && sz > 0 && ram_idx.contains(&shndx) {
                 img.objects.push((name, value, value.wrapping_add(sz)));
             }
@@ -184,11 +237,21 @@ pub struct Func {
     pub insns: Vec<Insn>,
 }
 
+/// A parsed disassembly.
+#[derive(Debug, Default, Clone)]
+pub struct Transcript {
+    pub funcs: Vec<Func>,
+    /// `.word` values by address (literal pools).
+    pub words: BTreeMap<u32, u32>,
+    /// Every line: (address, NOT code -- shown as `.word`/`.short`/`.byte` data or `<unknown>`).
+    pub lines: Vec<(u32, bool)>,
+}
+
 /// Parse `llvm-objdump -d` text: `<hex> <name>:` labels and `  addr: [raw\t]mnem\tops  @ comment`.
-/// Returns the functions and the `.word` data words by address.
-pub fn parse(text: &str) -> (Vec<Func>, BTreeMap<u32, u32>) {
+pub fn parse(text: &str) -> Transcript {
     let mut funcs: Vec<Func> = Vec::new();
     let mut words = BTreeMap::new();
+    let mut lines = Vec::new();
     for line in text.lines() {
         let t = line.trim_end();
         if !t.starts_with(' ') && !t.starts_with('\t') {
@@ -216,9 +279,14 @@ pub fn parse(text: &str) -> (Vec<Func>, BTreeMap<u32, u32>) {
             Some((m, o)) if fields.len() == 1 => (m.to_string(), o.trim().to_string()),
             _ => (first.to_string(), fields[1..].join(" ")),
         };
-        if mnem == ".word" {
-            if let Some(v) = parse_num(ops.trim()) {
-                words.insert(addr, v as u32);
+        // `<unknown>` is bytes the decoder could not read as code: not code either
+        let undecoded = mnem.starts_with('.') || mnem.starts_with("<unknown");
+        lines.push((addr, undecoded));
+        if undecoded {
+            if mnem == ".word" {
+                if let Some(v) = parse_num(ops.trim()) {
+                    words.insert(addr, v as u32);
+                }
             }
             continue;
         }
@@ -226,7 +294,75 @@ pub fn parse(text: &str) -> (Vec<Func>, BTreeMap<u32, u32>) {
             f.insns.push(Insn { addr, mnem, ops, comment });
         }
     }
-    (funcs, words)
+    lines.sort_unstable();
+    lines.dedup_by_key(|l| l.0);
+    Transcript { funcs, words, lines }
+}
+
+/// How much of the image's code the disassembler decoded as code.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Coverage {
+    /// FUNC symbols in executable sections, by unique start address.
+    pub func_syms: usize,
+    /// Of those, how many have an instruction decoded at their start.
+    pub decoded: usize,
+    /// Bytes inside sized FUNC ranges shown as instructions / as data.
+    pub insn_bytes: u64,
+    pub data_bytes: u64,
+    /// Symbols that break the rule, with the reason.
+    pub bad: Vec<String>,
+}
+
+/// The decode-coverage rule. llvm-objdump decides code vs data from the ARM
+/// mapping symbols ($t/$a code, $d data), and after a `$d` with no later `$t`
+/// it shows everything as `.word` -- an image whose synth objects carry no
+/// mapping symbols then has NO decoded synth function and no r11 access to
+/// find. So, per FUNC symbol in an executable section (unique start address):
+/// - an instruction must be decoded AT its start, and
+/// - at most half of its sized range may be shown as data.
+///
+/// Data inside a function otherwise is legitimate: a literal pool behind a
+/// `$d`, after the code that loads from it. A symbol breaking either clause is
+/// named and the gate REFUSES: missing evidence is not a clean result.
+pub fn coverage(img: &Image, lines: &[(u32, bool)]) -> Coverage {
+    let mut starts: BTreeMap<u32, (String, u32)> = BTreeMap::new();
+    for f in &img.funcs {
+        let e = starts.entry(f.addr).or_insert_with(|| (f.name.clone(), f.size));
+        e.1 = e.1.max(f.size);
+    }
+    let mut c = Coverage { func_syms: starts.len(), ..Default::default() };
+    for (&s, (name, size)) in &starts {
+        let i = lines.partition_point(|l| l.0 < s);
+        match lines.get(i) {
+            Some(&(a, false)) if a == s => c.decoded += 1,
+            Some(&(a, true)) if a == s => {
+                c.bad.push(format!("{name}@{s:#x}: its start decodes as data or <unknown>"));
+            }
+            _ => c.bad.push(format!("{name}@{s:#x}: nothing decoded at its start")),
+        }
+        if *size == 0 {
+            continue;
+        }
+        let end = s.saturating_add(*size);
+        let (mut code, mut data) = (0u64, 0u64);
+        let mut j = i;
+        while let Some(&(a, is_data)) = lines.get(j).filter(|l| l.0 < end) {
+            let next = lines.get(j + 1).map(|l| l.0.min(end)).unwrap_or(end);
+            let span = next.saturating_sub(a) as u64;
+            if is_data {
+                data += span;
+            } else {
+                code += span;
+            }
+            j += 1;
+        }
+        c.insn_bytes += code;
+        c.data_bytes += data;
+        if data * 2 > *size as u64 && !c.bad.iter().any(|b| b.starts_with(&format!("{name}@{s:#x}:"))) {
+            c.bad.push(format!("{name}@{s:#x}: {data} of {size} B decode as data"));
+        }
+    }
+    c
 }
 
 fn parse_num(s: &str) -> Option<i64> {
@@ -610,6 +746,8 @@ pub struct Report {
     pub indirect: Vec<(String, u32)>,
     /// Functions with linear-memory accesses that no root reaches: (name, addr, count).
     pub unreachable: Vec<(String, u32, usize)>,
+    /// Decode coverage (None when the image has no FUNC symbols -- transcript-only use).
+    pub coverage: Option<Coverage>,
 }
 
 impl Report {
@@ -618,9 +756,19 @@ impl Report {
     }
 }
 
-/// The analysis. Err = refuse (no functions, no root inside any function).
+/// The analysis. Err = refuse (a FUNC symbol not decoded as code, no functions,
+/// no root inside any function).
 pub fn analyze(text: &str, img: &Image, extra_roots: &[String]) -> Result<Report, String> {
-    let (funcs, words) = parse(text);
+    let Transcript { funcs, words, lines } = parse(text);
+    let cov = (!img.funcs.is_empty()).then(|| coverage(img, &lines));
+    if let Some(c) = cov.as_ref().filter(|c| !c.bad.is_empty()) {
+        return Err(format!(
+            "decode coverage: {} of {} FUNC symbol(s) not decoded as code (objdump shows them as data; a vacuous pass otherwise): {}",
+            c.bad.len(),
+            c.func_syms,
+            c.bad.join("; ")
+        ));
+    }
     let funcs: Vec<Func> = funcs.into_iter().filter(|f| !f.insns.is_empty()).collect();
     if funcs.is_empty() {
         return Err("the disassembly has no functions".into());
@@ -634,7 +782,7 @@ pub fn analyze(text: &str, img: &Image, extra_roots: &[String]) -> Result<Report
 
     // roots
     let mut entry: Vec<BTreeSet<Base>> = vec![BTreeSet::new(); funcs.len()];
-    let mut report = Report { functions: funcs.len(), ..Default::default() };
+    let mut report = Report { functions: funcs.len(), coverage: cov, ..Default::default() };
     let seed = |k: usize, b: Base, report: &mut Report, entry: &mut Vec<BTreeSet<Base>>| {
         // one "not set" base per function: the reasons differ, the verdict does not
         if matches!(b, Base::NotSet(_)) && entry[k].iter().any(|e| matches!(e, Base::NotSet(_))) {
@@ -739,6 +887,12 @@ pub fn analyze(text: &str, img: &Image, extra_roots: &[String]) -> Result<Report
 
 pub fn print(r: &Report) {
     println!("linmem-reach: {} functions, {} reachable from {} root(s)", r.functions, r.reachable, r.roots.len());
+    if let Some(c) = &r.coverage {
+        println!(
+            "linmem-reach: decode coverage: {} of {} FUNC start(s) decoded as code; inside sized FUNC ranges {} B as instructions, {} B as data (literal pools)",
+            c.decoded, c.func_syms, c.insn_bytes, c.data_bytes
+        );
+    }
     for (name, b) in &r.roots {
         println!("  root {name}: {b:?}");
     }
@@ -807,8 +961,51 @@ pub fn disassemble(od: &Path, elf: &Path) -> Result<String, String> {
     }
 }
 
+/// `llvm-objcopy` next to the disassembler (same llvm-tools), or `$LLVM_OBJCOPY`.
+fn objcopy_path(objdump: &Path) -> Result<PathBuf, String> {
+    if let Some(p) = std::env::var_os("LLVM_OBJCOPY") {
+        return Ok(PathBuf::from(p));
+    }
+    let p = objdump.with_file_name("llvm-objcopy");
+    if p.exists() {
+        Ok(p)
+    } else {
+        Err(format!("no llvm-objcopy next to {} (needed to force Thumb decode at every FUNC start); set LLVM_OBJCOPY", objdump.display()))
+    }
+}
+
+/// A temporary copy of `elf` with a `$t` mapping symbol at every Thumb FUNC
+/// start, so objdump decodes each function as Thumb code even behind a `$d`
+/// that no `$t` follows. Existing `$d` symbols are kept: literal pools stay data.
+pub fn with_thumb_marks(objcopy: &Path, elf: &Path, img: &Image) -> Result<PathBuf, String> {
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let out = std::env::temp_dir().join(format!("linmem-reach-{}-{stamp}.elf", std::process::id()));
+    let mut cmd = Command::new(objcopy);
+    let mut seen = BTreeSet::new();
+    for f in img.funcs.iter().filter(|f| f.thumb) {
+        if seen.insert(f.addr) {
+            let n = seen.len();
+            cmd.arg("--add-symbol").arg(format!("$t.lr{n}={}:{:#x},local", f.section, f.addr - f.section_addr));
+        }
+    }
+    match cmd.arg(elf).arg(&out).output() {
+        Ok(o) if o.status.success() => Ok(out),
+        Ok(o) => {
+            let _ = std::fs::remove_file(&out);
+            Err(format!("{} exited {}: {}", objcopy.display(), o.status, String::from_utf8_lossy(&o.stderr).trim()))
+        }
+        Err(e) => Err(format!("cannot run {}: {e}", objcopy.display())),
+    }
+}
+
 /// Judge one linked image. 0 pass, 1 an unbacked reachable access, 3 refused.
 pub fn check(elf: &Path, roots: &[String], objdump: Option<&Path>) -> i32 {
+    check_with(elf, roots, objdump, true)
+}
+
+/// `check`, with the Thumb-mark injection optional (off only in the self-test,
+/// to show the refusal it prevents).
+fn check_with(elf: &Path, roots: &[String], objdump: Option<&Path>, inject: bool) -> i32 {
     let bytes = match std::fs::read(elf) {
         Ok(b) => b,
         Err(e) => {
@@ -830,14 +1027,45 @@ pub fn check(elf: &Path, roots: &[String], objdump: Option<&Path>) -> i32 {
             return 3;
         }
     };
-    let text = match disassemble(&od, elf) {
+    if img.funcs.is_empty() {
+        eprintln!("linmem-reach: REFUSED -- {}: no FUNC symbol in an executable section (stripped?), so decode coverage cannot be checked", elf.display());
+        return 3;
+    }
+    let marked = if inject {
+        let oc = match objcopy_path(&od) {
+            Ok(p) => p,
+            Err(e) => {
+                eprintln!("linmem-reach: REFUSED -- {e}");
+                return 3;
+            }
+        };
+        match with_thumb_marks(&oc, elf, &img) {
+            Ok(p) => Some(p),
+            Err(e) => {
+                eprintln!("linmem-reach: REFUSED -- {e}");
+                return 3;
+            }
+        }
+    } else {
+        None
+    };
+    let text = disassemble(&od, marked.as_deref().unwrap_or(elf));
+    if let Some(p) = &marked {
+        let _ = std::fs::remove_file(p);
+    }
+    let text = match text {
         Ok(t) => t,
         Err(e) => {
             eprintln!("linmem-reach: REFUSED -- {e}");
             return 3;
         }
     };
-    println!("linmem-reach: {} (disassembled by {})", elf.display(), od.display());
+    println!(
+        "linmem-reach: {} (disassembled by {}, {})",
+        elf.display(),
+        od.display(),
+        if inject { "a $t mark forced at every Thumb FUNC start" } else { "mapping symbols as linked" }
+    );
     let r = match analyze(&text, &img, roots) {
         Ok(r) => r,
         Err(e) => {
@@ -946,24 +1174,142 @@ pub fn plant_without_direct_call() -> String {
     PLANT.replace("     412:      \tbl\t0x440 <reachable>\n", "")
 }
 
-/// Run the planted inputs through the real verdict path; 0 if each behaves.
-pub fn self_test() -> i32 {
+/// `plant_image()` with FUNC symbols for every function of `PLANT`, so the
+/// decode-coverage rule applies (tramp carries a 4 B literal pool in 16 B).
+pub fn plant_image_with_funcs() -> Image {
+    let f = |name: &str, addr: u32, size: u32| FuncSym {
+        name: name.into(),
+        addr,
+        size,
+        thumb: true,
+        section: ".text".into(),
+        section_addr: 0x400,
+    };
+    Image {
+        funcs: vec![
+            f("Reset", 0x400, 8),
+            f("main", 0x410, 12),
+            f("tramp", 0x430, 16),
+            f("reachable", 0x440, 6),
+            f("windowed", 0x460, 14),
+            f("unreachable", 0x480, 6),
+        ],
+        ..plant_image()
+    }
+}
+
+/// `PLANT` as objdump shows it when `reachable` lies behind a `$d` with no
+/// `$t` after it: the function is `.word` data, and its access is invisible.
+pub fn plant_decoded_as_data() -> String {
+    PLANT.replace(
+        "     440:      \tldr.w\tr0, [r11, #0xc]\n     444:      \tbx\tlr\n",
+        "     440: db f8 0c 00  \t.word\t0x000cf8db\n     444: 70 47        \t.short\t0x4770\n",
+    )
+}
+
+/// A tiny real ARM ELF32 executable: `Reset` (0x0, `bl f; b .; nop`), a literal
+/// word at 0x8 marked `$d`, then `f` (0xC: `ldr.w r0, [r11, #0xc]; bx lr`) with
+/// NO `$t` -- the layout of a synth object linked after Rust code. With its
+/// mapping symbols as linked, objdump shows `f` as data.
+pub fn plant_elf() -> Vec<u8> {
+    let text: [u8; 20] = [
+        0x00, 0xf0, 0x04, 0xf8, // bl 0xc <f>
+        0xfe, 0xe7, // b .
+        0x00, 0xbf, // nop
+        0xef, 0xbe, 0xad, 0xde, // .word 0xdeadbeef ($d)
+        0xdb, 0xf8, 0x0c, 0x00, // ldr.w r0, [r11, #0xc]
+        0x70, 0x47, // bx lr
+        0x00, 0xbf, // nop
+    ];
+    let strtab: &[u8] = b"\0$t\0$d\0Reset\0f\0";
+    let shstrtab: &[u8] = b"\0.text\0.symtab\0.strtab\0.shstrtab\0.ARM.attributes\0";
+    // Tag_CPU_arch v7, Tag_CPU_arch_profile M: without it objdump decodes as
+    // pre-Thumb-2 and shows `ldr.w` as <unknown>.
+    let attrs: &[u8] = &[b'A', 19, 0, 0, 0, b'a', b'e', b'a', b'b', b'i', 0, 1, 9, 0, 0, 0, 6, 10, 7, b'M'];
+    // (name, value, size, info, shndx)
+    let syms: [(u32, u32, u32, u8, u16); 5] =
+        [(0, 0, 0, 0, 0), (1, 0x0, 0, 0, 1), (4, 0x8, 0, 0, 1), (7, 0x1, 8, 0x12, 1), (13, 0xd, 6, 0x12, 1)];
+    let mut symtab = Vec::new();
+    for (n, v, s, i, x) in syms {
+        symtab.extend(n.to_le_bytes());
+        symtab.extend(v.to_le_bytes());
+        symtab.extend(s.to_le_bytes());
+        symtab.push(i);
+        symtab.push(0);
+        symtab.extend(x.to_le_bytes());
+    }
+    let mut b = vec![0u8; 52];
+    let text_off = b.len();
+    b.extend(text);
+    let attr_off = b.len();
+    b.extend(attrs);
+    while b.len() % 4 != 0 {
+        b.push(0);
+    }
+    let sym_off = b.len();
+    b.extend(&symtab);
+    let str_off = b.len();
+    b.extend(strtab);
+    let shs_off = b.len();
+    b.extend(shstrtab);
+    while b.len() % 4 != 0 {
+        b.push(0);
+    }
+    let shoff = b.len();
+    // name, type, flags, addr, offset, size, link, info, align, entsize
+    let shdrs: [[u32; 10]; 6] = [
+        [0; 10],
+        [1, 1, 0x6, 0, text_off as u32, text.len() as u32, 0, 0, 4, 0],
+        [33, 0x7000_0003, 0, 0, attr_off as u32, attrs.len() as u32, 0, 0, 1, 0],
+        [7, 2, 0, 0, sym_off as u32, symtab.len() as u32, 4, 3, 4, 16],
+        [15, 3, 0, 0, str_off as u32, strtab.len() as u32, 0, 0, 1, 0],
+        [23, 3, 0, 0, shs_off as u32, shstrtab.len() as u32, 0, 0, 1, 0],
+    ];
+    for h in shdrs {
+        for w in h {
+            b.extend(w.to_le_bytes());
+        }
+    }
+    b[0..16].copy_from_slice(&[0x7f, b'E', b'L', b'F', 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    let put16 = |b: &mut Vec<u8>, o: usize, v: u16| b[o..o + 2].copy_from_slice(&v.to_le_bytes());
+    let put32 = |b: &mut Vec<u8>, o: usize, v: u32| b[o..o + 4].copy_from_slice(&v.to_le_bytes());
+    put16(&mut b, 16, 2); // ET_EXEC
+    put16(&mut b, 18, 40); // EM_ARM
+    put32(&mut b, 20, 1);
+    put32(&mut b, 24, 1); // e_entry: Reset, Thumb
+    put32(&mut b, 32, shoff as u32);
+    put32(&mut b, 36, 0x0500_0200); // EABI5, soft-float
+    put16(&mut b, 40, 52);
+    put16(&mut b, 46, 40);
+    put16(&mut b, 48, 6);
+    put16(&mut b, 50, 5);
+    b
+}
+
+/// The planted inputs that need no tool; `self_test` adds the real-ELF ones.
+pub fn self_test_offline() -> i32 {
     let mut bad = 0;
     let img = plant_image();
+    let funcs = plant_image_with_funcs();
     let mut expect = |what: &str, got: i32, want: i32| {
         println!("linmem-reach self-test: {what}: exit {got} (want {want})");
         if got != want {
             bad += 1;
         }
     };
-    let code = |t: &str| match analyze(t, &img, &[]) {
+    let code = |t: &str, img: &Image| match analyze(t, img, &[]) {
         Ok(r) if r.unbacked() > 0 => 1,
         Ok(_) => 0,
-        Err(_) => 3,
+        Err(e) => {
+            println!("linmem-reach self-test: refused: {e}");
+            3
+        }
     };
-    expect("reachable `ldr r0, [r11, #0xc]` with r11 never set", code(PLANT), 1);
-    expect("same access, only in an unreachable function (+ a trampolined one)", code(&plant_without_direct_call()), 0);
-    expect("empty disassembly", code(""), 3);
+    expect("reachable `ldr r0, [r11, #0xc]` with r11 never set", code(PLANT, &img), 1);
+    expect("same access, only in an unreachable function (+ a trampolined one)", code(&plant_without_direct_call(), &img), 0);
+    expect("empty disassembly", code("", &img), 3);
+    expect("FUNC symbols all decoded, a literal pool inside `tramp`", code(PLANT, &funcs), 1);
+    expect("the reachable function shown as .word data", code(&plant_decoded_as_data(), &funcs), 3);
     let missing = check(Path::new("/nonexistent/linmem-reach-plant.elf"), &[], None);
     expect("missing image", missing, 3);
     // The disassembler step itself, on a file that exists, so the refusal is
@@ -977,6 +1323,66 @@ pub fn self_test() -> i32 {
         Ok(_) => 0,
     };
     expect("missing disassembler", broken, 3);
+    if bad == 0 { 0 } else { 1 }
+}
+
+#[cfg(unix)]
+fn symlink(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(from, to)
+}
+#[cfg(not(unix))]
+fn symlink(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::copy(from, to).map(|_| ())
+}
+
+/// Every planted input, including a real ELF through the real disassembler:
+/// as linked it must REFUSE (its reachable function decodes as data), with the
+/// `$t` marks forced it must FAIL on that function's r11 access, and without an
+/// llvm-objcopy it must REFUSE. 0 if each behaves.
+pub fn self_test() -> i32 {
+    let mut bad = self_test_offline();
+    let mut expect = |what: &str, got: i32, want: i32| {
+        println!("linmem-reach self-test: {what}: exit {got} (want {want})");
+        if got != want {
+            bad += 1;
+        }
+    };
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let elf = std::env::temp_dir().join(format!("linmem-reach-plant-{}-{stamp}.elf", std::process::id()));
+    if let Err(e) = std::fs::write(&elf, plant_elf()) {
+        println!("linmem-reach self-test: cannot write the planted ELF: {e}");
+        return 1;
+    }
+    expect("real ELF, f behind a $d, mapping symbols as linked", check_with(&elf, &[], None, false), 3);
+    expect("real ELF, $t forced at every Thumb FUNC start", check_with(&elf, &[], None, true), 1);
+    // The real disassembler, reached through a directory with no llvm-objcopy in it.
+    let no_objcopy = match (objdump_path(None), std::env::var_os("LLVM_OBJCOPY")) {
+        (Ok(od), None) => {
+            let dir = std::env::temp_dir().join(format!("linmem-reach-noobjcopy-{}-{stamp}", std::process::id()));
+            let link = dir.join("llvm-objdump");
+            let made = std::fs::create_dir_all(&dir).and_then(|_| symlink(&od, &link));
+            let code = match made {
+                Ok(()) => check_with(&elf, &[], Some(&link), true),
+                Err(e) => {
+                    println!("linmem-reach self-test: cannot link the disassembler: {e}");
+                    0
+                }
+            };
+            let _ = std::fs::remove_file(&link);
+            let _ = std::fs::remove_dir(&dir);
+            code
+        }
+        (Err(e), _) => {
+            println!("linmem-reach self-test: {e}");
+            0
+        }
+        (_, Some(_)) => {
+            println!("linmem-reach self-test: LLVM_OBJCOPY is set; unset it to run this control");
+            0
+        }
+    };
+    let _ = std::fs::remove_file(&elf);
+    expect("no llvm-objcopy beside the disassembler", no_objcopy, 3);
     if bad == 0 { 0 } else { 1 }
 }
 
@@ -1105,7 +1511,43 @@ mod tests {
     }
 
     #[test]
+    fn coverage_accepts_a_literal_pool_and_refuses_a_function_shown_as_data() {
+        let img = plant_image_with_funcs();
+        let ok = coverage(&img, &parse(PLANT).lines);
+        assert!(ok.bad.is_empty(), "{:?}", ok.bad);
+        assert_eq!((ok.func_syms, ok.decoded, ok.data_bytes), (6, 6, 4));
+        let r = analyze(&plant_decoded_as_data(), &img, &[]);
+        assert!(r.as_ref().is_err_and(|e| e.contains("reachable@0x440")), "{r:?}");
+        // without FUNC symbols the transcript-only path cannot see it: that is
+        // why `check` refuses an image with none
+        assert_eq!(analyze(&plant_decoded_as_data(), &plant_image(), &[]).unwrap().unbacked(), 0);
+        // bytes the decoder could not read at all count as not decoded
+        let unk = PLANT.replace("     440:      \tldr.w\tr0, [r11, #0xc]\n", "     440:      \t<unknown>\n");
+        assert!(analyze(&unk, &img, &[]).is_err());
+    }
+
+    #[test]
+    fn coverage_refuses_a_function_mostly_data_even_if_its_start_decodes() {
+        let mut img = plant_image_with_funcs();
+        // tramp: 0x430..0x440, the last 12 B shown as data (12 of 16 > half)
+        img.funcs.retain(|f| f.name == "tramp");
+        let t = PLANT.replace("     432:      \tldr.w\tr11, [pc, #0x8]\t@ 0x43c <tramp+0xc>\n     436:      \tbl\t0x460 <windowed>\n     43a:      \tpop\t{r11, pc}\n", "     434: 00 00 00 00\t.word\t0x0\n     438: 00 00 00 00\t.word\t0x0\n");
+        let c = coverage(&img, &parse(&t).lines);
+        assert_eq!(c.decoded, 1);
+        assert_eq!(c.bad.len(), 1, "{:?}", c.bad);
+        assert!(c.bad[0].contains("12 of 16"), "{:?}", c.bad);
+    }
+
+    #[test]
+    fn the_planted_elf_reads_as_two_thumb_functions() {
+        let img = read_image(&plant_elf()).unwrap();
+        let f: Vec<(String, u32, u32, bool)> = img.funcs.iter().map(|f| (f.name.clone(), f.addr, f.size, f.thumb)).collect();
+        assert_eq!(f, vec![("Reset".into(), 0, 8, true), ("f".into(), 0xc, 6, true)]);
+        assert_eq!(img.entry, Some(1));
+    }
+
+    #[test]
     fn self_test_passes() {
-        assert_eq!(self_test(), 0);
+        assert_eq!(self_test_offline(), 0);
     }
 }
