@@ -13,7 +13,8 @@
 //! - Pin binding on the 6X-RT: no GPIO alternate-function setup is done, so the
 //!   PWM timers are not routed to pins, and "line held low" is not established.
 //!   The four outputs are channel 1 of TIM1/TIM15/TIM16/TIM17 (the F100 timers
-//!   with a main-output-enable), chosen for the size build only.
+//!   with a main-output-enable). The flight build routes no pins; the bench
+//!   variant below does, for the STM32VLDISCOVERY, not the 6X-RT.
 //! - Clock tree: the image runs on the reset clock (HSI, 8 MHz). The IO-link BRR
 //!   below therefore does NOT give 1.5 Mbaud; the 24 MHz PLL setup is not here.
 //! - IO-link framing: a frame starts at a 0x44 byte (the PWM count_code) and is
@@ -51,6 +52,39 @@
 //! - IWDG timeout, loop period, boot-to-disarm time and stack depth: not measured.
 //! - DMA receive (proposed for the IO link at 1.5 Mbaud) is not in this image:
 //!   receive is polled.
+//!
+//! BENCH variant (`--features bench-vldiscovery`, gale#573), for observing the
+//! TRIP half on an STM32VLDISCOVERY (STM32F100RB) with a logic analyzer. jess
+//! flashes it after the owner's go; gale flashes nothing. The flight build
+//! (without the feature) is unchanged. It differs in two places only:
+//! - Pins: TIM1_CH1 -> PA8, TIM15_CH1 -> PA2, TIM16_CH1 -> PB8, TIM17_CH1 -> PB9,
+//!   each AF push-pull, 2 MHz (CNF = 10, MODE = 10), no AFIO remap. Source:
+//!   targets/reference/stm32f100.pins.tsv lists each pin as a CH1 location of its
+//!   timer; the upstream F100RB pinctrl table (hal_stm32
+//!   dts/st/f1/stm32f100r(8-b)tx-pinctrl.dtsi, f52f2737) marks each as REMAP0,
+//!   which is AFIO's reset value. None collides with the board's LEDs (PC8, PC9),
+//!   button (PA0) or console (PA9, PA10) in stm32f100.board.tsv.
+//! - IO link: USART1 RX on PA10 (no remap, the pin left as a floating input) at
+//!   BENCH_IOLINK_BAUD = 500,000 on the 8 MHz reset HSI: BRR = 0x10, mantissa 1,
+//!   fraction 0, exactly 500,000 (usart_brr_exact: Kani u2 on the literal, exhaustive host test). Flight is
+//!   1,500,000, unreachable at 8 MHz; no PLL is added. PA10 is also TIM17_BKIN,
+//!   inert because BDTR.BKE = 0.
+//! - Re-arm stays undecided (jess decision 4fdbf5): nothing sets REARM_REQUEST,
+//!   so the bench image boots tripped and STAYS tripped. M1 observes the trip
+//!   half only: the four pins held low from boot on.
+//! - Tripped pin state, per channel (RM0041 register bits): pwm-thin leaves
+//!   CCMR1.OC1M = 110 (PWM mode 1) with OC1PE = 1, CCER.CC1E = 1 and CC1P = 0
+//!   (active high), BDTR = MOE (bit 15) only, so OSSR = OSSI = 0 and BKE = 0, and
+//!   CR1.CEN = 1. The image writes CCR1 = 0 and EGR.UG = 1, which loads CCR1 = 0
+//!   at once and zeroes CNT. In PWM mode 1, OC1REF is high only while CNT < CCR1,
+//!   never with CCR1 = 0, so OC1REF = 0; with MOE = 1 and CC1E = 1 the output
+//!   OC1 = OC1REF (CC1P = 0), and the AF push-pull stage DRIVES the pin low. MOE
+//!   stays set in the trip: the timer keeps driving the pin. Only the fault path
+//!   (pwm_failsafe, a driver error) clears MOE; with OSSI = 0 that disables the
+//!   output, so the pin is no longer driven (not held low). That path is not
+//!   expected and is not what a trip does.
+//! - Before bench_route_pwm_pins runs (the start of boot), the pins are in their
+//!   reset state, floating inputs; their level then is the board's.
 #![no_std]
 #![no_main]
 
@@ -71,6 +105,10 @@ compile_error!("gust_f100_failsafe: build with --no-default-features --features 
 #[allow(dead_code)]
 mod target;
 use target::{periph, ADC_BASE, IWDG_BASE, RCC_APB2ENR, TIM2_BASE};
+#[cfg(feature = "bench-vldiscovery")]
+use target::GPIOA_BASE;
+#[cfg(feature = "bench-vldiscovery")]
+use gale::failsafe_io::usart_brr_exact;
 
 extern "C" {
     fn pwm_configure(base: u32, state: u32, psc: u32, period: u32) -> u32;
@@ -114,6 +152,36 @@ const TICK_US: u32 = 1000;
 const PWM_PERIOD_US: u32 = 2500;
 /// IO-link baud (decided 1.5 Mbaud); at PCLK_HZ the BRR cannot reach it (see header).
 const IOLINK_BAUD: u32 = 1_500_000;
+/// BENCH ONLY (feature bench-vldiscovery): the IO-link baud on the 8 MHz reset
+/// clock. 8,000,000 / 500,000 = 16 = BRR 0x10 (mantissa 1, fraction 0, USARTDIV
+/// 1.0), exact (gale::failsafe_io::usart_brr_exact: Kani u2, host test). Not the flight
+/// 1,500,000, which the reset clock cannot reach.
+#[cfg(feature = "bench-vldiscovery")]
+const BENCH_IOLINK_BAUD: u32 = 500_000;
+
+/// BENCH ONLY: the four PWM outputs routed to pins, no AFIO remap (AFIO_MAPR and
+/// MAPR2 reset to 0 = remap 0). Each pin is a CH1 location of its timer in
+/// targets/reference/stm32f100.pins.tsv; the no-remap choice is the REMAP0 entry
+/// of the upstream F100RB pinctrl table. (port base, CRL/CRH offset, bit shift):
+/// TIM1_CH1 PA8 (CRH, bits 3:0), TIM15_CH1 PA2 (CRL, bits 11:8), TIM16_CH1 PB8
+/// (CRH, bits 3:0), TIM17_CH1 PB9 (CRH, bits 7:4). None is a board LED, button
+/// or console pin (targets/reference/stm32f100.board.tsv).
+#[cfg(feature = "bench-vldiscovery")]
+const BENCH_PWM_PINS: [(u32, u32, u32); 4] = [
+    (GPIOA_BASE, GPIO_CRH, 0),
+    (GPIOA_BASE, GPIO_CRL, 8),
+    (periph::GPIOB, GPIO_CRH, 0),
+    (periph::GPIOB, GPIO_CRH, 4),
+];
+/// GPIO port configuration registers (F1): CRL pins 0-7, CRH pins 8-15, four bits
+/// per pin, MODE[1:0] then CNF[1:0].
+#[cfg(feature = "bench-vldiscovery")]
+const GPIO_CRL: u32 = 0x00;
+#[cfg(feature = "bench-vldiscovery")]
+const GPIO_CRH: u32 = 0x04;
+/// MODE = 10 (output, 2 MHz), CNF = 10 (alternate-function push-pull).
+#[cfg(feature = "bench-vldiscovery")]
+const GPIO_AF_PP_2MHZ: u32 = 0b1010;
 /// SBUS: 100 kbaud, 8E2 (9-bit word incl. parity, even, 2 stop bits).
 const SBUS_BAUD: u32 = 100_000;
 /// IWDG prescaler code and reload: gale's choice for the size build; the timeout
@@ -138,6 +206,8 @@ const PWM_BASES: [u32; 4] = [periph::TIM1, periph::TIM15, periph::TIM16, periph:
 // RCC enable bits (RM0041). APB1ENR sits one word above APB2ENR.
 const RCC_APB1ENR: u32 = RCC_APB2ENR + 4;
 const APB2_IOPA: u32 = 1 << 2;
+#[cfg(feature = "bench-vldiscovery")]
+const APB2_IOPB: u32 = 1 << 3;
 const APB2_ADC1: u32 = 1 << 9;
 const APB2_TIM1: u32 = 1 << 11;
 const APB2_USART1: u32 = 1 << 14;
@@ -228,6 +298,24 @@ fn disarm_outputs(io: &mut Io) {
         };
         i += 1;
     }
+    #[cfg(feature = "bench-vldiscovery")]
+    bench_route_pwm_pins();
+}
+
+/// BENCH ONLY: hand the four pins to their timers as AF push-pull outputs. Runs
+/// after the timers already output CCR1 = 0 (applied by UG), so the first level a
+/// pin is driven to is low. Before this the pins are in their reset state
+/// (floating input): the board, not the image, decides that level.
+#[cfg(feature = "bench-vldiscovery")]
+fn bench_route_pwm_pins() {
+    wr(RCC_APB2ENR, rd(RCC_APB2ENR) | APB2_IOPA | APB2_IOPB);
+    let mut i = 0;
+    while i < 4 {
+        let (port, reg, shift) = BENCH_PWM_PINS[i];
+        let a = port + reg;
+        wr(a, (rd(a) & !(0xF << shift)) | (GPIO_AF_PP_2MHZ << shift));
+        i += 1;
+    }
 }
 
 /// Boot step 1: start the IWDG (irreversible), after the outputs are disarmed.
@@ -254,7 +342,15 @@ fn init_inputs(io: &mut Io) {
     wr(RCC_APB2ENR, rd(RCC_APB2ENR) | APB2_IOPA | APB2_ADC1 | APB2_USART1);
     wr(RCC_APB1ENR, rd(RCC_APB1ENR) | APB1_TIM2 | APB1_USART3);
     unsafe { timer_init(TIM2_BASE, PSC_1US, 0xFFFF) };
+    #[cfg(not(feature = "bench-vldiscovery"))]
     unsafe { uart_init(PCLK_HZ / IOLINK_BAUD) };
+    // Bench: USART1 RX on PA10 (no remap; left in its reset state, floating
+    // input, which is the F1's input configuration for a USART RX pin). If the
+    // BRR were not exact the IO link stays off and the image stays tripped.
+    #[cfg(feature = "bench-vldiscovery")]
+    if let Some(brr) = usart_brr_exact(PCLK_HZ, BENCH_IOLINK_BAUD) {
+        unsafe { uart_init(brr) };
+    }
     let u3 = periph::USART3;
     wr(u3 + USART_BRR, PCLK_HZ / SBUS_BAUD);
     wr(u3 + USART_CR2, CR2_STOP_2);

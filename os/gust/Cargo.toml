@@ -70,6 +70,11 @@ fit-overbudget = []
 # gale#573 negative control: adds a 3,073 B static, one byte over the static
 # budget once the declared stack reserve is counted; the link MUST fail.
 fit-reserve-plant = []
+# gale#573 BENCH variant of gust_f100_failsafe for an STM32VLDISCOVERY
+# (STM32F100RB): routes the four PWM outputs to pins (PA8, PA2, PB8, PB9, AF
+# push-pull, no remap) and runs the IO link at BENCH_IOLINK_BAUD = 500,000 on the
+# 8 MHz reset clock. The flight build (without this feature) is unchanged.
+bench-vldiscovery = []
 
 # gust_adc_silicon reads Vrefint (an F1 internal channel, ch17) — F100-only, so it
 # is built ONLY under target-f100 (otherwise the default target-g474re build would

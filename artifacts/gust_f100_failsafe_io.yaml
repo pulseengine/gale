@@ -129,6 +129,31 @@ artifacts:
       - type: verifies
         target: REQ-F100-FIT-001
 
+  - id: REQ-F100-BENCH-001
+    type: sw-req
+    title: A bench variant of the F100 image drives its four PWM outputs on STM32VLDISCOVERY pins and receives the IO link at an exact 500,000 baud, for observing the trip half
+    status: implemented
+    description: "For jess's M1 on an STM32VLDISCOVERY (STM32F100RB), with a logic analyzer; jess flashes after the owner's go, gale flashes nothing. `--features bench-vldiscovery` on gust_f100_failsafe; the flight build without the feature routes no pins. It SHALL route TIM1_CH1 to PA8, TIM15_CH1 to PA2, TIM16_CH1 to PB8 and TIM17_CH1 to PB9 as alternate-function push-pull outputs (CNF = 10, MODE = 10, 2 MHz) with no AFIO remap, after each timer already outputs CCR1 = 0, and SHALL receive the IO link on USART1 RX, PA10 (no remap, floating input), at BENCH_IOLINK_BAUD = 500,000 on the 8 MHz reset HSI, BRR = 0x10 (mantissa 1, fraction 0), which is exact; the flight rate stays 1,500,000, which 8 MHz cannot reach, and no PLL is added. Tripped, each pin SHALL be actively driven low: CCMR1.OC1M = 110 (PWM mode 1), CCR1 = 0 loaded by EGR.UG, CCER.CC1E = 1, CC1P = 0, BDTR.MOE = 1 (OSSR = OSSI = 0, BKE = 0), so OC1REF = 0 and OC1 = OC1REF through the AF push-pull stage. Re-arm stays undecided (jess decision 4fdbf5): nothing sets the request, so the bench image boots tripped and stays tripped; M1 tests the trip half only. Not established: any level before the pins are routed at boot (reset state, floating input), any timing, the fault path (pwm_failsafe clears MOE, and with OSSI = 0 the pin is then not driven), and anything on the 6X-RT."
+    tags: [gust, failsafe, f100, bench, vldiscovery, jess]
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+      - type: related-to
+        target: REQ-F100-TRIP-001
+      - type: related-to
+        target: REQ-F100-FIT-001
+
+  - id: VER-F100-BENCH-001
+    type: sw-verification
+    title: "Bench pins checked against gale's pin table and the upstream REMAP0 entries; BRR 0x10 by Kani u2 and an exhaustive host test; bench ELF through f100-fit with sha256 + base64; not observed on hardware"
+    method: inspection
+    status: implemented
+    description: "Pins: targets/reference/stm32f100.pins.tsv (stm32-data-generated, STM32F100RB) lists PA8 as TIM1 CH1, PA2 as TIM15 CH1, PB8 as TIM16 CH1, PB9 as TIM17 CH1 and PA10 as USART1 RX; it does not record which location is the no-remap one, so that was taken from the upstream F100RB pinctrl table (hal_stm32 dts/st/f1/stm32f100r(8-b)tx-pinctrl.dtsi at f52f2737a2ecfed00dfff632b97b285c921fbb74, file sha256 af2eadd350ad60669114c98120345785c24ae26bbab5c4b47eac104c2b152f2c): tim1_ch1_pwm_out_pa8 TIM1_REMAP0, tim15_ch1_pwm_out_pa2 TIM15_REMAP0, tim16_ch1_pwm_out_pb8 TIM16_REMAP0, tim17_ch1_pwm_out_pb9 TIM17_REMAP0, usart1_rx_pa10 USART1_REMAP0. stm32f100.board.tsv: none of the four is an LED (PC8, PC9), the button (PA0) or the console (PA9, PA10; PA10 is used as the IO-link RX here). The built bench ELF's .rodata holds the pin table (0x40010800 CRH bits 3:0, 0x40010800 CRL bits 11:8, 0x40010C00 CRH bits 3:0, 0x40010C00 CRH bits 7:4), and uart_init is called with 16. BRR: gale::failsafe_io::usart_brr_exact; Kani u2 proves usart_brr_exact(8_000_000, 500_000) == Some(0x10), (8_000_000, 1_500_000) == None; a host test checks every baud 1..=clock for 8 MHz and 24 MHz that a returned BRR decodes (16 x mantissa + fraction) to exactly the baud and None means no exact BRR (a test, not a proof; a Kani proof over all u32 ran > 18 min and was dropped). Register bits: read from pwm-thin's source and the committed pwm-thin-cm3.o constants (CCMR1 0x68, BDTR 0x8000, CR1 0x81). Size: `cargo xtask f100-fit` builds the bench variant after the flight image and the two plants, holds it to the same verdict and prints `bench-elf-b64 <sha256>: <base64>`; 2026-12-08: .text 7428 B, .rodata 64 B, .bss 8 B, static RAM 8 B of 3,072 B, sha256 fc749c2175c453288be8d74de09e6456f71628cf99246a0fec967b92413f6846 (this host; bytes are reproducible only per toolchain and host triple; CI's line is the one to flash). Remaining for verified: jess's logic-analyzer capture of the four pins held low from boot on, on the board."
+    tags: [gust, failsafe, f100, bench, vldiscovery]
+    links:
+      - type: verifies
+        target: REQ-F100-BENCH-001
+
   - id: FIND-F100-ADC-STALE-OBJ-001
     type: finding
     title: "drivers/adc-thin/adc-thin-cm3.o is stale against its source: 16 run-ctors-once guard accesses remain"

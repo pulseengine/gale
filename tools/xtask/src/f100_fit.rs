@@ -15,6 +15,13 @@
 //!    from the image's own symbol, so the limit is the ASSERT's limit.
 //!    `_stack_start` must be the window's top.
 //!
+//! 4. builds the BENCH variant (feature `bench-vldiscovery`: STM32VLDISCOVERY
+//!    pins, 500,000 baud IO link) and holds it to the same verdict, then prints
+//!    its sha256 and the whole ELF as base64 on one line,
+//!    `bench-elf-b64 <sha256>: <base64>`, so a CI log carries exactly the bytes
+//!    CI built. The ELF is not committed. Bytes are reproducible only for the
+//!    same toolchain and host triple; nothing here claims more.
+//!
 //! What it does NOT measure: stack depth (the reserve is declared, not
 //! measured), heap (there is none), or anything at run time. The 4,096 B here
 //! is this image's RAM window; it is a different quantity from a wasm
@@ -157,6 +164,70 @@ pub fn verdict(secs: &[Section], reserve: Option<u64>, stack_start: Option<u64>)
     }
 }
 
+/// Standard base64 (RFC 4648, with padding).
+pub fn base64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        out.push(T[(n >> 18) as usize & 63] as char);
+        out.push(T[(n >> 12) as usize & 63] as char);
+        out.push(if c.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
+        out.push(if c.len() > 2 { T[n as usize & 63] as char } else { '=' });
+    }
+    out
+}
+
+/// Link `features`, read the ELF, print its sections, and judge it. Returns the
+/// ELF bytes on a pass, or the exit code.
+fn judge_image(repo: &Path, label: &str, features: &str) -> Result<Vec<u8>, i32> {
+    match build(repo, features) {
+        Ok(o) if o.status.success() => {}
+        Ok(o) => {
+            eprintln!(
+                "f100-fit: FAIL -- {BIN} ({label}) did not link:\n{}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            );
+            return Err(1);
+        }
+        Err(e) => {
+            eprintln!("f100-fit: cannot run cargo: {e}");
+            return Err(3);
+        }
+    }
+    let elf = repo.join(crate::renode_elfs::BENCH).join(TARGET_DIR).join(TARGET).join("release").join(BIN);
+    let bytes = std::fs::read(&elf).map_err(|e| {
+        eprintln!("f100-fit: cannot read {}: {e}", elf.display());
+        3
+    })?;
+    let parsed = sections(&bytes).and_then(|s| Ok((s, symbol(&bytes, "F100_STACK_RESERVE")?, symbol(&bytes, "_stack_start")?)));
+    let (secs, reserve, stack_start) = parsed.map_err(|e| {
+        eprintln!("f100-fit: {}: {e}", elf.display());
+        3
+    })?;
+    for name in [".vector_table", ".text", ".rodata"] {
+        println!("f100-fit: [{label}] {name:<14} {:>6} B (flash)", size_of(&secs, name));
+    }
+    for s in secs.iter().filter(|s| s.is_ram()) {
+        println!("f100-fit: [{label}] {:<14} {:>6} B (RAM at {:#x})", s.name, s.size, s.addr);
+    }
+    match verdict(&secs, reserve, stack_start) {
+        Ok(ram) => {
+            let r = reserve.unwrap_or(0);
+            println!(
+                "f100-fit: [{label}] PASS -- static RAM {ram} B of {} B ({WINDOW_LEN} B window - {r} B declared, unmeasured stack reserve)",
+                WINDOW_LEN - r
+            );
+            Ok(bytes)
+        }
+        Err(e) => {
+            eprintln!("f100-fit: [{label}] FAIL -- {e}");
+            Err(1)
+        }
+    }
+}
+
 fn build(repo: &Path, features: &str) -> std::io::Result<std::process::Output> {
     Command::new("cargo")
         .current_dir(repo.join(crate::renode_elfs::BENCH))
@@ -188,60 +259,17 @@ pub fn run(repo: &Path) -> i32 {
             }
         }
     }
-    // 2. The real image.
-    match build(repo, "target-f100") {
-        Ok(o) if o.status.success() => {}
-        Ok(o) => {
-            eprintln!(
-                "f100-fit: FAIL -- {BIN} did not link:\n{}{}",
-                String::from_utf8_lossy(&o.stdout),
-                String::from_utf8_lossy(&o.stderr)
-            );
-            return 1;
-        }
-        Err(e) => {
-            eprintln!("f100-fit: cannot run cargo: {e}");
-            return 3;
-        }
+    // 2-3. The flight image, then the bench image (same linker script, same verdict).
+    if let Err(code) = judge_image(repo, "flight", "target-f100") {
+        return code;
     }
-    let elf = repo.join(crate::renode_elfs::BENCH).join(TARGET_DIR).join(TARGET).join("release").join(BIN);
-    let bytes = match std::fs::read(&elf) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("f100-fit: cannot read {}: {e}", elf.display());
-            return 3;
-        }
-    };
-    let parsed = sections(&bytes).and_then(|s| {
-        Ok((s, symbol(&bytes, "F100_STACK_RESERVE")?, symbol(&bytes, "_stack_start")?))
-    });
-    let (secs, reserve, stack_start) = match parsed {
-        Ok(p) => p,
-        Err(e) => {
-            eprintln!("f100-fit: {}: {e}", elf.display());
-            return 3;
-        }
-    };
-    // 3. Report and verdict.
-    for name in [".vector_table", ".text", ".rodata"] {
-        println!("f100-fit: {name:<14} {:>6} B (flash)", size_of(&secs, name));
-    }
-    for s in secs.iter().filter(|s| s.is_ram()) {
-        println!("f100-fit: {:<14} {:>6} B (RAM at {:#x})", s.name, s.size, s.addr);
-    }
-    match verdict(&secs, reserve, stack_start) {
-        Ok(ram) => {
-            let r = reserve.unwrap_or(0);
-            println!(
-                "f100-fit: PASS -- static RAM {ram} B of {} B ({WINDOW_LEN} B window - {r} B declared, unmeasured stack reserve)",
-                WINDOW_LEN - r
-            );
+    match judge_image(repo, "bench-vldiscovery", "target-f100,bench-vldiscovery") {
+        Ok(bytes) => {
+            // 4. Hand over CI's exact bytes: one line, sha256 then base64.
+            println!("bench-elf-b64 {}: {}", crate::sha256::hex(&bytes), base64(&bytes));
             0
         }
-        Err(e) => {
-            eprintln!("f100-fit: FAIL -- {e}");
-            1
-        }
+        Err(code) => code,
     }
 }
 
@@ -379,6 +407,14 @@ mod tests {
         assert!(judge(&elf(3073, 1024)).is_err());
         assert!(judge(&elf(4097, 0)).is_err());
         assert_eq!(judge(&elf(3072, 1024)), Ok(3072));
+    }
+
+    #[test]
+    fn base64_matches_rfc4648_vectors() {
+        for (i, o) in [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foob", "Zm9vYg=="), ("fooba", "Zm9vYmE="), ("foobar", "Zm9vYmFy")] {
+            assert_eq!(base64(i.as_bytes()), o);
+        }
+        assert_eq!(base64(&[0xFF, 0xEF, 0x00]), "/+8A");
     }
 
     #[test]
