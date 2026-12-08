@@ -65,6 +65,8 @@ WIT-declared names/shapes.
 
 ## Dissolve
 
+**Measured with an affected loom (loom#575, added 2026-12-08).** loom 1.0.4–1.5.4 can silently miscompile COMPONENT input (an async-callback fold and a dropped global write). The output validates and loom exits 0. This step ran loom 1.2.0 on a component, so the sizes below and the `timer-provider-cm3.o` built from them are not trusted. That object was committed in releases v0.5.0–v0.10.0, was never linked by any gale image or gate (it was removed as unread in #493), and was not part of the published gale-nano OCI artifacts, whose builders never run loom. Re-measure with loom ≥ 1.6.0.
+
     loom-1.2.0 optimize /tmp/timer-provider.comp.wasm --passes inline --attestation false -o /tmp/timer-provider.loom.wasm
       Component:    2867 → 2242 bytes (21.8% reduction)
       Module size:  1463 → 1463 bytes (0.0% reduction)

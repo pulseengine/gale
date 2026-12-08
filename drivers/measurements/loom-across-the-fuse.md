@@ -14,6 +14,8 @@ All three arms end with the identical
 | `loom optimize --passes inline` **per component**, then fuse | **4642 B** |
 | fuse, then `loom optimize --passes inline` (**the shipped order**) | **4812 B** |
 
+**The per-component arm was measured with an affected loom (loom#575, added 2026-12-08).** loom 1.0.4–1.5.4 can silently miscompile COMPONENT input, and that arm runs loom on each provider component before the fuse. So its 4642 B may come from output that dropped a global write, and is not trusted. The other two arms run loom on the fused core module (or not at all), which loom#575 does not affect. Re-measure that arm with loom ≥ 1.6.0.
+
 On the wasm itself the honest figure is the **code section**, not the file:
 
 | section | fused core | after loom |
