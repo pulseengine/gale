@@ -221,3 +221,44 @@ fn age_saturates() {
     assert_eq!(next_age(u32::MAX - 1, false), u32::MAX);
     assert_eq!(next_age(7, true), 0);
 }
+
+#[test]
+fn usart_brr_exact_values() {
+    // Bench: 500,000 baud on the 8 MHz reset HSI -> BRR 0x10 (USARTDIV 1.0).
+    let b = usart_brr_exact(8_000_000, 500_000).unwrap();
+    assert_eq!(b, 0x10);
+    let (mant, frac) = (b >> 4, b & 0xF);
+    assert_eq!((mant, frac), (1, 0));
+    assert_eq!(8_000_000 / (16 * mant + frac), 500_000);
+    assert_eq!(8_000_000 % (16 * mant + frac), 0);
+    // Flight 1.5 Mbaud is not reachable on 8 MHz; it is on 24 MHz.
+    assert_eq!(usart_brr_exact(8_000_000, 1_500_000), None);
+    assert_eq!(usart_brr_exact(24_000_000, 1_500_000), Some(16));
+    // SBUS 100 kbaud on 8 MHz.
+    assert_eq!(usart_brr_exact(8_000_000, 100_000), Some(80));
+    // Below mantissa 1, zero baud, over 16 bits.
+    assert_eq!(usart_brr_exact(8_000_000, 600_000), None);
+    assert_eq!(usart_brr_exact(8_000_000, 0), None);
+    assert_eq!(usart_brr_exact(8_000_000, 100), None);
+}
+
+/// Exhaustive over every baud 1..=clock for both clocks: a returned BRR decodes
+/// (mantissa = BRR >> 4, fraction = BRR & 0xF) to exactly the requested baud, and
+/// None is returned exactly when no in-range exact BRR exists.
+#[test]
+fn usart_brr_exact_is_exact_for_every_baud() {
+    for pclk in [8_000_000u32, 24_000_000] {
+        for baud in 1..=pclk {
+            let exact = pclk % baud == 0 && (16..=0xFFFF).contains(&(pclk / baud));
+            match usart_brr_exact(pclk, baud) {
+                Some(b) => {
+                    assert!(exact, "{pclk} {baud}");
+                    let div = 16 * (b >> 4) + (b & 0xF);
+                    assert_eq!(div as u64 * baud as u64, pclk as u64, "{pclk} {baud}");
+                    assert!(b >> 4 >= 1);
+                }
+                None => assert!(!exact, "{pclk} {baud}"),
+            }
+        }
+    }
+}

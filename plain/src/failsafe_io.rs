@@ -287,6 +287,24 @@ pub fn iolink_decode(f: &[u8; 12]) -> Option<[u16; 4]> {
 fn clamp_mutant(w: u16) -> u16 {
     if w == 0 { 0 } else if w < 1000 { 1000 } else if w > 2000 { 2000 } else { w }
 }
+/// STM32F1 USART BRR for an EXACT baud rate, or None. On this part
+/// USARTDIV = DIV_Mantissa + DIV_Fraction / 16 with BRR = Mantissa << 4 | Fraction
+/// and baud = f_ck / (16 * USARTDIV), so f_ck / baud = 16 * Mantissa + Fraction =
+/// BRR read as one integer. A rate is exact iff baud divides f_ck; the mantissa
+/// must be at least 1 (BRR >= 16) and BRR fits 16 bits. Checked by Kani u2 on the
+/// bench/flight literals and by an exhaustive host test over every baud for the
+/// 8 MHz and 24 MHz clocks; no Verus ensures (the division facts are not stated
+/// to Verus).
+pub fn usart_brr_exact(pclk_hz: u32, baud: u32) -> Option<u32> {
+    if baud == 0 {
+        return None;
+    }
+    if pclk_hz % baud != 0 {
+        return None;
+    }
+    let brr = pclk_hz / baud;
+    if brr < 16 || brr > 0xFFFF { None } else { Some(brr) }
+}
 /// SBUS frame shape: header byte 0x0F and footer byte 0x00.
 pub fn sbus_frame_ok(f: &[u8; 25]) -> bool {
     f[0] == SBUS_HEADER && f[24] == SBUS_FOOTER
@@ -605,6 +623,15 @@ mod failsafe_kani {
         if sbus_frame_ok(&f) && !flagged {
             assert!(sbus_refreshes(& f));
         }
+    }
+    /// u2: the bench and flight literals: 8 MHz / 500,000 is BRR 0x10 (mantissa 1,
+    /// fraction 0, USARTDIV 1.0); 8 MHz cannot give 1,500,000 exactly.
+    #[kani::proof]
+    fn u2_bench_and_flight_literals() {
+        assert!(usart_brr_exact(8_000_000, 500_000) == Some(0x10));
+        assert!(usart_brr_exact(8_000_000, 1_500_000).is_none());
+        assert!(usart_brr_exact(8_000_000, 100_000) == Some(80));
+        assert!(usart_brr_exact(24_000_000, 1_500_000) == Some(16));
     }
     /// b1: boot step 0 is the disarm.
     #[kani::proof]
