@@ -13,6 +13,9 @@
 use crate::verdict::Verdict;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+/// The RT1176 driver packages (gale#572), resolved against gust:hal.
+const RT1176_PKGS: &[&str] = &["drivers/lpspi-thin/wit/gust-lpspi.wit", "drivers/lpuart-thin/wit/gust-lpuart.wit"];
 use std::process::Command;
 
 pub const NAME: &str = "wit-resolve";
@@ -141,6 +144,24 @@ pub fn run(repo: &Path, _target: Option<&str>) -> Verdict {
                 failed = true;
             }
             Err(e) => return Verdict::Refused(format!("wit/bus/{base}: {e}")),
+        }
+    }
+    // gust:lpspi and gust:lpuart (gale#572), the RT1176 driver packages. They sit
+    // beside gust:hal, in their crates (a file under wit/ would be an input of every
+    // object built from the root crate), and import gust:hal/mmio@0.1.0.
+    for rel in RT1176_PKGS {
+        let w = &repo.join(rel);
+        if !w.is_file() {
+            return Verdict::Refused(format!("{rel}: not found"));
+        }
+        let base = rel.to_string();
+        match resolves(w, &hal, "resolve-rt") {
+            Ok(true) => lines.push(format!("{base}: resolves against gust:hal")),
+            Ok(false) => {
+                lines.push(format!("{base}: does NOT resolve against gust:hal"));
+                failed = true;
+            }
+            Err(e) => return Verdict::Refused(format!("{base}: {e}")),
         }
     }
 

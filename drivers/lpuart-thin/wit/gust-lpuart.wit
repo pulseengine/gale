@@ -1,0 +1,24 @@
+package gust:lpuart@0.1.0;
+
+/// gust:lpuart — the RT1176 LPUART protocol (gale#572), above the gust:hal seam.
+///
+/// The driver imports only `gust:hal/mmio` and exports `lpuart`. Kept in this crate,
+/// outside the repo's wit/ tree, for two reasons: gust:hal@0.1.0 is published and is
+/// an input of every committed thin-driver object (so new interfaces go beside it,
+/// as gust:bus does), and every file under wit/ is an input of the objects built
+/// from the root crate, so a new package there would stale them too.
+
+/// RT1176 LPUART protocol (mirrors drivers/lpuart-thin). `init` returns 0, or
+/// all-ones when the clock cannot produce the baud exactly (nothing is written
+/// then). `tx-budget` is how many bytes may be written now without waiting.
+interface lpuart {
+    init: func(base: u32, clk-hz: u32, baud: u32) -> u32;
+    tx-budget: func(base: u32, sent: u32, len: u32) -> u32;
+    put: func(base: u32, b: u32);
+    rx: func(base: u32) -> u32;
+}
+
+world lpuart-driver {
+    import gust:hal/mmio@0.1.0;
+    export lpuart;
+}
