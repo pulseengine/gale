@@ -946,6 +946,32 @@
             "is_append": false,
             "applies_to": null,
             "in_modes": []
+          },
+          {
+            "name": "Gust_Target_Props::Clock_Hz",
+            "value": "48000000",
+            "typed_value": {
+              "Integer": [
+                48000000,
+                null
+              ]
+            },
+            "is_append": false,
+            "applies_to": null,
+            "in_modes": []
+          },
+          {
+            "name": "Gust_Target_Props::Baud",
+            "value": "1500000",
+            "typed_value": {
+              "Integer": [
+                1500000,
+                null
+              ]
+            },
+            "is_append": false,
+            "applies_to": null,
+            "in_modes": []
           }
         ]
       },

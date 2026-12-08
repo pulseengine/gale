@@ -1,5 +1,5 @@
 # sha256 of each reference table as its import script wrote it. Do not edit by hand.
-a80cd76318b1fc8eeaa34ff063fcb7885cebc1099a296dba292ee188dae9de40  rt1176.board.tsv
+669714c2ef687bf28a5b0d52deece4a776f1d1e37eb9777d5c4ad7cc5cccbc70  rt1176.board.tsv
 f9828f9a8e7a0e4bac5691bd1f5332292082b84bd3480690ac7a015f86156713  rt1176.dts.tsv
 59902507fd9cae46fb8d2971c8f26335f32b583befad3228f7b410a1573caf1b  rt1176.peripherals.tsv
 3bb19fae00a4637c90581bbe7cd57725e29d4d04e726bdaec04a40ee5cfa2644  stm32f100.board.tsv

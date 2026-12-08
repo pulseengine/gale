@@ -20,10 +20,11 @@
 //!
 //! The pinned fork carries no devicetree for the 6X-RT board, so the board table
 //! (`rt1176.board.tsv`) comes from a THIRD source, the only board-level one: the
-//! flight-stack board port `BOARD_REPO`@`BOARD_COMMIT` (three files, each
+//! flight-stack board port `BOARD_REPO`@`BOARD_COMMIT` (four files, each
 //! sha256-checked). It names the IMU domain-2 bus (LPSPI2), its chip select,
 //! DRDY and power GPIOs (all board revisions must agree), and the LPUART6 pads of
-//! the IO link. It is a port, not the schematic, and not observed on the unit.
+//! the IO link, and the LPUART6 clock root and IO-link bit rate the port PROGRAMS
+//! (not reset defaults). It is a port, not the schematic, and not observed on the unit.
 //!
 //! The previous importers are Python (targets/reference/import*.py); this one is
 //! Rust because gale adds no new Python. Verdict logic stays here, not in shell.
@@ -300,6 +301,7 @@ pub const BOARD_FILES: &[(&str, &str, &str)] = &[
     ("boards/px4/fmu-v6xrt/src/spi.cpp", "01abdfb8c960cf7463d39cc35885b82492600146", "ff65de03d0c435606afc6fcc1e9cca753bad09b9f15bb76fe69b9b9f8585b12b"),
     ("boards/px4/fmu-v6xrt/nuttx-config/include/board.h", "66407c437066b413cea04c086d63d4017d2fec50", "9ceac16bc10d08ffdbd3a246d694bddeea76b4623ff7ca22a17d5cfe6b6181c3"),
     ("boards/px4/fmu-v6xrt/src/board_config.h", "bc4deced7847c1b5b100e0c0ce6ccd4185eea2c6", "b029e18c3db79dcf6f82ea2f1ebbc38a74494d4cd29cdcda05efdba8df6febeb"),
+    ("boards/px4/fmu-v6xrt/src/imxrt_clockconfig.c", "3223d585aa76523bd50e13a2300c0e44c001f020", "548e1f92d9181ed763f9939fa82178396109bd6eb0a63b96f010f01476c90342"),
 ];
 
 /// The IMU domain-2 bus as the board port states it.
@@ -389,9 +391,53 @@ pub struct Board {
     pub imu2: Imu2,
     pub io_tx: String,
     pub io_rx: String,
+    /// The LPUART6 clock root the port programs: (Hz, divider, 1-based first and last line).
+    pub io_clk: (u32, u32, usize, usize),
+    /// The IO link's bit rate and its 1-based line in board_config.h.
+    pub io_baud: (u32, usize),
 }
 
-pub fn board(spi_cpp: &str, board_h: &str, board_config_h: &str) -> Result<Board, String> {
+/// The `.lpuart6_clk_root` block of imxrt_clockconfig.c: its divider from code,
+/// its mux checked to be SYS_PLL2, and its frequency from the `/* 528 / N = MMhz */`
+/// comment, checked to equal 528 / N exactly. (528 MHz for SYS_PLL2 is the port's
+/// comment, not code: recorded as such.)
+pub fn lpuart6_clock(clockconfig_c: &str) -> Result<(u32, u32, usize, usize), String> {
+    let lines: Vec<&str> = clockconfig_c.lines().collect();
+    let start = lines.iter().position(|l| l.trim_start().starts_with(".lpuart6_clk_root")).ok_or("clockconfig: no .lpuart6_clk_root")?;
+    let end = (start..lines.len()).find(|&i| lines[i].trim() == "},").ok_or("clockconfig: unterminated .lpuart6_clk_root")?;
+    let field = |k: &str| -> Option<&str> {
+        lines[start..=end].iter().find_map(|l| {
+            let t = l.trim();
+            t.strip_prefix(k).map(|r| r.trim().trim_start_matches('=').trim().trim_end_matches(',').trim())
+        })
+    };
+    let div: u32 = field(".div").and_then(|v| v.parse().ok()).ok_or("clockconfig: .lpuart6_clk_root has no numeric .div")?;
+    let mux = field(".mux").ok_or("clockconfig: .lpuart6_clk_root has no .mux")?;
+    if mux != "LPUART6_CLK_ROOT_SYS_PLL2_CLK" {
+        return Err(format!("clockconfig: LPUART6 mux is {mux}, not SYS_PLL2 -- STOP"));
+    }
+    if field(".enable") != Some("1") {
+        return Err("clockconfig: .lpuart6_clk_root is not enabled -- STOP".into());
+    }
+    let comment = lines[start].split("/*").nth(1).and_then(|c| c.split("*/").next()).ok_or("clockconfig: no frequency comment")?;
+    let nums: Vec<u32> = comment.split(|c: char| !c.is_ascii_digit()).filter_map(|w| w.parse().ok()).collect();
+    match nums.as_slice() {
+        [pll, d, mhz] if *d == div && pll % div == 0 && pll / div == *mhz => Ok((mhz * 1_000_000, div, start + 1, end + 1)),
+        _ => Err(format!("clockconfig: comment `{}` is not `PLL / {div} = MHz` with an exact quotient -- STOP", comment.trim())),
+    }
+}
+
+/// `#define PX4IO_SERIAL_BITRATE <n>` and its 1-based line.
+pub fn io_bitrate(board_config_h: &str) -> Result<(u32, usize), String> {
+    board_config_h
+        .lines()
+        .enumerate()
+        .find(|(_, l)| l.split_whitespace().nth(1) == Some("PX4IO_SERIAL_BITRATE"))
+        .and_then(|(i, l)| l.split_whitespace().nth(2).and_then(|v| v.parse().ok()).map(|v| (v, i + 1)))
+        .ok_or_else(|| "board_config.h: no numeric PX4IO_SERIAL_BITRATE".to_string())
+}
+
+pub fn board(spi_cpp: &str, board_h: &str, board_config_h: &str, clockconfig_c: &str) -> Result<Board, String> {
     // The IO link is PX4IO's serial port, and that port is LPUART6.
     let base = board_config_h
         .lines()
@@ -401,7 +447,13 @@ pub fn board(spi_cpp: &str, board_h: &str, board_config_h: &str) -> Result<Board
     if base != "IMXRT_LPUART6_BASE" {
         return Err(format!("board_config.h: PX4IO_SERIAL_BASE is {base}, not IMXRT_LPUART6_BASE -- STOP"));
     }
-    Ok(Board { imu2: imu2(spi_cpp)?, io_tx: define_pad(board_h, "GPIO_LPUART6_TX")?, io_rx: define_pad(board_h, "GPIO_LPUART6_RX")? })
+    Ok(Board {
+        imu2: imu2(spi_cpp)?,
+        io_tx: define_pad(board_h, "GPIO_LPUART6_TX")?,
+        io_rx: define_pad(board_h, "GPIO_LPUART6_RX")?,
+        io_clk: lpuart6_clock(clockconfig_c)?,
+        io_baud: io_bitrate(board_config_h)?,
+    })
 }
 
 pub fn render_board(b: &Board) -> String {
@@ -416,18 +468,25 @@ pub fn render_board(b: &Board) -> String {
          # of the port; the IMU part differs by revision and is not recorded. Its chip select is\n\
          # a GPIO, not an LPSPI PCS. The IO link is PX4IO's serial port (PX4IO_SERIAL_BASE).\n\
          # GPIO rows: GPIO instance, pin, pad. Regenerate with `cargo xtask import-rt1176`.\n\
+         # clock/baud rows (link, value, how, source path:lines): WHAT THE PORT PROGRAMS, not a\n\
+         # reset default; they hold only if gale's clock bring-up programs the same mux/div.\n\
+         # The clock is SYS_PLL2 / div; SYS_PLL2 = 528 MHz is the port's comment, not its code.\n\
          # kind\tname\ta\tb\tc\n\
          spi_bus\timu2\tLPSPI2\t-\t-\n\
          gpio\timu2_cs\t{}\t{}\t{}\n\
          gpio\timu2_drdy\t{}\t{}\t{}\n\
          gpio\timu2_power\t{}\t{}\t{}\n\
-         uart_link\tio_link\tLPUART6\t{}\t{}\n",
+         uart_link\tio_link\tLPUART6\t{}\t{}\n\
+         clock\tio_link\t{}\tSYS_PLL2/{}\t{}:{}-{}\n\
+         baud\tio_link\t{}\t-\t{}:{}\n",
         files.join("\n"),
         i.revisions,
         i.cs.0, i.cs.1, i.cs.2,
         i.drdy.0, i.drdy.1, i.drdy.2,
         i.power.0, i.power.1, i.power.2,
         b.io_tx, b.io_rx,
+        b.io_clk.0, b.io_clk.1, BOARD_FILES[3].0, b.io_clk.2, b.io_clk.3,
+        b.io_baud.0, BOARD_FILES[2].0, b.io_baud.1,
     )
 }
 
@@ -524,7 +583,7 @@ pub fn main(repo: &Path, args: &[String]) -> i32 {
         for (p, _, h) in BOARD_FILES {
             f.push(read_pinned(&Path::new(&px4).join(p), h)?);
         }
-        Ok((t, board(&f[0], &f[1], &f[2])?))
+        Ok((t, board(&f[0], &f[1], &f[2], &f[3])?))
     };
     let (t, b) = match run() {
         Ok(x) => x,
@@ -633,11 +692,46 @@ mod tests {
         \t\t}, {GPIO::Port1, GPIO::Pin22}), // Power GPIO_EMC_B1_22  GPIO1_IO22\n";
     const BOARD_H: &str = "#define GPIO_LPUART6_RX  (X|PADMUX_SION)     /* UART6_RX_FROM_IO__NC GPIO_EMC_B1_41 */\n\
         #define GPIO_LPUART6_TX  (Y)                 /* UART6_TX_TO_IO__RC_INPUT GPIO_EMC_B1_40 */\n";
-    const CFG_H: &str = "#define PX4IO_SERIAL_BASE              IMXRT_LPUART6_BASE\n";
+    const CFG_H: &str = "#define PX4IO_SERIAL_BASE              IMXRT_LPUART6_BASE\n\
+        #define PX4IO_SERIAL_BITRATE           1500000               /* max */\n";
+    const CLK_C: &str = "\t\t.lpuart5_clk_root = /* 528 / 11 = 48Mhz */\n\
+        \t\t{\n\
+        \t\t\t.enable        = 1,\n\
+        \t\t\t.div           = 11,\n\
+        \t\t\t.mux           = LPUART5_CLK_ROOT_SYS_PLL2_CLK,\n\
+        \t\t},\n\
+        \t\t.lpuart6_clk_root = /* 528 / 11 = 48Mhz */\n\
+        \t\t{\n\
+        \t\t\t.enable        = 1,\n\
+        \t\t\t.div           = 11,\n\
+        \t\t\t.mux           = LPUART6_CLK_ROOT_SYS_PLL2_CLK,\n\
+        \t\t},\n";
+
+    #[test]
+    fn lpuart6_clock_and_io_bitrate_read_from_the_port() {
+        assert_eq!(lpuart6_clock(CLK_C), Ok((48_000_000, 11, 7, 12)));
+        assert_eq!(io_bitrate(CFG_H), Ok((1_500_000, 2)));
+        let r = render_board(&board(SPI, BOARD_H, CFG_H, CLK_C).unwrap());
+        assert!(r.contains("clock\tio_link\t48000000\tSYS_PLL2/11\tboards/px4/fmu-v6xrt/src/imxrt_clockconfig.c:7-12\n"), "{r}");
+        assert!(r.contains("baud\tio_link\t1500000\t-\tboards/px4/fmu-v6xrt/src/board_config.h:2\n"), "{r}");
+    }
+
+    #[test]
+    fn planted_lpuart6_divider_disagreeing_with_its_comment_refuses() {
+        // the LPUART6 block's .div changed to 12 while the comment still says 528 / 11
+        let i = CLK_C.find(".lpuart6_clk_root").unwrap();
+        let bad = format!("{}{}", &CLK_C[..i], CLK_C[i..].replacen("= 11,", "= 12,", 1));
+        assert!(lpuart6_clock(&bad).is_err());
+    }
+
+    #[test]
+    fn planted_lpuart6_on_another_mux_refuses() {
+        assert!(lpuart6_clock(&CLK_C.replace("LPUART6_CLK_ROOT_SYS_PLL2_CLK", "LPUART6_CLK_ROOT_OSC_RC_48M_DIV2")).is_err());
+    }
 
     #[test]
     fn board_port_rows_read_from_the_port() {
-        let b = board(SPI, BOARD_H, CFG_H).unwrap();
+        let b = board(SPI, BOARD_H, CFG_H, CLK_C).unwrap();
         assert_eq!(b.imu2.revisions, 2);
         assert_eq!(b.imu2.cs, (3, 24, "GPIO_AD_25".into()));
         assert_eq!(b.imu2.drdy, (2, 7, "GPIO_EMC_B1_39".into()));
@@ -650,18 +744,18 @@ mod tests {
     #[test]
     fn planted_board_revisions_disagreeing_on_cs_refuses() {
         let bad = SPI.replacen("SPI::CS{GPIO::Port3, GPIO::Pin24}", "SPI::CS{GPIO::Port3, GPIO::Pin25}", 1).replacen("GPIO3_IO24", "GPIO3_IO25", 1);
-        assert!(board(&bad, BOARD_H, CFG_H).err().unwrap().contains("STOP"));
+        assert!(board(&bad, BOARD_H, CFG_H, CLK_C).err().unwrap().contains("STOP"));
     }
 
     #[test]
     fn planted_comment_naming_another_gpio_refuses() {
         let bad = SPI.replace("GPIO_AD_25 GPIO3_IO24", "GPIO_AD_25 GPIO3_IO23");
-        assert!(board(&bad, BOARD_H, CFG_H).is_err());
+        assert!(board(&bad, BOARD_H, CFG_H, CLK_C).is_err());
     }
 
     #[test]
     fn planted_px4io_on_another_uart_refuses() {
-        assert!(board(SPI, BOARD_H, &CFG_H.replace("LPUART6", "LPUART5")).is_err());
+        assert!(board(SPI, BOARD_H, &CFG_H.replace("LPUART6", "LPUART5"), CLK_C).is_err());
     }
 
     #[test]

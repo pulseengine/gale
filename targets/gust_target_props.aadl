@@ -19,6 +19,9 @@ property set Gust_Target_Props is
   Board_Gpio      : aadlboolean applies to (device);
   Board_Spi_Bus   : aadlboolean applies to (device);
   Board_Uart_Link : aadlboolean applies to (device);
+  -- A board link's functional clock and bit rate, as the board source programs them.
+  Clock_Hz        : aadlinteger applies to (device);
+  Baud            : aadlinteger applies to (device);
   -- The UART the board routes to its debug probe's serial port; Base is that UART's.
   Console        : aadlboolean applies to (device);
   Tx_Port        : aadlinteger applies to (device);

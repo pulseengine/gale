@@ -2,15 +2,21 @@
 #   boards/px4/fmu-v6xrt/src/spi.cpp (blob 01abdfb8c960cf7463d39cc35885b82492600146, sha256 ff65de03d0c435606afc6fcc1e9cca753bad09b9f15bb76fe69b9b9f8585b12b)
 #   boards/px4/fmu-v6xrt/nuttx-config/include/board.h (blob 66407c437066b413cea04c086d63d4017d2fec50, sha256 9ceac16bc10d08ffdbd3a246d694bddeea76b4623ff7ca22a17d5cfe6b6181c3)
 #   boards/px4/fmu-v6xrt/src/board_config.h (blob bc4deced7847c1b5b100e0c0ce6ccd4185eea2c6, sha256 b029e18c3db79dcf6f82ea2f1ebbc38a74494d4cd29cdcda05efdba8df6febeb)
+#   boards/px4/fmu-v6xrt/src/imxrt_clockconfig.c (blob 3223d585aa76523bd50e13a2300c0e44c001f020, sha256 548e1f92d9181ed763f9939fa82178396109bd6eb0a63b96f010f01476c90342)
 # CAVEAT: a flight-stack board port, not the schematic, and not observed on the unit.
 # The pinned pulseengine/zephyr@9550d256a582f4a19bc5bee650310b29a606c64b has no devicetree for this board.
 # IMU domain 2: the same bus, chip select, DRDY and power GPIO in all 3 board revisions
 # of the port; the IMU part differs by revision and is not recorded. Its chip select is
 # a GPIO, not an LPSPI PCS. The IO link is PX4IO's serial port (PX4IO_SERIAL_BASE).
 # GPIO rows: GPIO instance, pin, pad. Regenerate with `cargo xtask import-rt1176`.
+# clock/baud rows (link, value, how, source path:lines): WHAT THE PORT PROGRAMS, not a
+# reset default; they hold only if gale's clock bring-up programs the same mux/div.
+# The clock is SYS_PLL2 / div; SYS_PLL2 = 528 MHz is the port's comment, not its code.
 # kind	name	a	b	c
 spi_bus	imu2	LPSPI2	-	-
 gpio	imu2_cs	3	24	GPIO_AD_25
 gpio	imu2_drdy	2	7	GPIO_EMC_B1_39
 gpio	imu2_power	1	22	GPIO_EMC_B1_22
 uart_link	io_link	LPUART6	GPIO_EMC_B1_40	GPIO_EMC_B1_41
+clock	io_link	48000000	SYS_PLL2/11	boards/px4/fmu-v6xrt/src/imxrt_clockconfig.c:219-224
+baud	io_link	1500000	-	boards/px4/fmu-v6xrt/src/board_config.h:74

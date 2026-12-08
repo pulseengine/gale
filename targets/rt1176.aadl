@@ -177,6 +177,10 @@ public
     properties
       Gust_Target_Props::Base            => 16#40090000#;
       Gust_Target_Props::Board_Uart_Link => true;
+      -- What the board port PROGRAMS (SYS_PLL2 / 11 and PX4IO_SERIAL_BITRATE), not a
+      -- reset default: holds only if gale's clock bring-up programs the same mux/div.
+      Gust_Target_Props::Clock_Hz        => 48000000;
+      Gust_Target_Props::Baud            => 1500000;
   end Io_Link;
 
   system Board

@@ -108,6 +108,7 @@ pub fn check_board(t: &Target, board_tsv: &str, peripherals: &BTreeMap<String, u
     // and a board device sitting on a named peripheral (an SPI bus, a UART link).
     let mut gpios: BTreeMap<String, (u32, u32)> = BTreeMap::new();
     let mut links: BTreeMap<String, String> = BTreeMap::new();
+    let mut rates: BTreeMap<(String, &str), u32> = BTreeMap::new();
     let mut classic = false; // a led/button/console row: the STM32 board shape
     for line in board_tsv.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
         let f: Vec<&str> = line.split('\t').collect();
@@ -137,6 +138,14 @@ pub fn check_board(t: &Target, board_tsv: &str, peripherals: &BTreeMap<String, u
             "spi_bus" | "uart_link" => {
                 links.insert(f[1].to_ascii_lowercase(), f[2].to_string());
             }
+            // a link's functional clock (Hz) and bit rate, as the board port programs them
+            "clock" | "baud" => match f[2].parse::<u32>() {
+                Ok(v) => {
+                    let key = if f[0] == "clock" { "Clock_Hz" } else { "Baud" };
+                    rates.insert((f[1].to_ascii_lowercase(), key), v);
+                }
+                Err(_) => bad.push(format!("board reference: bad {} row `{line}`", f[0])),
+            },
             other => bad.push(format!("board reference: unknown kind `{other}`")),
         }
     }
@@ -169,6 +178,14 @@ pub fn check_board(t: &Target, board_tsv: &str, peripherals: &BTreeMap<String, u
                 None => bad.push(format!("{}: board reference names `{per}`, which is not a reference peripheral", t.name)),
             }
         }
+    }
+    // Link clock and bit rate: the same values, both ways (a model rate with no row fails too).
+    let model_rates: BTreeMap<(String, &str), u32> = model_links
+        .iter()
+        .flat_map(|d| ["Clock_Hz", "Baud"].into_iter().filter_map(move |k| d.props.get(k).map(|v| ((d.name.to_ascii_lowercase(), k), *v))))
+        .collect();
+    if model_rates != rates {
+        bad.push(format!("{}: link clocks/rates {model_rates:?} != board reference {rates:?}", t.name));
     }
     // A table with no led/button/console row (the RT1176 board, whose board facts
     // come from a flight-stack port, not a devicetree) agrees only with a model that
@@ -316,6 +333,22 @@ mod tests {
     fn a_missing_gpio_row_fails() {
         let t = RT_BOARD.replace("gpio\timu2_cs\t3\t24\tGPIO_AD_25\n", "");
         assert_eq!(check_board(&rt_target((3, 24), 0x4001_2400), &t, &reference()).len(), 1);
+    }
+
+    #[test]
+    fn link_clock_and_baud_rows_agree_with_the_model() {
+        let mut t = rt_target((3, 24), 0x4001_2400);
+        let link = t.devices.iter_mut().find(|d| d.name == "Io_Link").unwrap();
+        link.props.insert("Clock_Hz".into(), 48_000_000);
+        link.props.insert("Baud".into(), 1_500_000);
+        let rows = format!("{RT_BOARD}clock\tio_link\t48000000\tSYS_PLL2/11\tf.c:1-2\nbaud\tio_link\t1500000\t-\tg.h:3\n");
+        assert!(check_board(&t, &rows, &reference()).is_empty());
+        // PLANTED: the model's clock is 46 MHz
+        let link = t.devices.iter_mut().find(|d| d.name == "Io_Link").unwrap();
+        link.props.insert("Clock_Hz".into(), 46_000_000);
+        assert_eq!(check_board(&t, &rows, &reference()).len(), 1);
+        // and a model rate the table does not state fails too
+        assert_eq!(check_board(&t, RT_BOARD, &reference()).len(), 1);
     }
 
     #[test]

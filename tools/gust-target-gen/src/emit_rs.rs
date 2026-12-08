@@ -227,6 +227,13 @@ pub fn emit_rs(t: &Target) -> Result<String, String> {
             } else if d.props.get("Board_Spi_Bus") == Some(&1) || d.props.get("Board_Uart_Link") == Some(&1) {
                 // a board device on a peripheral: the peripheral's base (gale#572)
                 out.push_str(&format!("    pub const {n}_BASE: u32 = {};\n", hex(d.base)));
+                // what the board source programs, when the model states it
+                if let Some(v) = d.props.get("Clock_Hz") {
+                    out.push_str(&format!("    pub const {n}_CLOCK_HZ: u32 = {v};\n"));
+                }
+                if let Some(v) = d.props.get("Baud") {
+                    out.push_str(&format!("    pub const {n}_BAUD: u32 = {v};\n"));
+                }
             } else if d.props.get("Board_Gpio") == Some(&1) {
                 // (GPIO instance, pin); the active level is not in the board source
                 out.push_str(&format!("    pub const {n}: (u32, u32) = ({}, {});\n", p("Gpio_Port"), p("Gpio_Pin")));

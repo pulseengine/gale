@@ -10,11 +10,14 @@
 //!   * `rx_decide` ranks the receive errors as uart-thin does (overrun, then
 //!     framing, then noise, then data).
 //!
-//! Instance-agnostic (`base` is the caller's). The IO link is LPUART6 (TX pad GPIO_EMC_B1_40,
-//! RX pad GPIO_EMC_B1_41, per the board port in targets/reference/rt1176.board.tsv). Its base is in
-//! targets/generated/gust_target_rt1176.rs. The LPUART6 clock root is NOT settled
-//! by the pinned sources (gale#572), so `clk_hz` is the caller's too: this crate
-//! claims exactness for whatever clock it is given, not that LPUART6 runs at it.
+//! Instance-agnostic (`base` is the caller's). The IO link is LPUART6 (TX pad
+//! GPIO_EMC_B1_40, RX pad GPIO_EMC_B1_41, per the board port in
+//! targets/reference/rt1176.board.tsv); its base is in
+//! targets/generated/gust_target_rt1176.rs. The board port programs the LPUART6
+//! clock root to 48 MHz (SYS_PLL2 / 11) and the link to 1.5 Mbaud; that is what the
+//! port programs, not a reset default, so it holds only if gale's clock bring-up
+//! programs the same mux and divider. `clk_hz` stays the caller's argument: this
+//! crate claims exactness for whatever clock it is given.
 //!
 //! Register offsets and fields are from the vendor SVD for the RT1176 CM7 core
 //! (LPUART1; LPUART2..12 are `derivedFrom` it). The TX FIFO depth (4 words) is the
@@ -22,39 +25,39 @@
 //!
 //! Build:  cargo build --release --target wasm32-unknown-unknown
 //! Verify: cargo kani   (the pure config, gating and budget; mmio is stubbed)
-#![cfg_attr(not(kani), no_std)]
+#![cfg_attr(not(any(kani, test)), no_std)]
 
-#[cfg(not(kani))]
+#[cfg(not(any(kani, test)))]
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[cfg(not(kani))]
+#[cfg(not(any(kani, test)))]
 use core::alloc::{GlobalAlloc, Layout};
-#[cfg(not(kani))]
+#[cfg(not(any(kani, test)))]
 struct NoAlloc;
-#[cfg(not(kani))]
+#[cfg(not(any(kani, test)))]
 unsafe impl GlobalAlloc for NoAlloc {
     unsafe fn alloc(&self, _: Layout) -> *mut u8 {
         core::ptr::null_mut()
     }
     unsafe fn dealloc(&self, _: *mut u8, _: Layout) {}
 }
-#[cfg(not(kani))]
+#[cfg(not(any(kani, test)))]
 #[global_allocator]
 static ALLOC: NoAlloc = NoAlloc;
 
-#[cfg(not(kani))]
+#[cfg(not(any(kani, test)))]
 wit_bindgen::generate!({ world: "gust:lpuart/lpuart-driver", path: ["../../wit/hal", "wit"], generate_all, disable_run_ctors_once_workaround: true });
-#[cfg(not(kani))]
+#[cfg(not(any(kani, test)))]
 use crate::gust::hal::mmio::{read32, write32};
 
-#[cfg(kani)]
+#[cfg(any(kani, test))]
 fn read32(_addr: u32) -> u32 {
     0
 }
-#[cfg(kani)]
+#[cfg(any(kani, test))]
 fn write32(_addr: u32, _val: u32) {}
 
 // ── register map (offsets from an LPUART instance base; vendor SVD, LPUART1) ──
@@ -286,9 +289,9 @@ pub extern "C" fn lpuart_rx(base: u32) -> u32 {
     }
 }
 
-#[cfg(not(kani))]
+#[cfg(not(any(kani, test)))]
 struct Driver;
-#[cfg(not(kani))]
+#[cfg(not(any(kani, test)))]
 impl exports::gust::lpuart::lpuart::Guest for Driver {
     fn init(base: u32, clk_hz: u32, baud: u32) -> u32 {
         lpuart_init(base, clk_hz, baud)
@@ -303,7 +306,7 @@ impl exports::gust::lpuart::lpuart::Guest for Driver {
         lpuart_rx(base)
     }
 }
-#[cfg(not(kani))]
+#[cfg(not(any(kani, test)))]
 export!(Driver);
 
 // ─────────────────────────────── Kani proofs ────────────────────────────────
@@ -356,8 +359,35 @@ mod kani_proofs {
         }
     }
 
+    /// The IO link as the board port programs it: 1.5 Mbaud from the 48 MHz LPUART6
+    /// clock root (SYS_PLL2 / 11, targets/reference/rt1176.board.tsv). The search
+    /// picks the highest oversampling: OSR = 31, SBR = 1, (OSR + 1) * SBR = 32, zero
+    /// remainder. Holds for the hardware only if gale's clock bring-up programs the
+    /// same mux and divider; that is not a reset default.
+    #[kani::proof]
+    #[kani::unwind(27)]
+    fn io_link_1500000_from_48mhz_is_osr31_sbr1() {
+        let r = baud_fields(48_000_000, 1_500_000);
+        assert_eq!(r, Ok((31, 1)));
+        let (osr, sbr) = r.unwrap();
+        assert!(osr >= OSR_MIN && osr <= OSR_MAX);
+        assert_eq!((osr + 1) * sbr, 32);
+        assert_eq!((osr + 1) * sbr * 1_500_000, 48_000_000);
+        let w = baud_value(osr, sbr);
+        assert_eq!((w >> 24, w & SBR_MAX), (31, 1));
+    }
+
+    /// PLANTED (must fail, and does): a 46 MHz clock cannot make 1.5 Mbaud exactly
+    /// (46e6 / 1.5e6 is not an integer), so the search faults and the unwrap panics.
+    #[kani::proof]
+    #[kani::unwind(27)]
+    #[kani::should_panic]
+    fn planted_1500000_from_46mhz_is_rejected() {
+        let _ = baud_fields(46_000_000, 1_500_000).unwrap();
+    }
+
     /// The IO link's rate: 1.5 Mbaud from a 24 MHz clock is OSR = 15, SBR = 1, with
-    /// zero remainder. (Arithmetic only; which clock LPUART6 runs from is open.)
+    /// zero remainder. (Arithmetic only; a second clock, not the one the port programs.)
     #[kani::proof]
     #[kani::unwind(27)]
     fn io_link_1500000_from_24mhz_is_osr15_sbr1() {
@@ -482,5 +512,31 @@ mod kani_proofs {
         let ctrl: u32 = kani::any();
         kani::assume(ctrl & CTRL_TE == 0);
         assert!(may_write(DATA, ctrl));
+    }
+}
+
+// Host tests (`cargo test`): the same literal facts as the Kani harnesses, run
+// without a model checker, plus the planted 46 MHz clock.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn io_link_1500000_from_48mhz_is_osr31_sbr1() {
+        let (osr, sbr) = baud_fields(48_000_000, 1_500_000).unwrap();
+        assert_eq!((osr, sbr), (31, 1));
+        assert_eq!((osr + 1) * sbr, 32);
+        assert_eq!(48_000_000 % ((osr + 1) * sbr * 1_500_000), 0);
+    }
+
+    #[test]
+    fn planted_1500000_from_46mhz_is_refused() {
+        assert_eq!(baud_fields(46_000_000, 1_500_000), Err(Fault::Inexact));
+    }
+
+    #[test]
+    fn init_writes_nothing_for_an_inexact_baud() {
+        assert_eq!(lpuart_init(0x4009_0000, 46_000_000, 1_500_000), LPUART_FAULT);
+        assert_eq!(lpuart_init(0x4009_0000, 48_000_000, 1_500_000), 0);
     }
 }

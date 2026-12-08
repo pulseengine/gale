@@ -27,6 +27,8 @@ pub mod board {
     pub const IMU2_DRDY: (u32, u32) = (2, 7);
     pub const IMU2_POWER: (u32, u32) = (1, 22);
     pub const IO_LINK_BASE: u32 = 0x4009_0000;
+    pub const IO_LINK_CLOCK_HZ: u32 = 48000000;
+    pub const IO_LINK_BAUD: u32 = 1500000;
 }
 pub const LPSPI1_BASE: u32 = 0x4011_4000;
 pub const LPSPI2_BASE: u32 = 0x4011_8000;
