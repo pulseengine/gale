@@ -28,6 +28,16 @@
 //!     their ARCHITECTURAL address instead -- they are not skipped;
 //!   * a SoC package without a table fails, and so does a table without a package.
 //!
+//! A second source, where a SoC has one (gale#572: the RT1176, whose
+//! `rt1176.peripherals.tsv` comes from the vendor SVD and `rt1176.dts.tsv` from
+//! the pinned devicetree, both written by `cargo xtask import-rt1176`):
+//!   * a device a driver claims (not Address_Only) must be in the devicetree
+//!     table at the model's base, so its address rests on two sources;
+//!   * an address-only device the devicetree also names must agree with it;
+//!   * a peripheral the import recorded as disputed between the two may not be
+//!     modelled at all, and every memory must equal the devicetree region of the
+//!     same name in base and size.
+//!
 //! Two integrity checks ride along:
 //!   * the committed spar-items JSON (`FIXTURE`) must be byte-equal to the
 //!     pinned spar's output, so a regen that skipped the models is caught for
@@ -84,6 +94,9 @@ pub struct Modelled {
 pub struct Reference {
     pub peripherals: BTreeMap<String, u64>,
     pub console: Option<String>,
+    /// Board-table rows naming the peripheral a board device sits on (`spi_bus`,
+    /// `uart_link`): device name, lower-cased -> reference peripheral (gale#572).
+    pub links: BTreeMap<String, String>,
 }
 
 // ---------------------------------------------------------------- tiny JSON
@@ -350,10 +363,10 @@ pub fn modelled(items: &Json) -> Result<Vec<Modelled>, String> {
                         base,
                         console: flag(c, "Console"),
                     }),
-                    None if flag(c, "Board_Led") || flag(c, "Board_Button") => {}
+                    None if flag(c, "Board_Led") || flag(c, "Board_Button") || flag(c, "Board_Gpio") => {}
                     None => {
                         return Err(format!(
-                            "{pkg}::{name}: device has no Base and is not a board LED/button -- \
+                            "{pkg}::{name}: device has no Base and is not a board LED/button/GPIO -- \
                              it would silently drop out of the comparison"
                         ))
                     }
@@ -382,6 +395,16 @@ pub fn parse_peripherals(tsv: &str) -> Result<BTreeMap<String, u64>, String> {
     Ok(out)
 }
 
+/// `spi_bus` and `uart_link` rows: name (column 2) -> peripheral (column 3).
+pub fn board_links(tsv: &str) -> BTreeMap<String, String> {
+    tsv.lines()
+        .filter(|l| !l.trim_start().starts_with('#'))
+        .map(|l| l.split('\t').collect::<Vec<_>>())
+        .filter(|f| f.len() >= 3 && (f[0] == "spi_bus" || f[0] == "uart_link"))
+        .map(|f| (f[1].trim().to_ascii_lowercase(), f[2].trim().to_string()))
+        .collect()
+}
+
 /// The UART the board table's `console` row names (column 2).
 pub fn board_console(tsv: &str) -> Option<String> {
     tsv.lines()
@@ -394,6 +417,9 @@ pub fn board_console(tsv: &str) -> Option<String> {
 fn reference_name(m: &Modelled, r: &Reference) -> Option<String> {
     if m.console {
         return r.console.clone();
+    }
+    if let Some(p) = r.links.get(&m.name.to_ascii_lowercase()) {
+        return Some(p.clone());
     }
     let up = m.name.to_ascii_uppercase();
     Some(ALIASES.iter().find(|(g, _)| *g == up).map(|(_, x)| x.to_string()).unwrap_or(up))
@@ -444,6 +470,128 @@ pub fn judge(models: &[Modelled], refs: &BTreeMap<String, Reference>) -> (usize,
         }
     }
     (checked, bad)
+}
+
+// ---------------------------------------------------------------- second source
+// A SoC whose table came from a vendor SVD also has `<stem>.dts.tsv`, the same
+// facts read from the pinned devicetree (gale#572). For those packages the model
+// is held to BOTH: a device a driver claims (not Address_Only) must be in the
+// devicetree too, at the same base; a peripheral the two sources disagree on
+// may not be modelled at all; and every memory must equal the devicetree's
+// region of the same name, base AND size.
+
+/// One modelled fact the second-source check reads: a device or a memory.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Fact {
+    pub package: String,
+    /// Classifier name upper-cased, without an implementation suffix (`Itcm.i` -> `ITCM`).
+    pub name: String,
+    pub memory: bool,
+    pub base: u64,
+    pub length: Option<u64>,
+    pub address_only: bool,
+    pub console: bool,
+}
+
+fn int_prop(c: &Json, key: &str) -> Option<u64> {
+    c.get("properties").map(Json::arr).unwrap_or(&[]).iter().find_map(|p| {
+        let pn = p.get("name").and_then(Json::str).unwrap_or("");
+        if pn.rsplit("::").next() != Some(key) {
+            return None;
+        }
+        match p.get("typed_value").and_then(|t| t.get("Integer")).map(Json::arr).and_then(|a| a.first()) {
+            Some(Json::Num(n)) if *n >= 0.0 && n.fract() == 0.0 && *n <= u32::MAX as f64 => Some(*n as u64),
+            _ => None,
+        }
+    })
+}
+
+/// Devices and memories with a Base, from spar's items, for the packages in `pkgs`.
+pub fn facts(items: &Json, pkgs: &BTreeSet<String>) -> Vec<Fact> {
+    let mut out = Vec::new();
+    for p in items.arr() {
+        let Some(pkg) = p.get("name").and_then(Json::str) else { continue };
+        if !pkgs.contains(&pkg.to_ascii_lowercase()) {
+            continue;
+        }
+        for list in ["component_types", "component_impls"] {
+            for c in p.get(list).map(Json::arr).unwrap_or(&[]) {
+                let cat = c.get("category").and_then(Json::str).unwrap_or("");
+                if cat != "device" && cat != "memory" {
+                    continue;
+                }
+                let Some(base) = int_prop(c, "Base") else { continue };
+                let name = c.get("name").and_then(Json::str).unwrap_or("");
+                out.push(Fact {
+                    package: pkg.to_string(),
+                    name: name.split('.').next().unwrap_or(name).to_ascii_uppercase(),
+                    memory: cat == "memory",
+                    base,
+                    length: int_prop(c, "Length"),
+                    address_only: flag(c, "Address_Only"),
+                    // a board device on a named peripheral is compared through the board table
+                    console: flag(c, "Console") || flag(c, "Board_Spi_Bus") || flag(c, "Board_Uart_Link"),
+                });
+            }
+        }
+    }
+    out
+}
+
+/// The devicetree table and the names its header records as disputed.
+#[derive(Debug, Clone, Default)]
+pub struct SecondSource {
+    pub nodes: BTreeMap<String, (u64, u64)>,
+    pub disputed: BTreeSet<String>,
+}
+
+/// The second-source decision, apart from I/O. `dts` is keyed by table stem.
+/// Returns (facts compared, problems).
+pub fn judge_second_source(facts: &[Fact], dts: &BTreeMap<String, SecondSource>) -> (usize, Vec<String>) {
+    let mut bad = Vec::new();
+    let mut n = 0;
+    for f in facts {
+        let stem = f.package.to_ascii_lowercase();
+        let Some(s) = dts.get(&stem) else { continue };
+        if f.console {
+            continue; // compared through the board table's UART by `judge`
+        }
+        n += 1;
+        let what = if f.memory { "memory" } else { "device" };
+        if s.disputed.contains(&f.name) {
+            bad.push(format!(
+                "{}::{}: the vendor SVD and the devicetree disagree on this {what}'s base ({stem}.dts.tsv header) -- it may not be modelled",
+                f.package, f.name
+            ));
+            continue;
+        }
+        match s.nodes.get(&f.name) {
+            None if f.memory || !f.address_only => bad.push(format!(
+                "{}::{} (base 0x{:08X}): a {} is held to two sources, and {stem}.dts.tsv has no `{}`",
+                f.package,
+                f.name,
+                f.base,
+                if f.memory { "memory" } else { "device a driver claims" },
+                f.name
+            )),
+            None => {}
+            Some(&(b, _)) if b != f.base => bad.push(format!(
+                "{}::{}: model base 0x{:08X} != devicetree 0x{b:08X}",
+                f.package, f.name, f.base
+            )),
+            Some(&(_, z)) if f.memory && f.length != Some(z) => bad.push(format!(
+                "{}::{}: model length {:?} != devicetree size 0x{z:X}",
+                f.package, f.name, f.length
+            )),
+            Some(_) => {}
+        }
+    }
+    for stem in dts.keys() {
+        if !facts.iter().any(|f| f.package.to_ascii_lowercase() == *stem) {
+            bad.push(format!("targets/reference/{stem}.dts.tsv has no modelled package"));
+        }
+    }
+    (n, bad)
 }
 
 // ---------------------------------------------------------------- sha256
@@ -649,13 +797,39 @@ pub fn run_in(repo: &Path, path: Option<&OsStr>) -> Verdict {
             Err(e) => return Verdict::Refused(format!("{t}: {e}")),
         };
         let board = std::fs::read_to_string(repo.join(format!("targets/reference/{stem}.board.tsv"))).unwrap_or_default();
-        refs.insert(stem, Reference { peripherals, console: board_console(&board) });
+        refs.insert(stem, Reference { peripherals, console: board_console(&board), links: board_links(&board) });
     }
     if refs.is_empty() {
         return Verdict::Refused("no targets/reference/*.peripherals.tsv -- the check would be vacuous".into());
     }
 
+    // The second source, where a SoC has one (`<stem>.dts.tsv`).
+    let Some(dts_tables) = git_ls(repo, &["targets/reference/*.dts.tsv"]) else {
+        return Verdict::Refused("git ls-files failed -- the gate cannot answer".into());
+    };
+    let mut second = BTreeMap::new();
+    for t in &dts_tables {
+        let stem = t.rsplit('/').next().unwrap_or(t).trim_end_matches(".dts.tsv").to_string();
+        let text = match std::fs::read_to_string(repo.join(t)) {
+            Ok(s) => s,
+            Err(e) => return Verdict::Refused(format!("{t}: {e}")),
+        };
+        let nodes = match crate::import_rt1176::parse_dts_table(&text) {
+            Ok(n) if !n.is_empty() => n,
+            Ok(_) => return Verdict::Refused(format!("{t}: no rows -- the check would be vacuous")),
+            Err(e) => return Verdict::Refused(format!("{t}: {e}")),
+        };
+        if !refs.contains_key(&stem) {
+            bad.push(format!("{t}: a second source for a SoC with no {stem}.peripherals.tsv"));
+        }
+        let disputed = crate::import_rt1176::recorded_disagreements(&text).into_iter().collect();
+        second.insert(stem, SecondSource { nodes, disputed });
+    }
+
     let (checked, problems) = judge(&devices, &refs);
+    bad.extend(problems);
+    let pkgs: BTreeSet<String> = second.keys().cloned().collect();
+    let (second_checked, problems) = judge_second_source(&facts(&items, &pkgs), &second);
     bad.extend(problems);
     if !fixture_fresh {
         bad.push(format!(
@@ -675,6 +849,10 @@ pub fn run_in(repo: &Path, path: Option<&OsStr>) -> Verdict {
             devices.iter().filter(|d| !d.console && CORE.iter().any(|(n, _)| *n == d.name.to_ascii_uppercase())).count(),
             refs.len(),
             all_tables.len()
+        ),
+        format!(
+            "{} second-source (devicetree) table(s); {second_checked} device(s)/memories held to them",
+            second.len()
         ),
     ];
     let mut lines = lines_head;
@@ -737,6 +915,22 @@ fn good_devs() -> Vec<String> {
         dev("Led_Ld3", None, &["Board_Led"]),
     ]
 }
+
+/// The stub items plus an RT1176 package: Lpuart6 and Lpspi2 as driver-claimed
+/// devices, Lpuart1 address-only, and an ITCM memory.
+fn rt_items(lpuart6: u64, itcm_len: u64) -> String {
+    let stm = stub_items(&good_devs());
+    let rt = format!(
+        r#"{{"name":"RT1176","component_types":[{},{},{},{{"name":"Itcm","category":"memory","properties":[{{"name":"Gust_Target_Props::Base","typed_value":{{"Integer":[0,null]}}}},{{"name":"Gust_Target_Props::Length","typed_value":{{"Integer":[{itcm_len},null]}}}}]}}],"component_impls":[]}}"#,
+        dev("Lpuart6", Some(lpuart6), &[]),
+        dev("Lpspi2", Some(0x4011_8000), &[]),
+        dev("Lpuart1", Some(0x4007_C000), &["Address_Only"]),
+    );
+    format!("{},{rt}]", &stm[..stm.len() - 1])
+}
+
+const RT_TABLE: &str = "# name\tbase\nLPSPI2\t0x40118000\nLPUART1\t0x4007C000\nLPUART6\t0x40090000\n";
+const RT_DTS: &str = "# Disagreeing with the vendor SVD (the model may not carry these): IOMUXC_LPSR_GPR (SVD 0x40C0C000, devicetree 0x40C08000).\n# name\tbase\tsize\nITCM\t0x00000000\t0x40000\nLPSPI2\t0x40118000\t0x4000\nLPUART6\t0x40090000\t0x4000\n";
 
 const GOOD_TABLE: &str = "# name\tbase\nIWDG\t0x40003000\nUSART2\t0x40004400\n";
 const GOOD_BOARD: &str = "# kind\tname\tport|tx\tpin|rx\tactive\nconsole\tUSART2\tA2\tA3\t-\n";
@@ -823,6 +1017,19 @@ impl Stub {
         self.write("ctl/items", &items)?;
         self.write("ctl/rc", "0\n")?;
         self.write("ctl/version", "spar 0.0.0-selftest\n")
+    }
+
+    /// Add the RT1176 package and its two tables (digests recorded), with the
+    /// model's LPUART6 at `lpuart6`, and `table`/`dts` as the two sources.
+    fn rt(&self, lpuart6: u64, table: Option<&str>, dts: &str) -> Result<(), String> {
+        self.emit(&rt_items(lpuart6, 0x40000))?;
+        let mut sums = vec![("stm32x.board.tsv", GOOD_BOARD), ("stm32x.peripherals.tsv", GOOD_TABLE), ("rt1176.dts.tsv", dts)];
+        self.write("repo/targets/reference/rt1176.dts.tsv", dts)?;
+        if let Some(t) = table {
+            self.write("repo/targets/reference/rt1176.peripherals.tsv", t)?;
+            sums.push(("rt1176.peripherals.tsv", t));
+        }
+        self.write(&format!("repo/{SUMS}"), &Self::sums(&sums))
     }
 
     /// Set what spar emits AND make the fixture agree, so only the property under
@@ -916,6 +1123,7 @@ pub fn self_test(_repo: &Path, _t: Option<&str>) -> Verdict {
                 .into_iter()
                 .collect(),
             console: Some("USART2".into()),
+            links: [("imu2".to_string(), "IWDG".to_string())].into_iter().collect(),
         },
     );
     let j = |ms: &[Modelled]| judge(ms, &refs);
@@ -929,12 +1137,30 @@ pub fn self_test(_repo: &Path, _t: Option<&str>) -> Verdict {
     let con = |b: u64| Modelled { console: true, ..m("Board_Console", b) };
     ck("console compared via the board table's UART", j(&[con(0x4000_4400)]) == (1, vec![]));
     ck("console at the wrong UART base fails", j(&[con(0x4001_3800)]).1.len() == 1);
+    ck("a board bus device is compared at the peripheral its board row names", j(&[m("Imu2", 0x4000_3000)]) == (1, vec![]));
+    ck("PLANTED: a board bus device off its named peripheral fails", j(&[m("Imu2", 0x4000_4000)]).1.len() == 1);
+    ck("board links parsed from spi_bus/uart_link rows", board_links("# c\nspi_bus\timu2\tLPSPI2\t-\t-\ngpio\timu2_cs\t3\t24\tGPIO_AD_25\nuart_link\tio_link\tLPUART6\tA\tB\n").len() == 2);
     ck("MPU at its architectural address passes, and is counted", j(&[m("Mpu", 0xE000_ED90)]) == (1, vec![]));
     ck("MPU moved to 0xE000ED00 fails", j(&[m("Mpu", 0xE000_ED00)]).1.len() == 1);
     ck("an unknown PPB device is NOT exempt", j(&[m("Dwt", 0xE000_1000)]).1.len() == 1);
     let other = Modelled { package: "STM32Y".into(), ..m("Iwdg", 0x4000_3000) };
     ck("package without a reference table fails", j(&[m("Iwdg", 0x4000_3000), other]).1.len() == 1);
     ck("reference table without a package fails", j(&[]).1.len() == 1);
+
+    // ---- the second source (gale#572)
+    let f = |n: &str, b: u64, ao: bool| Fact { package: "RT1176".into(), name: n.into(), memory: false, base: b, length: None, address_only: ao, console: false };
+    let mem = |n: &str, b: u64, l: u64| Fact { memory: true, length: Some(l), ..f(n, b, false) };
+    let mut ss = BTreeMap::new();
+    let nodes: BTreeMap<String, (u64, u64)> = [("LPUART6".to_string(), (0x4009_0000u64, 0x4000u64)), ("ITCM".into(), (0, 0x40000))].into_iter().collect();
+    ss.insert("rt1176".to_string(), SecondSource { nodes, disputed: ["IOMUXC_LPSR_GPR".to_string()].into_iter().collect() });
+    let k = |fs: &[Fact]| judge_second_source(fs, &ss);
+    ck("second source: agreeing device and memory pass", k(&[f("LPUART6", 0x4009_0000, false), mem("ITCM", 0, 0x40000)]) == (2, vec![]));
+    ck("second source: PLANTED shifted LPUART6 fails", k(&[f("LPUART6", 0x4009_4000, false)]).1.len() == 1);
+    ck("second source: PLANTED driver-claimed LPSPI2 absent from the devicetree fails", k(&[f("LPUART6", 0x4009_0000, false), f("LPSPI2", 0x4011_8000, false)]).1.len() == 1);
+    ck("second source: an address-only device absent from the devicetree passes", k(&[f("LPUART6", 0x4009_0000, false), f("CAAM", 0x4044_0000, true)]).1.is_empty());
+    ck("second source: a disputed peripheral may not be modelled, even address-only", k(&[f("LPUART6", 0x4009_0000, false), f("IOMUXC_LPSR_GPR", 0x40C0_C000, true)]).1.len() == 1);
+    ck("second source: memory size differing fails", k(&[f("LPUART6", 0x4009_0000, false), mem("ITCM", 0, 0x80000)]).1.len() == 1);
+    ck("second source: a table with no modelled package fails", k(&[]).1.len() == 1);
 
     // ---- run() end to end, against a stub repo with stub varve and spar
     let stub = match Stub::new() {
@@ -998,6 +1224,29 @@ pub fn self_test(_repo: &Path, _t: Option<&str>) -> Verdict {
         })),
         ("no committed model is refused", "bin", is_refused, Box::new(|s| {
             std::fs::remove_file(s.root.join("repo/targets/stm32x.aadl")).map_err(|e| e.to_string())
+        })),
+        // gale#572: the RT1176 tables (vendor SVD + devicetree, two sources).
+        ("positive control: RT1176 model agreeing with both sources passes", "bin", is_pass, Box::new(|s| {
+            s.rt(0x4009_0000, Some(RT_TABLE), RT_DTS)
+        })),
+        ("PLANTED: model LPUART6 shifted to 0x40094000 fails", "bin", is_fail, Box::new(|s| {
+            s.rt(0x4009_4000, Some(RT_TABLE), RT_DTS)
+        })),
+        ("PLANTED: LPUART6 shifted in the devicetree table only fails", "bin", is_fail, Box::new(|s| {
+            s.rt(0x4009_0000, Some(RT_TABLE), &RT_DTS.replace("LPUART6\t0x40090000", "LPUART6\t0x40094000"))
+        })),
+        ("PLANTED: the LPSPI2 row missing from the SVD table fails", "bin", is_fail, Box::new(|s| {
+            s.rt(0x4009_0000, Some(&RT_TABLE.replace("LPSPI2\t0x40118000\n", "")), RT_DTS)
+        })),
+        ("PLANTED: the LPSPI2 row missing from the devicetree table fails", "bin", is_fail, Box::new(|s| {
+            s.rt(0x4009_0000, Some(RT_TABLE), &RT_DTS.replace("LPSPI2\t0x40118000\t0x4000\n", ""))
+        })),
+        ("PLANTED: no rt1176.peripherals.tsv for the RT1176 model fails", "bin", is_fail, Box::new(|s| {
+            s.rt(0x4009_0000, None, RT_DTS)
+        })),
+        ("PLANTED: ITCM length differing from the devicetree fails", "bin", is_fail, Box::new(|s| {
+            s.rt(0x4009_0000, Some(RT_TABLE), RT_DTS)?;
+            s.emit(&rt_items(0x4009_0000, 0x80000))
         })),
     ];
     for (what, path, expect, setup) in &cases {

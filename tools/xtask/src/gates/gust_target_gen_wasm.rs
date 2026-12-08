@@ -562,7 +562,7 @@ mod tests {
     }
 
     #[test]
-    fn regen_board_list_is_the_five_boards() {
+    fn regen_board_list_is_the_six_boards() {
         let b = regen_boards(&repo()).expect("regen.sh parses");
         assert_eq!(
             b,
@@ -572,6 +572,7 @@ mod tests {
                 "STM32WL55::Board.nucleo",
                 "STM32WB55::Board.nucleo",
                 "STM32G031::Board.nucleo",
+                "RT1176::Board.cm7",
             ]
         );
     }

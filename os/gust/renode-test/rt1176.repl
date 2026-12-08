@@ -1,0 +1,52 @@
+// RT1176, Cortex-M7 side only (gale#572). gale's own copy of the M7 part of
+// pulseengine/jess@d345fbe8b37d80ab03eb363c56b830364c4bcdd9
+// hardware/renode/vehicle/rt1176-dualcore.repl
+// (sha256 6167150cc1fb422c7480e17c7f573fec246ef95ba4fe1c2950dfcc100547adfb).
+//
+// Changes from that file, each stated:
+//   * M7 only: the Cortex-M4, its NVIC, the shared ring and the MU stub are left
+//     out (PR 1 is M7-only; which core reads the IMU is an open question), so the
+//     NVIC is registered at its plain address rather than per CPU.
+//   * OCRAM is the devicetree's OCRAM1 + OCRAM2 (0x20240000, 1 MiB), not 0x1C0000.
+//   * Added: LPSPI1..6 (SPI.IMXRT_LPSPI) and LPUART6 (UART.NXP_LPUART) at the bases
+//     in targets/generated/gust_target_rt1176.rs, with the devicetree's IRQ numbers.
+//
+// Every peripheral base and memory region here must equal the generated target
+// constants: `cargo xtask check rt1176-repl` (planted: a shifted base fails).
+// This platform is evidence about Renode's models, never about the board.
+
+nvic: IRQControllers.NVIC @ sysbus 0xE000E000
+    systickFrequency: 1000000000
+    priorityMask: 0xF0
+    IRQ -> cpu@0
+
+cpu: CPU.CortexM @ sysbus
+    cpuType: "cortex-m7"
+    nvic: nvic
+
+itcm: Memory.MappedMemory @ sysbus 0x00000000
+    size: 0x40000
+dtcm: Memory.MappedMemory @ sysbus 0x20000000
+    size: 0x40000
+ocram: Memory.MappedMemory @ sysbus 0x20240000
+    size: 0x100000
+flexspi2: Memory.MappedMemory @ sysbus 0x30000000
+    size: 0x4000000
+
+lpuart1: UART.NXP_LPUART @ sysbus 0x4007C000
+    IRQ -> nvic@20
+lpuart6: UART.NXP_LPUART @ sysbus 0x40090000
+    IRQ -> nvic@25
+
+lpspi1: SPI.IMXRT_LPSPI @ sysbus 0x40114000
+    IRQ -> nvic@38
+lpspi2: SPI.IMXRT_LPSPI @ sysbus 0x40118000
+    IRQ -> nvic@39
+lpspi3: SPI.IMXRT_LPSPI @ sysbus 0x4011C000
+    IRQ -> nvic@40
+lpspi4: SPI.IMXRT_LPSPI @ sysbus 0x40120000
+    IRQ -> nvic@41
+lpspi5: SPI.IMXRT_LPSPI @ sysbus 0x40C2C000
+    IRQ -> nvic@42
+lpspi6: SPI.IMXRT_LPSPI @ sysbus 0x40C30000
+    IRQ -> nvic@43
