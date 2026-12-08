@@ -41,7 +41,7 @@ fn usage() -> String {
            cargo xtask renode-elfs              build the Renode test images from source (os/gust/renode-test), then f100-fit\n  \
            cargo xtask f100-fit                 the F100 failsafe image fits 4,096 B, and a planted over-budget one is refused (gale#573)\n  \
            cargo xtask linmem-reach --elf IMAGE [--root SYM|0xADDR]... [--objdump PATH] [--mcpu CPU] [--mattr FEATURES] | --self-test\n  \
-                                        every r11 (wasm linear-memory) access reachable in IMAGE is backed by a RAM object (gale#398)\n  \
+                                        every r11 (wasm linear-memory) access reachable in IMAGE is backed by a RAM object (gale#398); exit 4 = base backed, offset unproven\n  \
            cargo xtask renode-two-tenant build|run|check|self-test\n  \
                                         gust_two_tenant on Renode against two_tenant.expected\n  \
            cargo xtask hosted two-tenant [--arm A] [--result FILE] [--self-test]\n  \

@@ -54,8 +54,19 @@
 //! 5. Verdict per reachable access and per r11 base reaching it: BACKED only
 //!    if the base is a known constant and [base+off, base+off+size) lies inside
 //!    one sized data symbol (STT_OBJECT) inside an allocated RAM section of the
-//!    image. Anything else -- r11 not set, r11 unknown, an offset the pass
-//!    cannot bound -- is unbacked, and the gate FAILS.
+//!    image. Three classes, each counted and printed:
+//!    - BACKED: as above;
+//!    - BASE BACKED, OFFSET UNPROVEN: r11 is a known constant inside a sized
+//!      RAM object, but the offset has no static bound (`[r11, rN]` with rN
+//!      unknown). Not accepted: it is in range only if synth emitted software
+//!      bounds checks AND the object is the module's whole linear memory (e.g.
+//!      64 KiB = one wasm page), and neither is visible in the ELF. An overrun
+//!      lands in neighbouring RAM, where silicon does not fault;
+//!    - UNBACKED: everything else -- r11 not set, r11 unknown, r11 outside any
+//!      RAM object, or a bounded offset past the object.
+//!
+//!    Exit codes: 0 every reachable pair BACKED; 1 any UNBACKED; 4 none
+//!    UNBACKED but some BASE BACKED, OFFSET UNPROVEN; 2 usage; 3 refused.
 //!
 //! Covered address forms: `[rB, #imm]` (pre/post-index, writeback), `[rB]`,
 //! `[rB, rI{, lsl #n}]`, `ldm/stm rB`, `ldrd/strd`, where rB or rI holds the
@@ -740,6 +751,9 @@ pub struct Finding {
     pub base: Base,
     /// Some(symbol) if backed.
     pub backed_by: Option<String>,
+    /// Some(symbol+off) when the access is NOT bounded but r11 itself (a constant)
+    /// lies inside a sized RAM object: "base backed, offset unproven".
+    pub base_object: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -756,8 +770,13 @@ pub struct Report {
 }
 
 impl Report {
+    /// Neither the access nor its base lies in a RAM object (or r11 is not a constant).
     pub fn unbacked(&self) -> usize {
-        self.findings.iter().filter(|f| f.backed_by.is_none()).count()
+        self.findings.iter().filter(|f| f.backed_by.is_none() && f.base_object.is_none()).count()
+    }
+    /// r11 lies in a RAM object, the offset has no static bound.
+    pub fn offset_unproven(&self) -> usize {
+        self.findings.iter().filter(|f| f.base_object.is_some()).count()
     }
 }
 
@@ -866,6 +885,12 @@ pub fn analyze(text: &str, img: &Image, extra_roots: &[String]) -> Result<Report
         }
         img.objects.iter().find(|(_, s, e)| lo >= *s && hi <= *e).map(|(n, s, _)| format!("{n}+{:#x}", lo - s))
     };
+    let base_in_object = |c: u32| -> Option<String> {
+        if !img.ram.iter().any(|(_, s, e)| c >= *s && c < *e) {
+            return None;
+        }
+        img.objects.iter().find(|(_, s, e)| c >= *s && c < *e).map(|(n, s, e)| format!("{n}+{:#x} (object {} B)", c - s, e - s))
+    };
     for (k, f) in funcs.iter().enumerate() {
         if entry[k].is_empty() {
             if !sums[k].accesses.is_empty() {
@@ -883,7 +908,11 @@ pub fn analyze(text: &str, img: &Image, extra_roots: &[String]) -> Result<Report
                     (Base::Abs(base), Some(o)) => backed(base.wrapping_add(o), a.size),
                     _ => None,
                 };
-                report.findings.push(Finding { func: f.name.clone(), func_addr: f.start, access: a.clone(), base: b.clone(), backed_by });
+                let base_object = match (b, a.off) {
+                    (Base::Abs(base), None) => base_in_object(*base),
+                    _ => None,
+                };
+                report.findings.push(Finding { func: f.name.clone(), func_addr: f.start, access: a.clone(), base: b.clone(), backed_by, base_object });
             }
         }
     }
@@ -913,6 +942,9 @@ pub fn print(r: &Report) {
         };
         let verdict = match (&f.backed_by, &f.base, f.access.off) {
             (Some(s), _, _) => format!("BACKED by {s}"),
+            (None, _, None) if f.base_object.is_some() => {
+                format!("BASE BACKED, OFFSET UNPROVEN: r11 = {}, register offset has no static bound", f.base_object.as_deref().unwrap_or(""))
+            }
             (None, Base::Abs(a), Some(o)) => format!("UNBACKED: absolute {:#010x} is not inside one RAM object", a.wrapping_add(o)),
             _ => "UNBACKED".into(),
         };
@@ -1081,15 +1113,29 @@ fn check_with(elf: &Path, roots: &[String], objdump: Option<&Path>, inject: bool
         }
     };
     print(&r);
-    let bad = r.unbacked();
+    let (bad, unproven) = (r.unbacked(), r.offset_unproven());
+    let backed = r.findings.len() - bad - unproven;
+    println!("linmem-reach: classes: BACKED {backed}, BASE BACKED OFFSET UNPROVEN {unproven}, UNBACKED {bad} (reachable access/base pairs)");
+    exit_code(&r)
+}
+
+/// Exit 4: the r11 window is real, but a register-indexed access has no static bound.
+pub const EXIT_UNPROVEN: i32 = 4;
+
+/// 1 if any reachable pair is UNBACKED; else 4 if any is BASE BACKED, OFFSET
+/// UNPROVEN; else 0. Never a silent accept of an unbounded offset.
+pub fn exit_code(r: &Report) -> i32 {
+    let (bad, unproven) = (r.unbacked(), r.offset_unproven());
     if bad > 0 {
         eprintln!("linmem-reach: FAIL -- {bad} reachable r11 (wasm linear-memory) access/base pair(s) the image does not back (gale#398)");
         1
-    } else {
-        println!(
-            "linmem-reach: PASS -- {} reachable r11 access/base pair(s), all inside a RAM object of the image",
-            r.findings.len()
+    } else if unproven > 0 {
+        eprintln!(
+            "linmem-reach: UNPROVEN (exit 4) -- {unproven} reachable register-indexed access(es) whose r11 lies in a RAM object but whose offset has no static bound; in range only if synth's software bounds checks hold and the object is the whole linear memory, which the ELF does not show (gale#398)"
         );
+        EXIT_UNPROVEN
+    } else {
+        println!("linmem-reach: PASS -- {} reachable r11 access/base pair(s), all inside a RAM object of the image", r.findings.len());
         0
     }
 }
@@ -1179,6 +1225,28 @@ pub fn plant_image() -> Image {
         objects: vec![("WIN".into(), 0x2000_0000, 0x2000_0020)],
         ..Default::default()
     }
+}
+
+/// The entry sets r11 to the start of the 32 B RAM object WIN (0x2000_0000)
+/// and `bl`s `idx`, which loads `[r11, r1]` with r1 unknown: the base is
+/// backed, the offset is not bounded -> BASE BACKED, OFFSET UNPROVEN, exit 4.
+/// `entry_bl_callee_plant(true)` adds `ldr r0, [r11, #0x40]`, provably past
+/// WIN, so the same image is UNBACKED, exit 1. The entry `bl`s its callee
+/// directly: the entry -> bl -> callee path the reachability pass must follow.
+pub fn entry_bl_callee_plant(out_of_object: bool) -> String {
+    let extra = if out_of_object { "     444:      \tldr.w\tr0, [r11, #0x40]\n" } else { "" };
+    format!(
+        "
+00000400 <_reset>:
+     400:      \tmov.w\tr11, #0x20000000
+     404:      \tbl\t0x440 <idx>
+     408:      \tb\t0x408 <_reset+0x8>
+
+00000440 <idx>:
+     440:      \tldr.w\tr0, [r11, r1]
+{extra}     448:      \tbx\tlr
+"
+    )
 }
 
 /// The plant with `main`'s direct call to `reachable` removed.
@@ -1343,8 +1411,7 @@ pub fn self_test_offline() -> i32 {
         }
     };
     let code = |t: &str, img: &Image| match analyze(t, img, &[]) {
-        Ok(r) if r.unbacked() > 0 => 1,
-        Ok(_) => 0,
+        Ok(r) => exit_code(&r),
         Err(e) => {
             println!("linmem-reach self-test: refused: {e}");
             3
@@ -1353,6 +1420,8 @@ pub fn self_test_offline() -> i32 {
     expect("reachable `ldr r0, [r11, #0xc]` with r11 never set", code(PLANT, &img), 1);
     expect("same access, only in an unreachable function (+ a trampolined one)", code(&plant_without_direct_call(), &img), 0);
     expect("empty disassembly", code("", &img), 3);
+    expect("entry bl's a callee: [r11, r1] with r11 = start of RAM object WIN", code(&entry_bl_callee_plant(false), &img), 4);
+    expect("same, plus [r11, #0x40] past WIN's 32 B", code(&entry_bl_callee_plant(true), &img), 1);
     expect("FUNC symbols all decoded, a literal pool inside `tramp`", code(PLANT, &funcs), 1);
     expect("the reachable function shown as .word data", code(&plant_decoded_as_data(), &funcs), 3);
     let missing = check(Path::new("/nonexistent/linmem-reach-plant.elf"), &[], None, &[]);
@@ -1611,6 +1680,24 @@ mod tests {
         let f: Vec<(String, u32, u32, bool)> = img.funcs.iter().map(|f| (f.name.clone(), f.addr, f.size, f.thumb)).collect();
         assert_eq!(f, vec![("Reset".into(), 0, 8, true), ("f".into(), 0xc, 6, true)]);
         assert_eq!(img.entry, Some(1));
+    }
+
+    #[test]
+    fn base_backed_offset_unproven_is_its_own_class() {
+        let r = analyze(&entry_bl_callee_plant(false), &plant_image(), &[]).unwrap();
+        assert_eq!(r.roots.len(), 1);
+        assert_eq!(r.reachable, 2, "the entry's bl callee is reached");
+        assert_eq!((r.unbacked(), r.offset_unproven()), (0, 1));
+        assert_eq!(r.findings[0].base, Base::Abs(0x2000_0000));
+        assert_eq!(r.findings[0].base_object.as_deref(), Some("WIN+0x0 (object 32 B)"));
+        assert_eq!(exit_code(&r), EXIT_UNPROVEN);
+        let r = analyze(&entry_bl_callee_plant(true), &plant_image(), &[]).unwrap();
+        assert_eq!((r.unbacked(), r.offset_unproven()), (1, 1));
+        assert_eq!(exit_code(&r), 1);
+        // r11 not in any RAM object: an unbounded offset stays UNBACKED
+        let t = entry_bl_callee_plant(false).replace("#0x20000000", "#0x30000000");
+        let r = analyze(&t, &plant_image(), &[]).unwrap();
+        assert_eq!((r.unbacked(), r.offset_unproven()), (1, 0));
     }
 
     #[test]
