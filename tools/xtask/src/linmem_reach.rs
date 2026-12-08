@@ -1,5 +1,5 @@
 //! Which wasm linear-memory addresses a linked image can REACH through r11:
-//! `cargo xtask linmem-reach --elf IMAGE [--root SYM|0xADDR]... [--objdump PATH]` (gale#398).
+//! `cargo xtask linmem-reach --elf IMAGE [--root SYM|0xADDR]... [--objdump PATH] [--mcpu CPU] [--mattr FEATURES]` (gale#398).
 //!
 //! synth-dissolved code addresses wasm linear memory as `[r11 + wasm_addr]`:
 //! r11 is memory 0's base, and the embedder must set it. If nothing sets it, a
@@ -32,6 +32,11 @@
 //!      start, and at most half of its sized range may show as data or
 //!      `<unknown>`; otherwise REFUSED, naming the symbols. An image with no
 //!      FUNC symbol at all (stripped) is REFUSED. The counts are printed.
+//!    - `--mcpu CPU` / `--mattr FEATURES` pass through to llvm-objdump and are
+//!      printed. llvm-objdump 1.100.0 decodes VFP double-precision only with an
+//!      explicit --mcpu, whatever the ELF attributes say (measured): f64 code
+//!      shows as `<unknown>` and the coverage rule REFUSES. `--mcpu=cortex-m7`
+//!      and `--mattr=+fp-armv8d16` both decode it. Default: no flag.
 //! 2. Roots: the ELF entry, every `.vector_table` word that is a function
 //!    address (r11 NOT SET by the image there), `--root SYM` (not set), and
 //!    every function whose address appears as a data word in an allocated
@@ -953,8 +958,9 @@ fn objdump_path(explicit: Option<&Path>) -> Result<PathBuf, String> {
 }
 
 /// `llvm-objdump -d` of the image; Err if the disassembler cannot run or fails.
-pub fn disassemble(od: &Path, elf: &Path) -> Result<String, String> {
-    match Command::new(od).args(["-d", "--no-show-raw-insn"]).arg(elf).output() {
+/// `decode` is passed through (`--mcpu=..`, `--mattr=..`).
+pub fn disassemble(od: &Path, elf: &Path, decode: &[String]) -> Result<String, String> {
+    match Command::new(od).args(["-d", "--no-show-raw-insn"]).args(decode).arg(elf).output() {
         Ok(o) if o.status.success() => Ok(String::from_utf8_lossy(&o.stdout).into_owned()),
         Ok(o) => Err(format!("{} exited {}: {}", od.display(), o.status, String::from_utf8_lossy(&o.stderr).trim())),
         Err(e) => Err(format!("cannot run {}: {e}", od.display())),
@@ -999,13 +1005,13 @@ pub fn with_thumb_marks(objcopy: &Path, elf: &Path, img: &Image) -> Result<PathB
 }
 
 /// Judge one linked image. 0 pass, 1 an unbacked reachable access, 3 refused.
-pub fn check(elf: &Path, roots: &[String], objdump: Option<&Path>) -> i32 {
-    check_with(elf, roots, objdump, true)
+pub fn check(elf: &Path, roots: &[String], objdump: Option<&Path>, decode: &[String]) -> i32 {
+    check_with(elf, roots, objdump, true, decode)
 }
 
 /// `check`, with the Thumb-mark injection optional (off only in the self-test,
 /// to show the refusal it prevents).
-fn check_with(elf: &Path, roots: &[String], objdump: Option<&Path>, inject: bool) -> i32 {
+fn check_with(elf: &Path, roots: &[String], objdump: Option<&Path>, inject: bool, decode: &[String]) -> i32 {
     let bytes = match std::fs::read(elf) {
         Ok(b) => b,
         Err(e) => {
@@ -1049,7 +1055,7 @@ fn check_with(elf: &Path, roots: &[String], objdump: Option<&Path>, inject: bool
     } else {
         None
     };
-    let text = disassemble(&od, marked.as_deref().unwrap_or(elf));
+    let text = disassemble(&od, marked.as_deref().unwrap_or(elf), decode);
     if let Some(p) = &marked {
         let _ = std::fs::remove_file(p);
     }
@@ -1061,10 +1067,11 @@ fn check_with(elf: &Path, roots: &[String], objdump: Option<&Path>, inject: bool
         }
     };
     println!(
-        "linmem-reach: {} (disassembled by {}, {})",
+        "linmem-reach: {} (disassembled by {}, {}, decode flags: {})",
         elf.display(),
         od.display(),
-        if inject { "a $t mark forced at every Thumb FUNC start" } else { "mapping symbols as linked" }
+        if inject { "a $t mark forced at every Thumb FUNC start" } else { "mapping symbols as linked" },
+        if decode.is_empty() { "none (objdump default; f64 VFP needs --mcpu)".to_string() } else { decode.join(" ") }
     );
     let r = match analyze(&text, &img, roots) {
         Ok(r) => r,
@@ -1089,6 +1096,7 @@ fn check_with(elf: &Path, roots: &[String], objdump: Option<&Path>, inject: bool
 
 pub fn main(args: &[String]) -> i32 {
     let (mut elf, mut roots, mut od) = (None, Vec::new(), None);
+    let mut decode: Vec<String> = Vec::new();
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match (a.as_str(), it.clone().next()) {
@@ -1104,17 +1112,21 @@ pub fn main(args: &[String]) -> i32 {
                 od = Some(PathBuf::from(v));
                 it.next();
             }
+            (f @ ("--mcpu" | "--mattr"), Some(v)) => {
+                decode.push(format!("{f}={v}"));
+                it.next();
+            }
             ("--self-test", _) => return self_test(),
             _ => {
-                eprintln!("linmem-reach: usage: linmem-reach --elf IMAGE [--root SYM|0xADDR]... [--objdump PATH] | --self-test");
+                eprintln!("linmem-reach: usage: linmem-reach --elf IMAGE [--root SYM|0xADDR]... [--objdump PATH] [--mcpu CPU] [--mattr FEATURES] | --self-test");
                 return 2;
             }
         }
     }
     match elf {
-        Some(e) => check(&e, &roots, od.as_deref()),
+        Some(e) => check(&e, &roots, od.as_deref(), &decode),
         None => {
-            eprintln!("linmem-reach: usage: linmem-reach --elf IMAGE [--root SYM|0xADDR]... [--objdump PATH] | --self-test");
+            eprintln!("linmem-reach: usage: linmem-reach --elf IMAGE [--root SYM|0xADDR]... [--objdump PATH] [--mcpu CPU] [--mattr FEATURES] | --self-test");
             2
         }
     }
@@ -1222,15 +1234,48 @@ pub fn plant_elf() -> Vec<u8> {
         0x00, 0xbf, // nop
     ];
     let strtab: &[u8] = b"\0$t\0$d\0Reset\0f\0";
-    let shstrtab: &[u8] = b"\0.text\0.symtab\0.strtab\0.shstrtab\0.ARM.attributes\0";
     // Tag_CPU_arch v7, Tag_CPU_arch_profile M: without it objdump decodes as
     // pre-Thumb-2 and shows `ldr.w` as <unknown>.
     let attrs: &[u8] = &[b'A', 19, 0, 0, 0, b'a', b'e', b'a', b'b', b'i', 0, 1, 9, 0, 0, 0, 6, 10, 7, b'M'];
     // (name, value, size, info, shndx)
-    let syms: [(u32, u32, u32, u8, u16); 5] =
-        [(0, 0, 0, 0, 0), (1, 0x0, 0, 0, 1), (4, 0x8, 0, 0, 1), (7, 0x1, 8, 0x12, 1), (13, 0xd, 6, 0x12, 1)];
+    let syms = [(0, 0, 0, 0, 0), (1, 0x0, 0, 0, 1), (4, 0x8, 0, 0, 1), (7, 0x1, 8, 0x12, 1), (13, 0xd, 6, 0x12, 1)];
+    arm_elf(&text, strtab, &syms, attrs)
+}
+
+/// A real ARM ELF whose `.ARM.attributes` DO declare v7-M and Tag_FP_arch 8
+/// (FPv5/fp-armv8 D16, as `.fpu fpv5-d16` records): `Reset` (`bl fpfunc; b .`)
+/// and `fpfunc` at 0x8 (`vldr d0, [r1]; vadd.f64 d2, d0, d1; vmov.f64 d4, d3;
+/// ldr.w r0, [r11, #0xc]; bx lr`). llvm-objdump 1.100.0 decodes VFP
+/// double-precision only with an explicit --mcpu, whatever the ELF attributes
+/// say (measured): by default the three f64 instructions are <unknown>, so
+/// fpfunc's start and 12 of its 18 B are not code -> REFUSED; with
+/// `--mcpu=cortex-m7` it decodes and the r11 access FAILS.
+pub fn plant_fp_elf() -> Vec<u8> {
+    let text: [u8; 28] = [
+        0x00, 0xf0, 0x02, 0xf8, // bl 0x8 <fpfunc>
+        0xfe, 0xe7, // b .
+        0x00, 0xbf, // nop
+        0x91, 0xed, 0x00, 0x0b, // vldr d0, [r1]
+        0x30, 0xee, 0x01, 0x2b, // vadd.f64 d2, d0, d1
+        0xb0, 0xee, 0x43, 0x4b, // vmov.f64 d4, d3
+        0xdb, 0xf8, 0x0c, 0x00, // ldr.w r0, [r11, #0xc]
+        0x70, 0x47, // bx lr
+        0x00, 0xbf, // nop
+    ];
+    let strtab: &[u8] = b"\0$t\0Reset\0fpfunc\0";
+    // Tag_CPU_arch v7, Tag_CPU_arch_profile M, Tag_FP_arch 8
+    let attrs: &[u8] = &[b'A', 21, 0, 0, 0, b'a', b'e', b'a', b'b', b'i', 0, 1, 11, 0, 0, 0, 6, 10, 7, b'M', 10, 8];
+    let syms = [(0, 0, 0, 0, 0), (1, 0x0, 0, 0, 1), (4, 0x1, 8, 0x12, 1), (10, 0x9, 18, 0x12, 1)];
+    arm_elf(&text, strtab, &syms, attrs)
+}
+
+/// A minimal ARM ELF32 executable: .text at 0 (entry 1, Thumb), .ARM.attributes,
+/// and a symtab of (name offset, value, size, info, shndx) over `strtab`.
+pub fn arm_elf(text: &[u8], strtab: &[u8], syms: &[(u32, u32, u32, u8, u16)], attrs: &[u8]) -> Vec<u8> {
+    let shstrtab: &[u8] = b"\0.text\0.symtab\0.strtab\0.shstrtab\0.ARM.attributes\0";
+    let first_global = syms.iter().take_while(|s| s.3 >> 4 == 0).count() as u32;
     let mut symtab = Vec::new();
-    for (n, v, s, i, x) in syms {
+    for &(n, v, s, i, x) in syms {
         symtab.extend(n.to_le_bytes());
         symtab.extend(v.to_le_bytes());
         symtab.extend(s.to_le_bytes());
@@ -1261,7 +1306,7 @@ pub fn plant_elf() -> Vec<u8> {
         [0; 10],
         [1, 1, 0x6, 0, text_off as u32, text.len() as u32, 0, 0, 4, 0],
         [33, 0x7000_0003, 0, 0, attr_off as u32, attrs.len() as u32, 0, 0, 1, 0],
-        [7, 2, 0, 0, sym_off as u32, symtab.len() as u32, 4, 3, 4, 16],
+        [7, 2, 0, 0, sym_off as u32, symtab.len() as u32, 4, first_global, 4, 16],
         [15, 3, 0, 0, str_off as u32, strtab.len() as u32, 0, 0, 1, 0],
         [23, 3, 0, 0, shs_off as u32, shstrtab.len() as u32, 0, 0, 1, 0],
     ];
@@ -1310,12 +1355,12 @@ pub fn self_test_offline() -> i32 {
     expect("empty disassembly", code("", &img), 3);
     expect("FUNC symbols all decoded, a literal pool inside `tramp`", code(PLANT, &funcs), 1);
     expect("the reachable function shown as .word data", code(&plant_decoded_as_data(), &funcs), 3);
-    let missing = check(Path::new("/nonexistent/linmem-reach-plant.elf"), &[], None);
+    let missing = check(Path::new("/nonexistent/linmem-reach-plant.elf"), &[], None, &[]);
     expect("missing image", missing, 3);
     // The disassembler step itself, on a file that exists, so the refusal is
     // the disassembler's and not the ELF reader's.
     let me = std::env::current_exe().unwrap_or_default();
-    let broken = match disassemble(Path::new("/nonexistent/llvm-objdump"), &me) {
+    let broken = match disassemble(Path::new("/nonexistent/llvm-objdump"), &me, &[]) {
         Err(e) => {
             println!("linmem-reach self-test: {e}");
             3
@@ -1353,8 +1398,8 @@ pub fn self_test() -> i32 {
         println!("linmem-reach self-test: cannot write the planted ELF: {e}");
         return 1;
     }
-    expect("real ELF, f behind a $d, mapping symbols as linked", check_with(&elf, &[], None, false), 3);
-    expect("real ELF, $t forced at every Thumb FUNC start", check_with(&elf, &[], None, true), 1);
+    expect("real ELF, f behind a $d, mapping symbols as linked", check_with(&elf, &[], None, false, &[]), 3);
+    expect("real ELF, $t forced at every Thumb FUNC start", check_with(&elf, &[], None, true, &[]), 1);
     // The real disassembler, reached through a directory with no llvm-objcopy in it.
     let no_objcopy = match (objdump_path(None), std::env::var_os("LLVM_OBJCOPY")) {
         (Ok(od), None) => {
@@ -1362,7 +1407,7 @@ pub fn self_test() -> i32 {
             let link = dir.join("llvm-objdump");
             let made = std::fs::create_dir_all(&dir).and_then(|_| symlink(&od, &link));
             let code = match made {
-                Ok(()) => check_with(&elf, &[], Some(&link), true),
+                Ok(()) => check_with(&elf, &[], Some(&link), true, &[]),
                 Err(e) => {
                     println!("linmem-reach self-test: cannot link the disassembler: {e}");
                     0
@@ -1383,6 +1428,21 @@ pub fn self_test() -> i32 {
     };
     let _ = std::fs::remove_file(&elf);
     expect("no llvm-objcopy beside the disassembler", no_objcopy, 3);
+    // f64 code: <unknown> without --mcpu even though the attributes declare the FPU.
+    let fp = std::env::temp_dir().join(format!("linmem-reach-plant-fp-{}-{stamp}.elf", std::process::id()));
+    if let Err(e) = std::fs::write(&fp, plant_fp_elf()) {
+        println!("linmem-reach self-test: cannot write the planted f64 ELF: {e}");
+        return 1;
+    }
+    let mut expect = |what: &str, got: i32, want: i32| {
+        println!("linmem-reach self-test: {what}: exit {got} (want {want})");
+        if got != want {
+            bad += 1;
+        }
+    };
+    expect("real ELF, f64 VFP code, attributes declare FP_arch 8, no --mcpu", check_with(&fp, &[], None, true, &[]), 3);
+    expect("same ELF, --mcpu=cortex-m7", check_with(&fp, &[], None, true, &["--mcpu=cortex-m7".into()]), 1);
+    let _ = std::fs::remove_file(&fp);
     if bad == 0 { 0 } else { 1 }
 }
 
@@ -1536,6 +1596,13 @@ mod tests {
         assert_eq!(c.decoded, 1);
         assert_eq!(c.bad.len(), 1, "{:?}", c.bad);
         assert!(c.bad[0].contains("12 of 16"), "{:?}", c.bad);
+    }
+
+    #[test]
+    fn the_planted_f64_elf_reads_as_two_thumb_functions() {
+        let img = read_image(&plant_fp_elf()).unwrap();
+        let f: Vec<(String, u32, u32, bool)> = img.funcs.iter().map(|f| (f.name.clone(), f.addr, f.size, f.thumb)).collect();
+        assert_eq!(f, vec![("Reset".into(), 0, 8, true), ("fpfunc".into(), 8, 18, true)]);
     }
 
     #[test]
