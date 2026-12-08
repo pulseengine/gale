@@ -11,6 +11,7 @@ mod hosted;
 mod observe;
 mod renode_elfs;
 mod f100_fit;
+mod linmem_reach;
 mod sha256;
 mod silicon;
 mod two_tenant;
@@ -39,6 +40,8 @@ fn usage() -> String {
            cargo xtask silicon ...      gust firmware on physical boards (see `xtask silicon`)\n  \
            cargo xtask renode-elfs              build the Renode test images from source (os/gust/renode-test), then f100-fit\n  \
            cargo xtask f100-fit                 the F100 failsafe image fits 4,096 B, and a planted over-budget one is refused (gale#573)\n  \
+           cargo xtask linmem-reach --elf IMAGE [--root SYM|0xADDR]... [--objdump PATH] | --self-test\n  \
+                                        every r11 (wasm linear-memory) access reachable in IMAGE is backed by a RAM object (gale#398)\n  \
            cargo xtask renode-two-tenant build|run|check|self-test\n  \
                                         gust_two_tenant on Renode against two_tenant.expected\n  \
            cargo xtask hosted two-tenant [--arm A] [--result FILE] [--self-test]\n  \
@@ -121,6 +124,9 @@ fn main() {
             exit(EXIT_USAGE);
         };
         exit(f100_fit::run(&root));
+    }
+    if args[0] == "linmem-reach" {
+        exit(linmem_reach::main(&args[1..]));
     }
     if args[0] == "renode-two-tenant" {
         let Some(root) = repo_root() else {
