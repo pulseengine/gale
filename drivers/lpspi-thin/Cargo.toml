@@ -1,0 +1,23 @@
+# Standalone (not part of the gust workspace) — built ad-hoc for wasm32 + Kani.
+# gale#572: the RT1176 LPSPI as a thin-seam driver (IMU domain 2, rung 018).
+[workspace]
+
+[package]
+name = "gust-lpspi-thin"
+version = "0.1.0"
+edition = "2021"
+description = "gust:hal thin-seam RT1176 LPSPI driver — TCR/CCR config as bit arithmetic + a Kani-proven FIFO-aware transfer FSM, importing only the generic mmio capability"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# REQ-DRV-COMPONENT-001: the gust:hal/mmio capability arrives as a WIT-typed
+# component import. `macros` only — the default features pull in `std`.
+wit-bindgen = { version = "0.52", default-features = false, features = ["macros"] }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1

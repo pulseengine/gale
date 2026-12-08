@@ -1,0 +1,34 @@
+package gust:lpspi@0.1.0;
+
+/// gust:lpspi — the RT1176 LPSPI protocol (gale#572), above the gust:hal seam.
+///
+/// The driver imports only `gust:hal/mmio` and exports `lpspi`. Kept in this crate,
+/// outside the repo's wit/ tree, for two reasons: gust:hal@0.1.0 is published and is
+/// an input of every committed thin-driver object (so new interfaces go beside it,
+/// as gust:bus does), and every file under wit/ is an input of the objects built
+/// from the root crate, so a new package there would stale them too.
+
+/// RT1176 LPSPI protocol + FIFO-aware transfer FSM (mirrors drivers/lpspi-thin).
+/// Polled and non-blocking: nothing here waits on a status bit. `state` is the
+/// packed FSM scalar; every FSM call returns the next state, or all-ones (fault).
+interface lpspi {
+    configure: func(base: u32, ccr: u32, tcr: u32);
+    tcr-value: func(mode: u32, prescale: u32, pcs: u32, bits: u32, cont: u32, contc: u32) -> u32;
+    ccr-value: func(sckdiv: u32, dbt: u32, pcssck: u32, sckpcs: u32) -> u32;
+    burst-open-tcr: func(mode: u32, prescale: u32, cs: u32) -> u32;
+    burst-close-tcr: func(mode: u32, prescale: u32, cs: u32) -> u32;
+    write-tcr: func(base: u32, tcr: u32);
+    fsr: func(base: u32) -> u32;
+    push: func(base: u32, b: u32);
+    pop: func(base: u32) -> u32;
+    begin: func(state: u32, count: u32) -> u32;
+    plan: func(state: u32, fsr: u32) -> u32;
+    advance: func(state: u32, fsr: u32) -> u32;
+    is-complete: func(state: u32) -> u32;
+    abort: func(state: u32) -> u32;
+}
+
+world lpspi-driver {
+    import gust:hal/mmio@0.1.0;
+    export lpspi;
+}
