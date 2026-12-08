@@ -64,7 +64,7 @@
 [[binary]]
 path = "drivers/adc-thin/adc-thin-cm3.o"
 sha256 = "611b0ef263a691860d429baaeeef11a7cab17696be9d93495029ccb98a48200e"
-inputs_sha256 = "48673444309f2458854e5815275ee716da32c91b416fcda6c9b6aedb67cd9929"
+inputs_sha256 = "d88cdaf927c7b26ebaeb072c42b7cd7086767458f6f39d1eafc6e8aa0516bf5f"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 # Rebuilt on covalent 2026.11.7 but NOT committed: synth emits one symbol per function
 # (synth#1746), so the aliased C-ABI export name os/gust links against is dropped and the
@@ -79,7 +79,7 @@ regenerate = "drivers/adc-thin/RESULTS.md"
 [[binary]]
 path = "drivers/breadth/breadth-cm3.o"
 sha256 = "84aefbca244f8a91464798b2176b013d3a02e297e7fc6de12983832f9bd6c726"
-inputs_sha256 = "5c2ce054701b45c476388a80a546324edecca59abe73482104f89899db030cb2"
+inputs_sha256 = "d65738ab0fc07eb429b438e94b9d91fce6fe2b56fd43a559546f1b0b75719528"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 # No builder can produce this on covalent 2026.11.1 or 2026.11.7: meld refuses the fuse
 # (overlapping data segments, the gale#266 class). Stale until the builder is repaired.
@@ -93,7 +93,7 @@ regenerate = "drivers/build-breadth.sh"
 [[binary]]
 path = "drivers/can-thin/can-thin-cm3.o"
 sha256 = "65b9c1255428769a11763b9f48c99acb9db358c59d5db69e780809ba9f9daac3"
-inputs_sha256 = "ecf873aa7611bcd8e794c071031f634c450752dee876a96bfa91b4de88c486b2"
+inputs_sha256 = "b0f87b2705614870f10629a6d642a7f9dac044cdda7b462911d59e562d78da80"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 # Rebuilt on covalent 2026.11.7 but NOT committed: synth emits one symbol per function
 # (synth#1746), so the aliased C-ABI export name os/gust links against is dropped and the
@@ -108,7 +108,7 @@ regenerate = "drivers/can-thin/RESULTS.md"
 [[binary]]
 path = "drivers/dac-thin/dac-thin-cm3.o"
 sha256 = "f2bc43aa0e73e81322a1a81b0334bd678834e0601a0501c977845ece3ea6e48c"
-inputs_sha256 = "84304664b58ee5d36a00f34df88259b34246cb42e48128271bb908f84acf49a8"
+inputs_sha256 = "914002ed68784b2d83e0755addb318662ba625d3c39f59e1afa71d5e35cacc68"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 # Rebuilt on covalent 2026.11.7 but NOT committed: synth emits one symbol per function
 # (synth#1746), so the aliased C-ABI export name os/gust links against is dropped and the
@@ -133,7 +133,7 @@ regenerate = "drivers/build-crate-object.sh"
 [[binary]]
 path = "drivers/gpio-thin/gpio-thin-cm3.o"
 sha256 = "1e01316712c0f80e3c5306d59831e14e765c79bcee883902c6d82d9c66ed24fb"
-inputs_sha256 = "245106a0b95931ff4c7ab67b4d4b972e96a954ada4bf3071de785a9f59459e97"
+inputs_sha256 = "c5f19ca8494f6456b1df8150ac32d950ea422ad79b20fcdcaffac9de39d050d8"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 # Rebuilt on covalent 2026.11.7 but NOT committed: synth emits one symbol per function
 # (synth#1746), so the aliased C-ABI export name os/gust links against is dropped and the
@@ -148,7 +148,7 @@ regenerate = "drivers/gpio-thin/RESULTS.md"
 [[binary]]
 path = "drivers/hm-thin/hm-thin-cm3.o"
 sha256 = "4350b21df7200ed2f831b10f7a1fe2b6e453d049a1a7ca4f23f42f742a26871d"
-inputs_sha256 = "9574fcafd705ef262fcbd94b17cc77f303c52782648a06179a9006934aaf0646"
+inputs_sha256 = "43549ae17d268cebd49b77176b5d625842242bcfa63818a2fa22b326b00448a0"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "drivers/check-driver-components.py"
@@ -159,7 +159,7 @@ regenerate = "drivers/build-crate-object.sh"
 [[binary]]
 path = "drivers/i2c-thin/i2c-thin-cm3.o"
 sha256 = "6ada7a79e7fa788d972393a876cd9d112604a9f59631b471f60db1ba94dc6c0b"
-inputs_sha256 = "9c840ec95ab1bd6cbd5e9364e224afe9138faf8ac9ae489bc3e46568bafcc0ce"
+inputs_sha256 = "27874144315e43c55bb3d6bcc2c3c61ad352c0b58b599efb918a69f902d897f4"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
@@ -169,7 +169,7 @@ regenerate = "drivers/build-crate-object.sh"
 [[binary]]
 path = "drivers/iso-core-fused-cm3.o"
 sha256 = "b2e5236f4e1c7f8989fbe539526bbf6a5dc2faa7c41cf7008be575644730a075"
-inputs_sha256 = "a07b664a158327d1a1f594c790af28ccb6bed1b8c6e4c61589d928362547b673"
+inputs_sha256 = "cf8a161950c03e5b97fb2e7c758a392b6f10b54730c7a66f0db6e15dd9c09698"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
@@ -196,7 +196,7 @@ regenerate = "drivers/build-dissolve-gustos.sh"
 [[binary]]
 path = "drivers/mpu-thin/mpu-thin-cm3.o"
 sha256 = "9a61394c3144dc7d7c2d62ba6fa50202969abd4d59734b227b6953f3376cc450"
-inputs_sha256 = "ceb0dc060d69fe971c7311c6e8801f73fa8d5f78535a46903ec7a29eacd56dd1"
+inputs_sha256 = "23a9c913fb9bbb9a6e62cb6365424a366893cb346ee3571e801ea27657596c62"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "drivers/check-driver-components.py"
@@ -223,7 +223,7 @@ regenerate = "drivers/build-dissolve-gustos.sh"
 [[binary]]
 path = "drivers/os-node/os-time-cm3.o"
 sha256 = "a4da2ee7fd45bc56b5a709de57409af99d6ff2fb5274f05d81ba244b6283c71e"
-inputs_sha256 = "20755ad75cdc05898cdf634868d58dcfbb991366c9ae32998b999c9431acb9e9"
+inputs_sha256 = "e34f460cd7d687369f68764fc389a806406babad09cdf768068194599bfde875"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 # Rebuilt on the pin by the repaired builder (gale#506); the bytes reproduce from a
 # clean clone.
@@ -235,7 +235,7 @@ regenerate = "drivers/build-os-time.sh"
 [[binary]]
 path = "drivers/os-node/os-tl-cm3.o"
 sha256 = "4b45b31619d8c174e80eb9169e32daf655cac6a5b6440b69ca028e7b340860c1"
-inputs_sha256 = "842865d33b87c621c2c5767ea5f1be42576112b6c9fed5fe37983b9d23a52bed"
+inputs_sha256 = "f62cf13e4ecb1c6278945f31e596246d454cc80180550d2f849a89b6919aed2c"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 # Rebuilt on the pin by the repaired builder (gale#506); the bytes reproduce from a
 # clean clone.
@@ -247,7 +247,7 @@ regenerate = "drivers/build-os-tl.sh"
 [[binary]]
 path = "drivers/os-node/os-ts-cm3.o"
 sha256 = "0f6700cfeb4989188eea209dd88f3e6c8228829bbd47e3f5657adc5fbb097a48"
-inputs_sha256 = "8a65389638fea8e913c79dda16aa269fe5613aa82e5bcc7a5f08c6b11348f8af"
+inputs_sha256 = "3a9e46725531fc16ce9bf6f5e8de76796e389c2d0f37704ba5e017b1962dc382"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 # Rebuilt on the pin by the repaired builder (gale#506); the bytes reproduce from a
 # clean clone.
@@ -284,7 +284,7 @@ regenerate = "drivers/os-node/repro-757/REPRO.md"
 [[binary]]
 path = "drivers/pwm-thin/pwm-thin-cm3.o"
 sha256 = "7d9c1506a51808a5ca315ba72bed0885263a44478ceffe89a8b84f5887c1857a"
-inputs_sha256 = "1bd490e2dc73f99a1cb8106ed300192a80a237c6782d042c81cac4b7616aa1d4"
+inputs_sha256 = "d4697a41b2295494e13c5f2541cc04d421f47b270b0c710b4f687b7f4797aa4f"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
@@ -294,7 +294,7 @@ regenerate = "drivers/build-crate-object.sh"
 [[binary]]
 path = "drivers/spi-thin/spi-thin-cm3.o"
 sha256 = "d7230d6b33f3967fe3dc327267db8423a01be466e15023f4a096f3bc2c3bcad6"
-inputs_sha256 = "dc928816def0356047f55009ca2d85bdf287c3d45e07493f72ca819c77bd4c14"
+inputs_sha256 = "372299bf0ef329b2ca93eaf66b23bb6a8ac170feef0d611ec851313ac4fba56f"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
@@ -304,7 +304,7 @@ regenerate = "drivers/build-crate-object.sh"
 [[binary]]
 path = "drivers/switch-thin/switch-thin-cm3.o"
 sha256 = "948dac28dfd5d9be647a49c27635a1bcc53f2c6d321a19382d34cd9b7d79971b"
-inputs_sha256 = "94ca241a1868f3131f158f778cc840fec3598325e4324922f6bd67219590371a"
+inputs_sha256 = "9597b9b46771174e47d7ae562b3fb11681fe0290153071399632085690bb9bd7"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "drivers/check-driver-components.py"
@@ -315,7 +315,7 @@ regenerate = "drivers/build-crate-object.sh"
 [[binary]]
 path = "drivers/timer-thin/timer-thin-cm3.o"
 sha256 = "8f6b81fde127d1e0fea8ed99094609d2b3270fdca0c2a43873a4b523271e5d3f"
-inputs_sha256 = "c01441d76197096a75a1f259580a30ab0cbd8a41e737b8db2cb8e4e79a509ce3"
+inputs_sha256 = "bdb2426f9ee682db4517a8db3a05a0fe922d7baea788874a68c785deecd3abc4"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
@@ -325,7 +325,7 @@ regenerate = "drivers/build-crate-object.sh"
 [[binary]]
 path = "drivers/uart-thin/uart-thin-cm3.o"
 sha256 = "fefa390363aaa4fd9584eb18a801210b7ffdc31af18d9da61bf50c6b8564bd96"
-inputs_sha256 = "0d4d4be881f7621cbb7a99ee9ed303d4cb78547cafa9652576ca055779721ced"
+inputs_sha256 = "64a88906b0f36a47478956ed1131cf4138bb81e6e3c0adebf222e3786f2b374e"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
@@ -335,7 +335,7 @@ regenerate = "drivers/build-crate-object.sh"
 [[binary]]
 path = "drivers/wdg-thin/wdg-thin-cm3.o"
 sha256 = "67cd1cc421cdfb6b7907671983a054d18be9f7c80c5f917ad1be0a07c03efaec"
-inputs_sha256 = "b298c6709a7332e00bd0e19bd912b3e3269998bdd3eb71042a7cb0deae2c1586"
+inputs_sha256 = "58872fac6c6e287cd821b9a48a6187c8600436ac19ae60b301be332e26efb675"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
 consumer = "os/gust/build.rs"
