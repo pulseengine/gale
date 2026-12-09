@@ -253,6 +253,19 @@ fn root_crate_edit_fails() {
     assert_fails_on(&dir, "object-freshness", "mpu-thin-cm3.o", "inputs changed");
 }
 
+/// stage-crate.sh is sourced, not run, by the crate builder and by
+/// build-reloc-cores.sh, and it sets mpu-thin's crate hash (gale#583). An edit to
+/// it must make both the crate object and the fused core stale: the input scan
+/// follows sibling scripts transitively.
+#[test]
+fn sourced_helper_edit_fails() {
+    let dir = clone("sourced-helper");
+    append(&dir, "drivers/stage-crate.sh", "# planted\n");
+    assert_fails_on(&dir, "object-freshness", "mpu-thin-cm3.o", "inputs changed");
+    assert_fails_on(&dir, "object-freshness", "iso-core-fused-cm3.o", "inputs changed");
+    assert_fails_on(&dir, "object-freshness", "hm-thin-cm3.o", "inputs changed");
+}
+
 /// A thin driver with no builder recipe (gpio-thin) keeps its synth flags only in
 /// RESULTS.md: a flag edit is an input change.
 #[test]

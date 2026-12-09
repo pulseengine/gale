@@ -226,8 +226,40 @@ fn inputs_for(repo: &Path, script: &str) -> Vec<String> {
         .find(|(s, _)| *s == script)
         .and_then(|(_, o)| o.rsplit_once('/').map(|(d, _)| d))
         .unwrap_or("");
-    let text = std::fs::read_to_string(repo.join(REL).join(script)).unwrap_or_default();
     let mut dirs: BTreeSet<String> = BTreeSet::new();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    scan_script_refs(repo, script, own_dir, &mut dirs, &mut seen);
+    let mut out = vec![format!("{REL}/{script}")];
+    out.extend(dirs.iter().map(|d| format!("{REL}/{d}")));
+    out.extend(ALWAYS.iter().map(|s| s.to_string()));
+    out
+}
+
+/// The sibling scripts a builder reaches, transitively, through `$HERE/<name>.sh`
+/// (sourced or run), as `drivers/<name>.sh`. The crate builder's own input list
+/// uses this, so a helper it sources is an input of every object it builds
+/// (gale#583: stage-crate.sh sets mpu-thin's crate hash).
+pub(crate) fn sibling_scripts(repo: &Path, script: &str) -> Vec<String> {
+    let mut dirs: BTreeSet<String> = BTreeSet::new();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
+    scan_script_refs(repo, script, "", &mut dirs, &mut seen);
+    dirs.into_iter().filter(|d| d.ends_with(".sh")).map(|d| format!("{REL}/{d}")).collect()
+}
+
+/// Collect the `$HERE/<name>` references of `script`, and of every sibling
+/// `.sh` it references, transitively (gale#583: a sourced helper was not an
+/// input because only the top-level script was read). `seen` stops a cycle.
+fn scan_script_refs(
+    repo: &Path,
+    script: &str,
+    own_dir: &str,
+    dirs: &mut BTreeSet<String>,
+    seen: &mut BTreeSet<String>,
+) {
+    if !seen.insert(script.to_string()) {
+        return;
+    }
+    let text = std::fs::read_to_string(repo.join(REL).join(script)).unwrap_or_default();
     let bytes = text.as_bytes();
     let needle = b"$HERE/";
     let mut i = 0usize;
@@ -261,6 +293,9 @@ fn inputs_for(repo: &Path, script: &str) -> Vec<String> {
                 let d = d.trim_end_matches('.');
                 if d != "os-node" && d != own_dir && !d.is_empty() {
                     dirs.insert(d.to_string());
+                    if d.ends_with(".sh") && d != script {
+                        scan_script_refs(repo, d, own_dir, dirs, seen);
+                    }
                 }
             }
             i = j;
@@ -268,10 +303,6 @@ fn inputs_for(repo: &Path, script: &str) -> Vec<String> {
             i += 1;
         }
     }
-    let mut out = vec![format!("{REL}/{script}")];
-    out.extend(dirs.iter().map(|d| format!("{REL}/{d}")));
-    out.extend(ALWAYS.iter().map(|s| s.to_string()));
-    out
 }
 
 /// `dir/x`, with the repo root spelled "".
@@ -482,6 +513,7 @@ fn subjects(repo: &Path) -> Result<BTreeMap<String, Spec>, Verdict> {
         // script is an input), else the command lines its RESULTS.md records.
         if CRATE_RECIPES.contains(&dir) {
             spec.inputs.push(format!("{REL}/{CRATE_BUILDER}"));
+            spec.inputs.extend(sibling_scripts(repo, CRATE_BUILDER));
         } else {
             spec.build_doc = Some(format!("{REL}/{dir}/RESULTS.md"));
         }
