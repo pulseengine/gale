@@ -85,10 +85,12 @@ kani::assume ffi/src/lib.rs 201 VER-HONESTY-LEDGER-GATE-001
 kani::assume plain/src/executor.rs 3 VER-HONESTY-LEDGER-GATE-001
 kani::assume plain/src/health_monitor.rs 9 VER-HONESTY-LEDGER-GATE-001
 kani::assume plain/src/mpu_switch.rs 11 VER-HONESTY-LEDGER-GATE-001
+kani::assume plain/src/partition_check.rs 4 VER-OS-PTCHECK-001
 kani::assume plain/src/partition_switch.rs 12 VER-HONESTY-LEDGER-GATE-001
 kani::assume src/executor.rs 3 VER-HONESTY-LEDGER-GATE-001
 kani::assume src/health_monitor.rs 9 VER-HONESTY-LEDGER-GATE-001
 kani::assume src/mpu_switch.rs 11 VER-HONESTY-LEDGER-GATE-001
+kani::assume src/partition_check.rs 4 VER-OS-PTCHECK-001
 kani::assume src/partition_switch.rs 12 VER-HONESTY-LEDGER-GATE-001
 kani::assume tests/kani_equivalence.rs 36 VER-HONESTY-LEDGER-GATE-001
 kani::assume tests/kani_harnesses.rs 78 VER-HONESTY-LEDGER-GATE-001
@@ -99,10 +101,12 @@ kani::unwind ffi/src/lib.rs 4 4,17,17,17 VER-HONESTY-LEDGER-GATE-001
 kani::unwind plain/src/executor.rs 3 9,9,9 VER-HONESTY-LEDGER-GATE-001
 kani::unwind plain/src/health_monitor.rs 4 7,8,8,8 VER-HONESTY-LEDGER-GATE-001
 kani::unwind plain/src/mpu_switch.rs 9 33,33,33,33,33,33,33,33,33 VER-HONESTY-LEDGER-GATE-001
+kani::unwind plain/src/partition_check.rs 8 9,33,33,49,49,49,49,49 VER-OS-PTCHECK-001
 kani::unwind plain/src/partition_switch.rs 1 5 VER-HONESTY-LEDGER-GATE-001
 kani::unwind src/executor.rs 3 9,9,9 VER-HONESTY-LEDGER-GATE-001
 kani::unwind src/health_monitor.rs 4 7,8,8,8 VER-HONESTY-LEDGER-GATE-001
 kani::unwind src/mpu_switch.rs 9 33,33,33,33,33,33,33,33,33 VER-HONESTY-LEDGER-GATE-001
+kani::unwind src/partition_check.rs 8 9,33,33,49,49,49,49,49 VER-OS-PTCHECK-001
 kani::unwind src/partition_switch.rs 1 5 VER-HONESTY-LEDGER-GATE-001
 kani::unwind tests/kani_equivalence.rs 9 5,5,9,17,17,17,17,17,17 VER-HONESTY-LEDGER-GATE-001
 kani::unwind tests/kani_harnesses.rs 24 5,6,6,6,6,6,6,6,6,6,6,9,9,9,9,9,11,11,17,17,17,17,17,17 VER-HONESTY-LEDGER-GATE-001
@@ -125,3 +129,7 @@ rocq:Admitted proofs/thread_lifecycle_proofs.v 29 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set bzl/private/verus_to_rocq.bzl 1 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set plain/BUILD.bazel 11 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set proofs/BUILD.bazel 11 VER-HONESTY-LEDGER-GATE-001
+admit kani::assume plain/src/partition_check.rs +4 @2181a288d52d9d662d25692b95de3b3058148470 #574 new partition checker: harness table sizes bounded (channels<=1, devices<=2, schedule<=3) and P4's unpriv field held to its valid domain; owner-approved 2026-12-09
+admit kani::assume src/partition_check.rs +4 @2181a288d52d9d662d25692b95de3b3058148470 #574 Verus twin of plain/src/partition_check.rs, same 4 assumes; owner-approved 2026-12-09
+admit kani::unwind plain/src/partition_check.rs +8 @2181a288d52d9d662d25692b95de3b3058148470 #574 new partition checker: 8 harnesses, unwind 9/33/33/49x5 cover the bounded table sizes; owner-approved 2026-12-09
+admit kani::unwind src/partition_check.rs +8 @2181a288d52d9d662d25692b95de3b3058148470 #574 Verus twin of plain/src/partition_check.rs, same 8 unwinds; owner-approved 2026-12-09
