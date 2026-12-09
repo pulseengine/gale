@@ -23,20 +23,35 @@
 //!   build of the recorded inputs) and the expiry has passed, lies more than
 //!   MAX_EXPIRY_DAYS out, or either field is missing or malformed;
 //! - its bytes are not a relocatable ELF for ARM;
-//! - it claims to be fresh (no stale fields) but git dates contradict the claim:
-//!   the object was last committed before one of its input files was. That
-//!   cross-check is what catches a record that was updated without a rebuild;
-//!   in a shallow clone it cannot be answered, so the gate REFUSES.
+//! - it claims to be fresh (no stale fields) but `object-rebuild` has no recipe
+//!   for it: a fresh claim must be one a rebuild can confirm.
 //!
-//! The input set of an object: its builder script (or, for a crate-adjacent
-//! object, the synth/loom/meld command lines in its RESULTS.md), the WIT seams,
+//! FRESH means two gates agree: this one (the record matches the tree) AND
+//! `cargo xtask check object-rebuild` (the object's builder, run on the pin into
+//! a scratch directory, writes the committed bytes). This gate used to cross-check
+//! a fresh claim against git commit dates instead (object committed before an
+//! input = not rebuilt). That rule could not pass a byte-identical rebuild: when
+//! an input change leaves the object's bytes unchanged there is no new object
+//! commit, so the object reads older than its inputs forever (gale#506, the
+//! partition-check change: iso-core-fused and mpu-thin rebuild byte-identical
+//! after a root-crate edit). The owner chose the rebuild (2026-12-04, option
+//! ci-rebuild); the date rule, its shallow-clone refusal and the full-history
+//! checkout it needed are gone.
+//!
+//! The input set of an object: its builder script (for a crate-adjacent object,
+//! drivers/build-crate-object.sh when it has a recipe for the crate, otherwise
+//! the synth/loom/meld command lines in its RESULTS.md), the WIT seams,
 //! its crate's build files, every crate reached through `path =` dependencies
 //! (transitively), and every file pulled in by a `#[path]`/`include!` that
 //! leaves its crate, which must be listed in PATH_INCLUDES or the gate REFUSES.
 //!
-//! Stated blind spots: the gate does not rebuild, so "recorded-fresh" means the
-//! record says the object was built from these inputs and nothing contradicts
-//! it, not that a rebuild reproduces the bytes. rustc is pinned to an exact
+//! Stated blind spots: this gate does not rebuild. A record re-taken without a
+//! rebuild (inputs_sha256 updated, object unchanged) passes HERE; only
+//! object-rebuild catches it, by building different bytes. That gate is
+//! therefore the evidence for every fresh claim, and an object with no recipe
+//! cannot be claimed fresh (object_rebuild::NOT_REBUILDABLE lists the gated
+//! objects without one; each is known-stale). The 4 UNCOVERED objects are
+//! judged by neither gate. rustc is pinned to an exact
 //! release in rust-toolchain.toml, so a rustc move is a toolchain change. Cargo
 //! config in parent directories (the repo root `.cargo/`) and registry
 //! dependencies (pinned by each crate's Cargo.lock) are the only cargo inputs
@@ -44,6 +59,7 @@
 //! their bytes and nothing judges their freshness.
 
 use super::binary_ledger::{parse, Entry};
+use super::object_rebuild::{CRATE_BUILDER, CRATE_RECIPES};
 use crate::verdict::Verdict;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -138,8 +154,7 @@ const LEDGER: &str = "binaries.toml";
 /// The toolchain pin files. The toolchain string an entry records is DERIVED
 /// from every setting of their `[toolchain]` tables (see `toolchain`), so a
 /// comment edit does not stale anything, while a layer, digest, channel or
-/// components change stales everything. They are not dated by the fresh-claim
-/// cross-check: the string comparison covers them.
+/// components change stales everything.
 const TOOLCHAIN_FILES: &[&str] = &["varve.toml", "rust-toolchain.toml"];
 
 /// The furthest a KNOWN-STALE expiry may lie in the future. Without a cap,
@@ -160,14 +175,8 @@ fn git(repo: &Path, args: &[&str]) -> Option<String> {
     Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-/// Unix timestamp of the last commit touching `relpath`.
-fn last_commit_epoch(repo: &Path, relpath: &str) -> Option<i64> {
-    super::last_content_epoch(repo, relpath)
-}
-
 pub(crate) fn ymd(epoch: i64) -> String {
-    // Civil-from-days (Howard Hinnant). Dates here are only ever displayed, but
-    // shelling out to `date` per object would be 24 extra processes.
+    // Civil-from-days (Howard Hinnant).
     let days = epoch.div_euclid(86_400);
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
@@ -468,11 +477,14 @@ fn subjects(repo: &Path) -> Result<BTreeMap<String, Spec>, Verdict> {
         }
         let leaf = dir.rsplit('/').next().unwrap_or(dir);
         let seams = if leaf.ends_with("-thin") { THIN_SEAMS } else { OS_SEAMS };
-        let mut spec = Spec {
-            inputs: seams.iter().map(|s| s.to_string()).collect(),
-            crates: Vec::new(),
-            build_doc: Some(format!("{REL}/{dir}/RESULTS.md")),
-        };
+        let mut spec = Spec { inputs: seams.iter().map(|s| s.to_string()).collect(), crates: Vec::new(), build_doc: None };
+        // The recipe: build-crate-object.sh when it builds this crate (the whole
+        // script is an input), else the command lines its RESULTS.md records.
+        if CRATE_RECIPES.contains(&dir) {
+            spec.inputs.push(format!("{REL}/{CRATE_BUILDER}"));
+        } else {
+            spec.build_doc = Some(format!("{REL}/{dir}/RESULTS.md"));
+        }
         add_crate(repo, &format!("{REL}/{dir}"), &mut spec).map_err(|m| refuse(key, m))?;
         gated.insert(key.clone(), spec);
     }
@@ -531,56 +543,6 @@ fn input_files(repo: &Path, inputs: &[String], outputs: &BTreeSet<String>) -> Op
 fn is_optional_input(i: &str) -> bool {
     let leaf = i.rsplit('/').next().unwrap_or(i);
     OPTIONAL_CRATE_FILES.contains(&leaf)
-}
-
-/// The newest of a set of commit dates, failing CLOSED: a file with no commit
-/// date (untracked, or never committed under this path) is an Err naming it,
-/// never skipped. Skipping it -- a `filter_map` -- let an object be judged
-/// fresh against the inputs that happened to be dated.
-pub fn newest_dated(dated: &[(String, Option<i64>)]) -> Result<i64, String> {
-    let mut newest: Option<i64> = None;
-    for (path, t) in dated {
-        let Some(t) = t else {
-            return Err(format!("no commit date for input `{path}` — cannot cross-check a freshness claim"));
-        };
-        newest = Some(newest.map_or(*t, |n| n.max(*t)));
-    }
-    newest.ok_or_else(|| "no inputs to date".to_string())
-}
-
-/// The fresh-claim cross-check's comparison: the object is older than an input.
-pub fn older_than(obj_t: i64, newest_input_t: i64) -> bool {
-    newest_input_t > obj_t
-}
-
-/// Whether git dates contradict a freshness claim: the object's last content
-/// commit predates that of one of its input FILES. Each file is dated on its
-/// own; a directory dated as one path through `git log --follow` does not
-/// reliably see a file added inside it. Fails closed through `newest_dated`.
-///
-/// The toolchain pin files are NOT dated: the recorded `toolchain` string
-/// already covers every key that can change a build, and dating the files made
-/// a comment-only commit to varve.toml contradict every fresh claim. Nor is
-/// the build-command extract of RESULTS.md: it is not a file, and the
-/// document's date moves with every prose edit.
-fn dated_older_than_inputs(repo: &Path, obj: &str, files: &[String]) -> Result<bool, String> {
-    let obj_t = last_commit_epoch(repo, obj).ok_or(format!("no commit date for {obj}"))?;
-    let dated: Vec<(String, Option<i64>)> =
-        files.iter().map(|f| (f.clone(), last_commit_epoch(repo, f))).collect();
-    Ok(older_than(obj_t, newest_dated(&dated)?))
-}
-
-/// A fresh claim is cross-checked against git history, and a shallow clone has
-/// none worth the name: every file's "last commit" is the one commit there is,
-/// so an unrebuilt object reads as no older than its inputs. REFUSE rather than
-/// answer `fresh` from a truncated history.
-pub fn shallow_guard(is_shallow: bool, fresh_claims: usize) -> Result<(), String> {
-    if is_shallow && fresh_claims > 0 {
-        return Err(format!(
-            "shallow clone with {fresh_claims} fresh claim(s): the date cross-check needs full history (fetch-depth: 0)"
-        ));
-    }
-    Ok(())
 }
 
 /// The digest of an input set: SHA-256 over `path NUL sha256(content) LF` for
@@ -845,10 +807,9 @@ pub struct Observed<'a> {
     pub today: i64,
     /// Why the committed bytes are not a relocatable ELF of the right machine.
     pub elf_problem: Option<String>,
-    /// git dates contradict a freshness claim: the object's last content commit
-    /// predates the last content commit of an input file. None when not
-    /// measured (the entry is ledgered, so it claims nothing).
-    pub dated_older_than_inputs: Option<bool>,
+    /// object-rebuild has a recipe for this object, so a fresh claim on it is
+    /// checked by a rebuild.
+    pub rebuildable: bool,
 }
 
 /// The decision for ONE gated object, separated from I/O so the self-test can
@@ -907,10 +868,10 @@ pub fn judge(e: Option<&Entry>, o: &Observed) -> Result<Option<(String, String)>
             None
         }
     };
-    if ledgered.is_none() && o.dated_older_than_inputs == Some(true) {
+    if ledgered.is_none() && !o.rebuildable {
         bad.push(
-            "the entry claims the object is fresh, but the object was last committed before one of its \
-             input files — a record updated without a rebuild"
+            "the entry claims the object is fresh, but object-rebuild has no recipe for it — \
+             nothing can confirm the claim; give it a recipe, or mark it known-stale"
                 .into(),
         );
     }
@@ -932,6 +893,38 @@ pub fn orphan_records(entries: &[Entry], gated: &BTreeSet<&str>) -> Vec<String> 
         .filter(|e| is_freshness_entry(e) && !gated.contains(e.path.as_str()))
         .map(|e| format!("{}: has freshness fields but is not a gated object — nothing judges them", e.path))
         .collect()
+}
+
+/// Every gated object either has an object-rebuild recipe or is listed in
+/// NOT_REBUILDABLE with its reason, never both; every listed one is gated; and
+/// every KNOWN-STALE entry is listed. An object nothing can rebuild must say so,
+/// rather than quietly lose its rebuild evidence, and adding two stale_ lines to
+/// an object that HAS a recipe is not a way out of its rebuild.
+pub fn rebuild_census(gated: &BTreeSet<&str>, entries: &[Entry]) -> Vec<String> {
+    use super::object_rebuild::{recipe, NOT_REBUILDABLE};
+    let listed = |p: &str| NOT_REBUILDABLE.iter().any(|(o, _)| *o == p);
+    let mut out = Vec::new();
+    for g in gated {
+        match (recipe(g).is_some(), listed(g)) {
+            (false, false) => out.push(format!("{g}: no object-rebuild recipe, and not listed in NOT_REBUILDABLE with a reason")),
+            (true, true) => out.push(format!("{g}: has an object-rebuild recipe but is also listed NOT_REBUILDABLE")),
+            _ => {}
+        }
+    }
+    for (o, _) in NOT_REBUILDABLE {
+        if !gated.contains(o) {
+            out.push(format!("{o}: listed NOT_REBUILDABLE but is not a gated object"));
+        }
+    }
+    for e in entries.iter().filter(|e| e.stale_issue.is_some() || e.stale_expires.is_some()) {
+        if !listed(&e.path) {
+            out.push(format!(
+                "{}: known-stale, but not listed in NOT_REBUILDABLE with a reason — known-stale is not an opt-out from object-rebuild",
+                e.path
+            ));
+        }
+    }
+    out
 }
 
 /// One gated object, measured.
@@ -979,16 +972,6 @@ pub fn run(repo: &Path, _t: Option<&str>) -> Verdict {
     };
     let today = today();
     let find = |p: &str| entries.iter().find(|e| e.path == p);
-    let fresh_claims = measured
-        .iter()
-        .filter(|m| find(&m.path).is_some_and(|e| e.stale_issue.is_none() && e.stale_expires.is_none()))
-        .count();
-    let Some(shallow) = git(repo, &["rev-parse", "--is-shallow-repository"]) else {
-        return Verdict::Refused("git rev-parse --is-shallow-repository failed".into());
-    };
-    if let Err(m) = shallow_guard(shallow == "true", fresh_claims) {
-        return Verdict::Refused(m);
-    }
 
     let mut lines = vec![format!("toolchain: {tc}"), format!("today (UTC): {}", ymd(today * 86_400))];
     lines.push(format!("{:<26} {:>6}  verdict", "object", "inputs"));
@@ -999,29 +982,18 @@ pub fn run(repo: &Path, _t: Option<&str>) -> Verdict {
         let n = m.inputs.files.len() + m.inputs.commands.min(1);
         let short = m.path.rsplit('/').next().unwrap_or(&m.path);
         let e = find(&m.path);
-        // The date cross-check is only for a freshness CLAIM; a ledgered entry
-        // already says the object is not a build of its inputs.
-        let dated = match e {
-            Some(e) if e.stale_issue.is_none() && e.stale_expires.is_none() => {
-                match dated_older_than_inputs(repo, &m.path, &m.inputs.files) {
-                    Ok(b) => Some(b),
-                    Err(msg) => return Verdict::Refused(format!("{}: {msg}", m.path)),
-                }
-            }
-            _ => None,
-        };
         let o = Observed {
             object_sha256: &m.sha256,
             inputs_sha256: &m.inputs.digest,
             toolchain: &tc,
             today,
             elf_problem: m.elf_problem.clone(),
-            dated_older_than_inputs: dated,
+            rebuildable: super::object_rebuild::recipe(&m.path).is_some(),
         };
         match judge(e, &o) {
             Ok(None) => {
                 fresh += 1;
-                lines.push(format!("{short:<26} {n:>6}  recorded-fresh (not rebuilt)"));
+                lines.push(format!("{short:<26} {n:>6}  recorded-fresh (bytes: object-rebuild)"));
             }
             Ok(Some((issue, exp))) => {
                 stale += 1;
@@ -1040,13 +1012,14 @@ pub fn run(repo: &Path, _t: Option<&str>) -> Verdict {
     }
     let gated: BTreeSet<&str> = measured.iter().map(|m| m.path.as_str()).collect();
     fails.extend(orphan_records(&entries, &gated));
+    fails.extend(rebuild_census(&gated, &entries));
     if let Some(w) = earliest.as_ref().and_then(|(d, _)| expiry_warning(*d, today)) {
         // A workflow command must start its own line on stdout.
         println!("{w}");
     }
 
     lines.push(format!(
-        "{} gated object(s): {fresh} recorded-fresh (not rebuilt), {stale} known-stale{}, {} failing; {} UNCOVERED object(s) are hash-pinned by binary-ledger only",
+        "{} gated object(s): {fresh} recorded-fresh (each rebuilt by object-rebuild), {stale} known-stale{}, {} failing; {} UNCOVERED object(s) are hash-pinned by binary-ledger only",
         measured.len(),
         earliest.map(|(_, x)| format!(" (earliest expiry {x})")).unwrap_or_default(),
         measured.len() - fresh - stale,
@@ -1120,15 +1093,15 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
         t: String,
         day: i64,
         elf: Option<String>,
-        dated: Option<bool>,
+        rebuildable: bool,
     }
-    let seen = |o: &str, i: &str, t: &str, dated: Option<bool>| Seen {
+    let seen = |o: &str, i: &str, t: &str, rebuildable: bool| Seen {
         o: o.into(),
         i: i.into(),
         t: t.into(),
         day: today,
         elf: None,
-        dated,
+        rebuildable,
     };
     let j = |e: Option<&Entry>, s: &Seen| {
         judge(
@@ -1139,12 +1112,12 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
                 toolchain: &s.t,
                 today: s.day,
                 elf_problem: s.elf.clone(),
-                dated_older_than_inputs: s.dated,
+                rebuildable: s.rebuildable,
             },
         )
     };
-    let good = seen(&obj, &inp, &tc, Some(false));
-    let stale_seen = seen(&obj, &inp, &tc, None);
+    let good = seen(&obj, &inp, &tc, true);
+    let stale_seen = seen(&obj, &inp, &tc, false);
     let garbage = crate::sha256::hex(b"13 bytes junk");
     let edited = fold_digest(&[("drivers/x/src/lib.rs".into(), crate::sha256::hex(b"fn x() { }"))]);
     let errs = |r: Result<Option<(String, String)>, Vec<String>>, needle: &str| {
@@ -1152,21 +1125,21 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     };
 
     ck("control: recorded object, inputs and pin match: recorded-fresh", j(Some(&base), &good) == Ok(None));
-    ck("planted garbage object: fail", errs(j(Some(&base), &seen(&garbage, &inp, &tc, Some(false))), "bytes hash to"));
+    ck("planted garbage object: fail", errs(j(Some(&base), &seen(&garbage, &inp, &tc, true)), "bytes hash to"));
     ck(
         "planted garbage object on a KNOWN-STALE entry: still fail",
-        errs(j(Some(&ledgered("#506", "2026-12-31")), &seen(&garbage, &inp, &tc, None)), "bytes hash to"),
+        errs(j(Some(&ledgered("#506", "2026-12-31")), &seen(&garbage, &inp, &tc, false)), "bytes hash to"),
     );
     ck(
         "garbage whose hash was re-recorded: fails the ELF check",
-        errs(j(Some(&base), &Seen { elf: elf_problem(b"13 bytes junk", false), ..seen(&obj, &inp, &tc, Some(false)) }), "not a relocatable object"),
+        errs(j(Some(&base), &Seen { elf: elf_problem(b"13 bytes junk", false), ..seen(&obj, &inp, &tc, true) }), "not a relocatable object"),
     );
-    ck("one-byte source edit: fail", errs(j(Some(&base), &seen(&obj, &edited, &tc, Some(false))), "inputs changed"));
+    ck("one-byte source edit: fail", errs(j(Some(&base), &seen(&obj, &edited, &tc, true)), "inputs changed"));
     ck(
         "one-byte source edit on a KNOWN-STALE entry: still fail",
-        errs(j(Some(&ledgered("#506", "2026-12-31")), &seen(&obj, &edited, &tc, None)), "inputs changed"),
+        errs(j(Some(&ledgered("#506", "2026-12-31")), &seen(&obj, &edited, &tc, false)), "inputs changed"),
     );
-    ck("toolchain pin moved: fail", errs(j(Some(&base), &seen(&obj, &inp, "other", Some(false))), "toolchain pin changed"));
+    ck("toolchain pin moved: fail", errs(j(Some(&base), &seen(&obj, &inp, "other", true)), "toolchain pin changed"));
     ck(
         "KNOWN-STALE within its expiry: accepted, and reported as stale",
         j(Some(&ledgered("#506", "2026-12-31")), &stale_seen) == Ok(Some(("#506".into(), "2026-12-31".into()))),
@@ -1202,8 +1175,12 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
         j(Some(&ledgered("pulseengine/synth#1", "2026-12-31")), &stale_seen).is_ok(),
     );
     ck(
-        "fresh claim contradicted by git dates: fail",
-        errs(j(Some(&base), &seen(&obj, &inp, &tc, Some(true))), "claims the object is fresh"),
+        "fresh claim on an object object-rebuild cannot rebuild: fail",
+        errs(j(Some(&base), &seen(&obj, &inp, &tc, false)), "no recipe"),
+    );
+    ck(
+        "KNOWN-STALE on an object with no recipe: accepted (the ledger already says it is not a build)",
+        j(Some(&ledgered("#506", "2026-12-31")), &stale_seen).is_ok(),
     );
     ck("gated object with no ledger entry: fail", errs(j(None, &good), "no [[binary]] entry"));
     ck("no inputs_sha256 recorded: fail", j(Some(&Entry { inputs_sha256: None, ..base.clone() }), &good).is_err());
@@ -1213,20 +1190,6 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     ck("freshness fields on an ungated object: fail", orphan_records(&[base.clone(), orphan], &gated).len() == 1);
     ck("plain entry on an ungated object: no complaint", orphan_records(&[Entry { path: "os/y.o".into(), ..Entry::default() }], &gated).is_empty());
 
-    // The date comparison, in its direction: older object than input = stale.
-    ck("dating: object older than its newest input is contradicted", older_than(100, 200));
-    ck("dating: object newer than its inputs is not", !older_than(200, 100));
-    ck("dating: same commit is not", !older_than(100, 100));
-    let d = |p: &str, t: Option<i64>| (p.to_string(), t);
-    ck("dating: newest of dated inputs", newest_dated(&[d("a", Some(1)), d("b", Some(5))]) == Ok(5));
-    ck(
-        "dating: an undated input (untracked file) REFUSES, never skipped",
-        newest_dated(&[d("a", Some(9)), d("drivers/x/src/new.rs", None)]).is_err_and(|m| m.contains("drivers/x/src/new.rs")),
-    );
-    ck("dating: no inputs at all REFUSES", newest_dated(&[]).is_err());
-    ck("shallow clone with a fresh claim REFUSES", shallow_guard(true, 1).is_err());
-    ck("shallow clone with only known-stale entries is answerable", shallow_guard(true, 0).is_ok());
-    ck("full clone with fresh claims is answerable", shallow_guard(false, 3).is_ok());
     ck("expiry warning at 20 days", expiry_warning(today + 20, today).is_some_and(|w| w.starts_with("::warning::")));
     ck("no expiry warning at 21 days", expiry_warning(today + 21, today).is_none());
 
@@ -1308,19 +1271,6 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
         ),
         Err(_) => ck("toolchain pin could not be derived", false),
     }
-    ck(
-        "dating against the repo: committed inputs date",
-        dated_older_than_inputs(repo, "drivers/wdg-thin/wdg-thin-cm3.o", &["drivers/wdg-thin/src/lib.rs".into()]).is_ok(),
-    );
-    ck(
-        "dating against the repo: an uncommitted input REFUSES, naming it",
-        dated_older_than_inputs(
-            repo,
-            "drivers/wdg-thin/wdg-thin-cm3.o",
-            &["drivers/wdg-thin/src/lib.rs".into(), "drivers/wdg-thin/src/never-committed.rs".into()],
-        )
-        .is_err_and(|m| m.contains("never-committed.rs")),
-    );
     let none = BTreeSet::new();
     let spec = |inputs: &[&str]| Spec { inputs: inputs.iter().map(|s| s.to_string()).collect(), crates: Vec::new(), build_doc: None };
     ck(
@@ -1352,7 +1302,35 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
             ck("exec-provider is scanned for #[path] as part of os-ts", crate_of("os-node/os-ts-cm3.o", "drivers/exec-provider"));
             ck("breadth reaches the gpio-comp crate it builds through $d", has("breadth/breadth-cm3.o", "drivers/gpio-comp/src"));
             ck("iso-core reaches the hm-thin crate it passes as an argument", has("iso-core-fused-cm3.o", "drivers/hm-thin/src"));
-            ck("a thin driver's flags come from its RESULTS.md", s.get("wdg-thin/wdg-thin-cm3.o").is_some_and(|sp| sp.build_doc.is_some()));
+            ck(
+                "a rebuildable thin driver's recipe input is build-crate-object.sh, not its RESULTS.md",
+                s.get("wdg-thin/wdg-thin-cm3.o").is_some_and(|sp| sp.build_doc.is_none())
+                    && has("wdg-thin/wdg-thin-cm3.o", "drivers/build-crate-object.sh"),
+            );
+            ck(
+                "a thin driver with no recipe keeps its RESULTS.md command lines as the input",
+                s.get("gpio-thin/gpio-thin-cm3.o").is_some_and(|sp| sp.build_doc.is_some()),
+            );
+            let paths: Vec<String> = s.keys().map(|k| format!("{REL}/{k}")).collect();
+            let gated: BTreeSet<&str> = paths.iter().map(String::as_str).collect();
+            let real = std::fs::read_to_string(repo.join(LEDGER)).ok().and_then(|t| parse(&t).ok()).unwrap_or_default();
+            ck("the real ledger was read for the census", !real.is_empty());
+            ck("every gated object is rebuildable or listed NOT_REBUILDABLE, not both", rebuild_census(&gated, &real).is_empty());
+            let mut planted = gated.clone();
+            planted.insert("drivers/new-thin/new-thin-cm3.o");
+            ck("a gated object with no recipe and no listed reason: fail", rebuild_census(&planted, &real).len() == 1);
+            let mut fewer = gated.clone();
+            fewer.remove("drivers/breadth/breadth-cm3.o");
+            ck("a NOT_REBUILDABLE object that is not gated: fail", rebuild_census(&fewer, &real).len() == 1);
+            let mut staled = real.clone();
+            if let Some(e) = staled.iter_mut().find(|e| e.path == "drivers/os-node/os-ts-cm3.o") {
+                e.stale_issue = Some("#506".into());
+                e.stale_expires = Some("2027-01-31".into());
+            }
+            ck(
+                "a known-stale entry on an object with a recipe (os-ts): fail",
+                rebuild_census(&gated, &staled).iter().any(|m| m.contains("os-ts-cm3.o") && m.contains("not an opt-out")),
+            );
             let outputs: BTreeSet<String> = committed_objects(repo).unwrap_or_default().into_iter().map(|o| format!("{REL}/{o}")).collect();
             ck(
                 "os-ts's measured inputs include the #[path]-included executor",
