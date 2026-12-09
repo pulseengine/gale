@@ -65,7 +65,6 @@ SYNTH="$(pinned synth)"
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 
-REMAP_CFG="target.wasm32-unknown-unknown.rustflags=[\"--remap-path-prefix=$REPO=.\"]"
 LIB="$(printf 'gust_%s' "$CRATE" | tr '-' '_')"
 CORE="$T/target/wasm32-unknown-unknown/release/$LIB.wasm"
 OBJ="$CRATE-cm3.o"
@@ -77,8 +76,14 @@ digest() {
     | awk -v n="$2" '{print "  sha256 " n ": " $1}'
 }
 
+# A crate whose path dependency lies outside its workspace builds from a staged
+# workspace, so its crate hash does not depend on the checkout path (gale#583).
+. "$HERE/stage-crate.sh"
+stage_crate "$REPO" "$HERE/$CRATE" "$T"
+REMAP_CFG="target.wasm32-unknown-unknown.rustflags=[$STAGE_REMAP]"
+
 echo "== cargo build $CRATE (wasm32, release, --locked)"
-( cd "$HERE/$CRATE" && CARGO_TARGET_DIR="$T/target" \
+( cd "$STAGE_DIR" && CARGO_TARGET_DIR="$T/target" \
     cargo build --locked --release --target wasm32-unknown-unknown --quiet --config "$REMAP_CFG" )
 [ -f "$CORE" ] || { echo "FATAL: cargo wrote no $CORE" >&2; exit 1; }
 digest "$CORE" cargo-wasm

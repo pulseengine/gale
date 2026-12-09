@@ -46,7 +46,9 @@ trap 'rm -rf "$TGT"' EXIT
 # RUSTFLAGS / CARGO_ENCODED_RUSTFLAGS would REPLACE them (dma-own's
 # --allow-undefined is one such flag, and its link fails without it).
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REMAP_CFG="target.wasm32-unknown-unknown.rustflags=[\"--remap-path-prefix=$REPO_ROOT=.\"]"
+# stage_crate (gale#583) sets the remap per crate: in place it is exactly this.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+. "$HERE/stage-crate.sh"
 
 echo "# reloc cores -> $OUT"
 fail=0
@@ -73,7 +75,10 @@ for crate in "$@"; do
   # The cdylib's file name is the package name with '-' -> '_'.
   lib="$(awk -F'"' '/^name *=/ {print $2; exit}' "$crate/Cargo.toml" | tr '-' '_')"
   [ -n "$lib" ] || { echo "  $name: FAIL — no package name in $crate/Cargo.toml" >&2; fail=1; continue; }
-  ( cd "$crate" && CARGO_TARGET_DIR="$TGT/$name" cargo rustc --locked --config "$REMAP_CFG" --release --target wasm32-unknown-unknown --lib \
+  # Staged when its path dependency lies outside its workspace (gale#583).
+  stage_crate "$REPO_ROOT" "$(cd "$crate" && pwd)" "$TGT" || { fail=1; continue; }
+  CRATE_REMAP="target.wasm32-unknown-unknown.rustflags=[$STAGE_REMAP]"
+  ( cd "$STAGE_DIR" && CARGO_TARGET_DIR="$TGT/$name" cargo rustc --locked --config "$CRATE_REMAP" --release --target wasm32-unknown-unknown --lib \
       -- -C link-arg=--emit-relocs \
          -C link-arg=--export=__heap_base \
          -C link-arg=--export=__stack_pointer \
