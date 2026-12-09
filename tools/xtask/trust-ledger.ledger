@@ -129,3 +129,7 @@ rocq:Admitted proofs/thread_lifecycle_proofs.v 29 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set bzl/private/verus_to_rocq.bzl 1 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set plain/BUILD.bazel 11 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set proofs/BUILD.bazel 11 VER-HONESTY-LEDGER-GATE-001
+admit kani::assume plain/src/partition_check.rs +4 @2181a288d52d9d662d25692b95de3b3058148470 #574 new partition checker: harness table sizes bounded (channels<=1, devices<=2, schedule<=3) and P4's unpriv field held to its valid domain; owner-approved 2026-12-09
+admit kani::assume src/partition_check.rs +4 @2181a288d52d9d662d25692b95de3b3058148470 #574 Verus twin of plain/src/partition_check.rs, same 4 assumes; owner-approved 2026-12-09
+admit kani::unwind plain/src/partition_check.rs +8 @2181a288d52d9d662d25692b95de3b3058148470 #574 new partition checker: 8 harnesses, unwind 9/33/33/49x5 cover the bounded table sizes; owner-approved 2026-12-09
+admit kani::unwind src/partition_check.rs +8 @2181a288d52d9d662d25692b95de3b3058148470 #574 Verus twin of plain/src/partition_check.rs, same 8 unwinds; owner-approved 2026-12-09
