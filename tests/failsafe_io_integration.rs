@@ -4,7 +4,11 @@
 //! The CRC bytes below (0xBA, 0xA5, 0x90) were computed outside this crate with an
 //! independent bitwise CRC-8 (poly 0x07, init 0, MSB first, byte 1 taken as 0);
 //! the "123456789" -> 0xF4 check value is the published CRC-8/SMBUS check.
-#![allow(clippy::unwrap_used)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects
+)]
 
 use gale::failsafe_io::*;
 
