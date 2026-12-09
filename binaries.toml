@@ -168,7 +168,7 @@ regenerate = "drivers/build-crate-object.sh"
 
 [[binary]]
 path = "drivers/iso-core-fused-cm3.o"
-sha256 = "cc069a889ed395a151b769e7e080eeda9bb886b4d4dfa20ea77790ec7430d8ff"
+sha256 = "405f398c487a0dc6ea3db50bc5f260f4e8b146d929a3fd076dcfbba3c716f22a"
 inputs_sha256 = "272892ba89dd112c3178df499c10728bb25f663eba194c2bd20401f4cc243658"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
