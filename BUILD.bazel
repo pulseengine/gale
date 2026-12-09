@@ -26,6 +26,7 @@ VERUS_SRCS = [
     "src/error.rs",
     "src/executor.rs",
     "src/health_monitor.rs",
+    "src/failsafe_io.rs",
     "src/partition_switch.rs",
     "src/priority.rs",
     "src/thread.rs",

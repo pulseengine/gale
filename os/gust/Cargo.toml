@@ -63,6 +63,18 @@ target-f100 = []
 target-wl55jc = []
 target-wb55rg = []
 target-g031k8 = []
+# gale#573 negative control for the 4,096 B fit gate: adds a 4,096 B static to
+# gust_f100_failsafe, so its link MUST fail on f100-failsafe-4k.x's ASSERT.
+# Only `cargo xtask f100-fit` enables it.
+fit-overbudget = []
+# gale#573 negative control: adds a 3,073 B static, one byte over the static
+# budget once the declared stack reserve is counted; the link MUST fail.
+fit-reserve-plant = []
+# gale#573 BENCH variant of gust_f100_failsafe for an STM32VLDISCOVERY
+# (STM32F100RB): routes the four PWM outputs to pins (PA8, PA2, PB8, PB9, AF
+# push-pull, no remap) and runs the IO link at BENCH_IOLINK_BAUD = 500,000 on the
+# 8 MHz reset clock. The flight build (without this feature) is unchanged.
+bench-vldiscovery = []
 
 # gust_adc_silicon reads Vrefint (an F1 internal channel, ch17) — F100-only, so it
 # is built ONLY under target-f100 (otherwise the default target-g474re build would
@@ -81,6 +93,13 @@ required-features = ["target-f100"]
 # must skip it (VER-OS-WCET-001 measurement half).
 [[bin]]
 name = "gust_wcet_evt"
+required-features = ["target-f100"]
+
+# gust_f100_failsafe (gale#573) is the F100 IO-path image gated against the 4,096 B
+# RAM window (f100-failsafe-4k.x, `cargo xtask f100-fit`); its addresses come from
+# the generated F100 target module, so it is F100/thumbv7m-only.
+[[bin]]
+name = "gust_f100_failsafe"
 required-features = ["target-f100"]
 
 [profile.release]

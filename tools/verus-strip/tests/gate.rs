@@ -15,6 +15,7 @@ const FILES: &[&str] = &[
     "fatal", "fault_decode", "mempool", "dynamic", "smp_state",
     "stack_config", "device_init", "mem_domain", "spinlock", "atomic",
     "userspace", "ring_buf", "lib", "executor", "mpu_switch", "partition_switch", "health_monitor",
+    "failsafe_io",
 ];
 
 fn find_gale_root() -> &'static Path {

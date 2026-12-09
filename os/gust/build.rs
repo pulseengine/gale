@@ -80,6 +80,80 @@ fn check_defined_text_symbols(obj: &Path, required: &[&str]) {
     }
 }
 
+/// gale#573: every thin-driver object defines the wit-bindgen allocator
+/// `cabi_realloc` (+ `cabi_realloc_wit_bindgen_0_52_0`) as a GLOBAL symbol, so
+/// linking two of them into one image is a duplicate-definition error. The image
+/// never calls either. This returns a copy of the object with those two names
+/// renamed IN PLACE in the symbol string table (same length: the last byte
+/// becomes `tag`), so each copy's allocator is distinct; no other byte changes.
+///
+/// Guards (review B6): the match must be a whole string inside the symbol
+/// table's own string section (a NUL, or the section start, before it and a NUL
+/// after it), it must be named by exactly one symbol, and no other symbol name
+/// may share any of its bytes. After patching the copy is parsed again and must
+/// hold no symbol with either original name and exactly one with each new name.
+/// Pure Rust, so no objcopy on the CI runner is assumed. Errors are returned,
+/// not panicked: the caller confines them to this bin's link.
+fn rename_cabi_realloc(src: &Path, tag: u8) -> Result<Vec<u8>, String> {
+    const NAMES: [&str; 2] = ["cabi_realloc", "cabi_realloc_wit_bindgen_0_52_0"];
+    let mut b = std::fs::read(src).map_err(|e| format!("read {}: {e}", src.display()))?;
+    let syms = |b: &[u8]| -> Result<(usize, usize, Vec<usize>), String> {
+        let rd16 = |o: usize| b.get(o..o + 2).map(|s| u16::from_le_bytes([s[0], s[1]]) as usize);
+        let rd32 = |o: usize| b.get(o..o + 4).map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]) as usize);
+        let bad = || format!("{}: not the expected ELF32 LE relocatable object", src.display());
+        if b.len() < 52 || &b[0..4] != b"\x7fELF" || b[4] != 1 || b[5] != 1 {
+            return Err(bad());
+        }
+        let (shoff, shentsize, shnum) = (rd32(32).ok_or_else(bad)?, rd16(46).ok_or_else(bad)?, rd16(48).ok_or_else(bad)?);
+        let sh = |i: usize| shoff + i * shentsize;
+        let symtab = (0..shnum).find(|&i| rd32(sh(i) + 4) == Some(2)).ok_or_else(|| format!("{}: no .symtab", src.display()))?;
+        let (sym_off, sym_size) = (rd32(sh(symtab) + 16).ok_or_else(bad)?, rd32(sh(symtab) + 20).ok_or_else(bad)?);
+        let strtab = rd32(sh(symtab) + 24).ok_or_else(bad)?;
+        let (str_off, str_size) = (rd32(sh(strtab) + 16).ok_or_else(bad)?, rd32(sh(strtab) + 20).ok_or_else(bad)?);
+        if str_off + str_size > b.len() || sym_off + sym_size > b.len() {
+            return Err(bad());
+        }
+        let names = (0..sym_size / 16).map(|k| rd32(sym_off + k * 16).ok_or_else(bad)).collect::<Result<Vec<_>, _>>()?;
+        Ok((str_off, str_size, names))
+    };
+    let name_at = |b: &[u8], str_off: usize, str_size: usize, n: usize| -> Option<Vec<u8>> {
+        let s = b.get(str_off + n..str_off + str_size)?;
+        Some(s[..s.iter().position(|&c| c == 0)?].to_vec())
+    };
+    let (str_off, str_size, names) = syms(&b)?;
+    for want in NAMES {
+        let w = want.as_bytes();
+        let hits: Vec<usize> = names
+            .iter()
+            .copied()
+            .filter(|&n| n + w.len() < str_size && name_at(&b, str_off, str_size, n).as_deref() == Some(w))
+            .collect();
+        if hits.len() != 1 {
+            return Err(format!("{}: expected exactly one symbol named {want}, found {}", src.display(), hits.len()));
+        }
+        let n = hits[0];
+        if n != 0 && b[str_off + n - 1] != 0 {
+            return Err(format!("{}: {want} is not a whole string in .strtab", src.display()));
+        }
+        if names.iter().any(|&m| m != n && m >= n && m <= n + w.len()) {
+            return Err(format!("{}: the string of {want} is shared with another symbol name", src.display()));
+        }
+        b[str_off + n + w.len() - 1] = tag;
+    }
+    let (str_off, str_size, names) = syms(&b)?;
+    let all: Vec<Vec<u8>> = names.iter().filter_map(|&n| name_at(&b, str_off, str_size, n)).collect();
+    for want in NAMES {
+        let mut renamed = want.as_bytes().to_vec();
+        *renamed.last_mut().unwrap() = tag;
+        let old = all.iter().filter(|s| s.as_slice() == want.as_bytes()).count();
+        let new = all.iter().filter(|s| **s == renamed).count();
+        if old != 0 || new != 1 {
+            return Err(format!("{}: after the rename {old} symbol(s) still named {want}, {new} renamed", src.display()));
+        }
+    }
+    Ok(b)
+}
+
 fn main() {
     let manifest = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     // The Renode 8 KB-SRAM targets (gust-renode, gust-f100-renode) run the main
@@ -531,4 +605,38 @@ fn main() {
     println!(
         "cargo:rustc-link-arg-bin=gust_priv_region_probe=--defsym=_stack_start=0x20008000"
     );
+    // gale#573: gust_f100_failsafe, the F100 IO-path image (trip FSM + IO-link
+    // decode + SBUS check from gale::failsafe_io, and the committed pwm / timer /
+    // uart / wdg / adc thin-driver objects). Linked with f100-failsafe-4k.x, whose
+    // ASSERT fails the link if the statics plus the declared stack reserve exceed
+    // the 4,096 B window; every link of this bin carries it. Each object is
+    // copied into OUT_DIR with its wit-bindgen allocator renamed (see
+    // rename_cabi_realloc); the committed objects are not touched.
+    // A rename failure (e.g. a wit-bindgen bump changes the allocator's name)
+    // fails THIS bin's link with the reason, through a generated ASSERT script,
+    // and leaves every other gust bin building.
+    let fit_bin = "gust_f100_failsafe";
+    let mut fit_errors: Vec<String> = Vec::new();
+    for (drv, tag) in [("pwm", b'P'), ("timer", b'T'), ("uart", b'U'), ("wdg", b'W'), ("adc", b'A')] {
+        let src = Path::new(&manifest).join(format!("../../drivers/{drv}-thin/{drv}-thin-cm3.o"));
+        println!("cargo:rerun-if-changed={}", src.display());
+        let dst = Path::new(&out_dir).join(format!("{drv}-thin-cm3-f100fit.o"));
+        match rename_cabi_realloc(&src, tag).and_then(|b| {
+            std::fs::write(&dst, b).map_err(|e| format!("write {}: {e}", dst.display()))
+        }) {
+            Ok(()) => println!("cargo:rustc-link-arg-bin={fit_bin}={}", dst.display()),
+            Err(e) => fit_errors.push(e),
+        }
+    }
+    if !fit_errors.is_empty() {
+        let msg: String = fit_errors.join("; ").chars().map(|c| if c == '"' || c == '\\' { '\'' } else { c }).collect();
+        println!("cargo:warning={fit_bin} will not link: {msg}");
+        let script = Path::new(&out_dir).join("f100-fit-rename-failed.x");
+        std::fs::write(&script, format!("ASSERT(0, \"{fit_bin}: cabi_realloc rename failed: {msg}\");\n"))
+            .expect("write the rename-failure script into OUT_DIR");
+        println!("cargo:rustc-link-arg-bin={fit_bin}=-T{}", script.display());
+    }
+    let fit_script = Path::new(&manifest).join("f100-failsafe-4k.x");
+    println!("cargo:rerun-if-changed={}", fit_script.display());
+    println!("cargo:rustc-link-arg-bin={fit_bin}=-T{}", fit_script.display());
 }

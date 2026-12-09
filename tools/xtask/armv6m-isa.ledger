@@ -47,6 +47,7 @@ nobuild gust: no method named `fetch_add`
 nobuild gust_adc_silicon: requires the features: `target-f100`
 nobuild gust_control: no method named `fetch_add`
 nobuild gust_estimator_part: named `MemoryManagement`
+nobuild gust_f100_failsafe: requires the features: `target-f100`
 nobuild gust_iso_contain_ctl: registers must be in range r0-r7 or lr
 nobuild gust_iso_contain_probe: registers must be in range r0-r7 or lr
 nobuild gust_os_probe: registers must be in range r0-r7 or lr
