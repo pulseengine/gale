@@ -12,69 +12,40 @@
 use std::path::Path;
 use std::process::Command;
 
+// The guard's pure ELF32 symbol reader; also compiled by
+// tools/xtask/tests/gust_symguard.rs for its host-side planted-input controls.
+#[path = "build_syms.rs"]
+mod build_syms;
+
 /// Symbol-presence guard against the synth#746-class silent-skip defect
 /// (disclosed in drivers/exec-provider/RESULTS.md's "separate synth finding"
 /// section): a dissolve can silently DROP a function from the relocatable
 /// object (no warning, no error — the function is simply absent), which
 /// otherwise only surfaces as an undefined-symbol link error IF something
 /// still references it, or worse, as silently-absent logic if nothing does.
-/// Run `nm` on the object and require each name in `required` to appear as a
-/// DEFINED text symbol (`T`/`t`); anything missing or undefined (`U`) fails
-/// the BUILD rather than the field. Hermetic: if no `nm`-compatible tool is
-/// on PATH, this warns and skips rather than failing (keeps the bench
-/// buildable without the ARM toolchain installed) — but once `nm` DOES run,
-/// a missing required symbol is a hard build failure, not a warning.
+/// Reads the object's ELF32 .symtab in pure Rust (build_syms.rs) and requires
+/// each name in `required` to be a DEFINED text symbol, what nm prints as
+/// `T`/`t`: LOCAL or GLOBAL binding, st_shndx a real section (not SHN_UNDEF,
+/// below SHN_LORESERVE) whose sh_flags has SHF_EXECINSTR. A name that is
+/// missing, undefined, weak, or defined in a non-executable section fails the
+/// BUILD rather than the field. No external tool is involved, so the guard
+/// never skips (gale#586: the earlier nm-based version warned and skipped on
+/// every CI runner, which has no ARM binutils): an unreadable object, or bytes
+/// that are not a well-formed ELF32 LE object with a .symtab, also fail the
+/// build. The planted-input controls live in tools/xtask/tests/gust_symguard.rs.
 fn check_defined_text_symbols(obj: &Path, required: &[&str]) {
-    const NM_CANDIDATES: &[&str] = &[
-        "/opt/homebrew/bin/arm-none-eabi-nm",
-        "arm-none-eabi-nm",
-        "llvm-nm",
-    ];
-    let nm = NM_CANDIDATES
-        .iter()
-        .find(|c| Command::new(c).arg("--version").output().is_ok());
-    let Some(nm) = nm else {
-        println!(
-            "cargo:warning=no nm-compatible tool (arm-none-eabi-nm/llvm-nm) found on PATH; \
-             skipping symbol-presence guard for {} (synth#746-class silent-skip would NOT be caught)",
-            obj.display()
-        );
-        return;
-    };
-    let output = Command::new(nm)
-        .arg(obj)
-        .output()
-        .unwrap_or_else(|e| panic!("failed to run {nm} on {}: {e}", obj.display()));
-    if !output.status.success() {
-        println!(
-            "cargo:warning={nm} exited non-zero on {}; skipping symbol-presence guard",
-            obj.display()
-        );
-        return;
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let is_defined_text = |sym: &str| {
-        text.lines().any(|l| {
-            let parts: Vec<&str> = l.split_whitespace().collect();
-            match parts.as_slice() {
-                // "<addr> <type> <name>" (defined) or "<type> <name>" (undefined, no addr)
-                [_, ty, name] | [ty, name] if *name == sym => matches!(*ty, "T" | "t"),
-                _ => false,
-            }
-        })
-    };
-    let missing: Vec<&str> = required
-        .iter()
-        .copied()
-        .filter(|sym| !is_defined_text(sym))
-        .collect();
+    let bytes = std::fs::read(obj)
+        .unwrap_or_else(|e| panic!("symbol-presence guard: cannot read {}: {e}", obj.display()));
+    let missing = build_syms::missing_text_symbols(&bytes, required)
+        .unwrap_or_else(|e| panic!("symbol-presence guard FAILED for {}: {e}", obj.display()));
     if !missing.is_empty() {
+        let defined = build_syms::defined_text_symbols(&bytes).unwrap_or_default();
         panic!(
             "symbol-presence guard FAILED for {}: expected symbols {missing:?} to be DEFINED \
-             text symbols (T/t) but nm did not report them as such (missing entirely, or only \
-             undefined 'U') — this is exactly the synth#746-class silent-skip failure mode: a \
-             dissolved function silently absent from the object with no compile warning. Full \
-             nm output:\n{text}",
+             text symbols (nm T/t) but they are missing entirely, undefined, or not in an \
+             executable section — this is exactly the synth#746-class silent-skip failure \
+             mode: a dissolved function silently absent from the object with no compile \
+             warning. Defined text symbols present: {defined:?}",
             obj.display()
         );
     }
@@ -472,6 +443,7 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=iso_contain.x");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=build_syms.rs");
 
     // VER-OS-WCET-001 measurement half (v0.6.0 T4/D1): gust_wcet_evt DWT-samples the
     // two `status: bounded` exports of the SAME frozen os-tl node whose static cycle
