@@ -195,7 +195,7 @@ regenerate = "drivers/build-dissolve-gustos.sh"
 
 [[binary]]
 path = "drivers/mpu-thin/mpu-thin-cm3.o"
-sha256 = "79775de195dce4d318e76dbc1eb20b9172f4d459cf1639768e339c557eb635a4"
+sha256 = "93083cd00c1c44cfc5099eb46a0a2b2b31d64bcc49875e881dfcdb5661e754f3"
 inputs_sha256 = "8d520b3796a16220945b79a400360274f83dc3b9cf9c42043f7064d0f2a9f912"
 toolchain = "varve.toml: channel=rolling digest=sha256:ba7bd8910ced7ace594566941aeb870d78114670f04e489661c6e8b3cc2b9cc0 layer=2026.11.7 realm=covalent; rust-toolchain.toml: channel=1.100.0 components=[rustfmt, clippy]"
 kind = "synth-object"
