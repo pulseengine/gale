@@ -22,7 +22,7 @@
 //! when linked against the buggy object).
 //!
 //! Containment mechanism (see iso_contain.x for the full picture): build.rs
-//! objcopy-renames the object's .data (seg_0 at +0x00, seg_1 +0x0c, seg_2
+//! renames (pure Rust, build_secname.rs) the object's .data (seg_0 at +0x00, seg_1 +0x0c, seg_2
 //! +0x18 — ONE section, so seg_0 cannot be split out alone) to
 //! .iso_stale_data, and the linker pins it at 0x2000_BFF0, straddling this
 //! probe's MPU guard boundary at 0x2000_C000:
