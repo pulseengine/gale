@@ -228,7 +228,8 @@ pub fn parse_items(json: &str, board_impl: &str) -> Result<Target, String> {
                 base: match base {
                     Some(b) => b,
                     None if props.get("Board_Led") == Some(&1)
-                        || props.get("Board_Button") == Some(&1) =>
+                        || props.get("Board_Button") == Some(&1)
+                        || props.get("Board_Gpio") == Some(&1) =>
                     {
                         0
                     }

@@ -32,6 +32,9 @@ fn interfaces_for(device_class: &str) -> Result<&'static [&'static str], String>
         "tim2" => &["mmio", "timer"],
         "spi1" => &["mmio", "spi"],
         "usart1" => &["mmio", "uart"],
+        // RT1176 (gale#572): the drivers reach these through `mmio`; the protocol they
+        // export is in a package of its own (drivers/lp*-thin/wit), not gust:hal.
+        "lpspi1" | "lpspi2" | "lpspi3" | "lpspi4" | "lpspi5" | "lpspi6" | "lpuart6" => &["mmio"],
         // The MPU is register-programmed like any other block, so at the TARGET-WORLD
         // level what it requires is `mmio`. Deliberately NOT gust:mpu/regs: that is
         // mpu-thin's own import (its object's undefined set is exactly ['mpu-write']),

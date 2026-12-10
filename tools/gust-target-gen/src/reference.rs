@@ -46,7 +46,7 @@ pub fn parse(tsv: &str) -> Result<BTreeMap<String, u32>, String> {
 /// Board-level devices (user LEDs, buttons, the console) are checked against the
 /// board reference by `check_board`, not here.
 pub fn is_board(d: &crate::model::Device) -> bool {
-    ["Board_Led", "Board_Button", "Console"].iter().any(|k| d.props.get(*k) == Some(&1))
+    ["Board_Led", "Board_Button", "Console", "Board_Gpio", "Board_Spi_Bus", "Board_Uart_Link"].iter().any(|k| d.props.get(*k) == Some(&1))
 }
 
 fn reference_name(device: &str) -> String {
@@ -96,12 +96,20 @@ fn port_pin(s: &str) -> Option<(u32, u32)> {
 /// Cross-check the board-level devices against targets/reference/<soc>.board.tsv:
 /// the sets of user LEDs and buttons (port, pin, active-low) must be equal, and
 /// there must be exactly one console whose TX/RX pins match and whose base is the
-/// reference base of the UART the board table names.
+/// reference base of the UART the board table names. gale#572 adds `gpio` rows
+/// (GPIO instance, pin, pad) and `spi_bus`/`uart_link` rows (a board device on a
+/// named peripheral); a table with none of the STM32 rows needs no console.
 pub fn check_board(t: &Target, board_tsv: &str, peripherals: &BTreeMap<String, u32>) -> Vec<String> {
     use std::collections::BTreeSet;
     let mut bad = Vec::new();
     let (mut leds, mut buttons) = (BTreeSet::new(), BTreeSet::new());
     let mut console: Option<(String, (u32, u32), (u32, u32))> = None;
+    // gale#572 kinds: a GPIO by instance number and pin (the pad is reference-only),
+    // and a board device sitting on a named peripheral (an SPI bus, a UART link).
+    let mut gpios: BTreeMap<String, (u32, u32)> = BTreeMap::new();
+    let mut links: BTreeMap<String, String> = BTreeMap::new();
+    let mut rates: BTreeMap<(String, &str), u32> = BTreeMap::new();
+    let mut classic = false; // a led/button/console row: the STM32 board shape
     for line in board_tsv.lines().filter(|l| !l.is_empty() && !l.starts_with('#')) {
         let f: Vec<&str> = line.split('\t').collect();
         if f.len() != 5 {
@@ -110,18 +118,82 @@ pub fn check_board(t: &Target, board_tsv: &str, peripherals: &BTreeMap<String, u
         }
         match f[0] {
             "led" | "button" => {
+                classic = true;
                 let row = (port(f[2]).unwrap_or(99), f[3].parse::<u32>().unwrap_or(99), f[4] == "low");
                 if f[0] == "led" { leds.insert(row) } else { buttons.insert(row) };
             }
-            "console" => match (port_pin(f[2]), port_pin(f[3])) {
-                (Some(tx), Some(rx)) => console = Some((f[1].to_string(), tx, rx)),
-                _ => bad.push(format!("board reference: bad console pins `{line}`")),
+            "console" => {
+                classic = true;
+                match (port_pin(f[2]), port_pin(f[3])) {
+                    (Some(tx), Some(rx)) => console = Some((f[1].to_string(), tx, rx)),
+                    _ => bad.push(format!("board reference: bad console pins `{line}`")),
+                }
+            }
+            "gpio" => match (f[2].parse::<u32>(), f[3].parse::<u32>()) {
+                (Ok(a), Ok(b)) => {
+                    gpios.insert(f[1].to_ascii_lowercase(), (a, b));
+                }
+                _ => bad.push(format!("board reference: bad gpio row `{line}`")),
+            },
+            "spi_bus" | "uart_link" => {
+                links.insert(f[1].to_ascii_lowercase(), f[2].to_string());
+            }
+            // a link's functional clock (Hz) and bit rate, as the board port programs them
+            "clock" | "baud" => match f[2].parse::<u32>() {
+                Ok(v) => {
+                    let key = if f[0] == "clock" { "Clock_Hz" } else { "Baud" };
+                    rates.insert((f[1].to_ascii_lowercase(), key), v);
+                }
+                Err(_) => bad.push(format!("board reference: bad {} row `{line}`", f[0])),
             },
             other => bad.push(format!("board reference: unknown kind `{other}`")),
         }
     }
     let p = |d: &crate::model::Device, k: &str| d.props.get(k).copied().unwrap_or(u32::MAX);
     let row = |d: &crate::model::Device| (p(d, "Gpio_Port"), p(d, "Gpio_Pin"), d.props.get("Active_Low") == Some(&1));
+    let flag = |d: &crate::model::Device, k: &str| d.props.get(k) == Some(&1);
+
+    // GPIOs: the same names at the same (instance, pin), both ways.
+    let model_gpios: BTreeMap<String, (u32, u32)> = t
+        .devices
+        .iter()
+        .filter(|d| flag(d, "Board_Gpio"))
+        .map(|d| (d.name.to_ascii_lowercase(), (p(d, "Gpio_Port"), p(d, "Gpio_Pin"))))
+        .collect();
+    if model_gpios != gpios {
+        bad.push(format!("{}: board GPIOs {model_gpios:?} != board reference {gpios:?}", t.name));
+    }
+    // Board devices on a peripheral: the same names, each at its peripheral's base.
+    let model_links: Vec<&crate::model::Device> =
+        t.devices.iter().filter(|d| flag(d, "Board_Spi_Bus") || flag(d, "Board_Uart_Link")).collect();
+    let names: BTreeSet<String> = model_links.iter().map(|d| d.name.to_ascii_lowercase()).collect();
+    if names != links.keys().cloned().collect::<BTreeSet<_>>() {
+        bad.push(format!("{}: board buses/links {names:?} != board reference {:?}", t.name, links.keys().collect::<Vec<_>>()));
+    }
+    for d in &model_links {
+        if let Some(per) = links.get(&d.name.to_ascii_lowercase()) {
+            match peripherals.get(per) {
+                Some(&b) if b == d.base => {}
+                Some(&b) => bad.push(format!("{}: {} base 0x{:08X} != reference {per} 0x{b:08X}", t.name, d.name, d.base)),
+                None => bad.push(format!("{}: board reference names `{per}`, which is not a reference peripheral", t.name)),
+            }
+        }
+    }
+    // Link clock and bit rate: the same values, both ways (a model rate with no row fails too).
+    let model_rates: BTreeMap<(String, &str), u32> = model_links
+        .iter()
+        .flat_map(|d| ["Clock_Hz", "Baud"].into_iter().filter_map(move |k| d.props.get(k).map(|v| ((d.name.to_ascii_lowercase(), k), *v))))
+        .collect();
+    if model_rates != rates {
+        bad.push(format!("{}: link clocks/rates {model_rates:?} != board reference {rates:?}", t.name));
+    }
+    // A table with no led/button/console row (the RT1176 board, whose board facts
+    // come from a flight-stack port, not a devicetree) agrees only with a model that
+    // has none of those devices either; one such row restores every check below.
+    let model_classic = t.devices.iter().any(|d| flag(d, "Board_Led") || flag(d, "Board_Button") || flag(d, "Console"));
+    if !classic && !model_classic {
+        return bad;
+    }
     let model_leds: BTreeSet<_> = t.devices.iter().filter(|d| d.props.get("Board_Led") == Some(&1)).map(row).collect();
     let model_buttons: BTreeSet<_> = t.devices.iter().filter(|d| d.props.get("Board_Button") == Some(&1)).map(row).collect();
     if model_leds != leds {
@@ -226,6 +298,65 @@ mod tests {
         assert_eq!(check_board(&board_target((2, 9, false), 0x4000_4400), BOARD, &reference()).len(), 1);
     }
 
+    fn rt_target(cs: (u32, u32), bus_base: u32) -> Target {
+        let mut t = target(&[]);
+        let mk = |name: &str, props: &[(&str, u32)], base: u32| Device {
+            name: name.into(),
+            base,
+            present: true,
+            props: props.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
+        };
+        t.devices.push(mk("Imu2", &[("Board_Spi_Bus", 1)], bus_base));
+        t.devices.push(mk("Imu2_Cs", &[("Board_Gpio", 1), ("Gpio_Port", cs.0), ("Gpio_Pin", cs.1)], 0));
+        t.devices.push(mk("Io_Link", &[("Board_Uart_Link", 1)], 0x4001_3800));
+        t
+    }
+
+    const RT_BOARD: &str = "# c\nspi_bus\timu2\tADC1\t-\t-\ngpio\timu2_cs\t3\t24\tGPIO_AD_25\nuart_link\tio_link\tUSART1\tP1\tP2\n";
+
+    #[test]
+    fn gpio_and_link_rows_agree_without_a_console() {
+        assert!(check_board(&rt_target((3, 24), 0x4001_2400), RT_BOARD, &reference()).is_empty());
+    }
+
+    #[test]
+    fn planted_cs_gpio_moved_fails() {
+        assert_eq!(check_board(&rt_target((3, 25), 0x4001_2400), RT_BOARD, &reference()).len(), 1);
+    }
+
+    #[test]
+    fn planted_bus_off_its_peripheral_fails() {
+        assert_eq!(check_board(&rt_target((3, 24), 0x4001_2800), RT_BOARD, &reference()).len(), 1);
+    }
+
+    #[test]
+    fn a_missing_gpio_row_fails() {
+        let t = RT_BOARD.replace("gpio\timu2_cs\t3\t24\tGPIO_AD_25\n", "");
+        assert_eq!(check_board(&rt_target((3, 24), 0x4001_2400), &t, &reference()).len(), 1);
+    }
+
+    #[test]
+    fn link_clock_and_baud_rows_agree_with_the_model() {
+        let mut t = rt_target((3, 24), 0x4001_2400);
+        let link = t.devices.iter_mut().find(|d| d.name == "Io_Link").unwrap();
+        link.props.insert("Clock_Hz".into(), 48_000_000);
+        link.props.insert("Baud".into(), 1_500_000);
+        let rows = format!("{RT_BOARD}clock\tio_link\t48000000\tSYS_PLL2/11\tf.c:1-2\nbaud\tio_link\t1500000\t-\tg.h:3\n");
+        assert!(check_board(&t, &rows, &reference()).is_empty());
+        // PLANTED: the model's clock is 46 MHz
+        let link = t.devices.iter_mut().find(|d| d.name == "Io_Link").unwrap();
+        link.props.insert("Clock_Hz".into(), 46_000_000);
+        assert_eq!(check_board(&t, &rows, &reference()).len(), 1);
+        // and a model rate the table does not state fails too
+        assert_eq!(check_board(&t, RT_BOARD, &reference()).len(), 1);
+    }
+
+    #[test]
+    fn a_stm32_table_still_needs_its_console() {
+        // a led row present: the classic checks apply, and a model with no console fails
+        assert!(!check_board(&target(&[]), "led\tld\tC\t9\thigh\n", &reference()).is_empty());
+    }
+
     #[test]
     fn empty_reference_refused() {
         assert!(parse("# only comments\n").is_err());
@@ -241,6 +372,7 @@ mod tests {
             ("STM32WL55::Board.nucleo", "stm32wl55"),
             ("STM32WB55::Board.nucleo", "stm32wb55"),
             ("STM32G031::Board.nucleo", "stm32g031"),
+            ("RT1176::Board.cm7", "rt1176"),
         ] {
             let t = crate::model::parse_items(json, board).unwrap();
             let tsv = std::fs::read_to_string(format!(

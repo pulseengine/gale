@@ -168,6 +168,16 @@ jobs:
         working-directory: drivers/i2c-v2-thin
         timeout-minutes: 30
 
+      - name: Kani drivers/lpspi-thin
+        run: cargo kani
+        working-directory: drivers/lpspi-thin
+        timeout-minutes: 30
+
+      - name: Kani drivers/lpuart-thin
+        run: cargo kani
+        working-directory: drivers/lpuart-thin
+        timeout-minutes: 30
+
       - name: Kani drivers/os-time-math
         run: cargo kani
         working-directory: drivers/os-time-math

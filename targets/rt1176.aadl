@@ -1,0 +1,219 @@
+package RT1176
+public
+  with Cortex_M; with Gust_Target_Props;
+
+  -- The RT1176's Cortex-M7 core, as a SoC target (gale#572). Every base below is
+  -- in targets/reference/rt1176.peripherals.tsv (the vendor SVD for the CM7 core)
+  -- AND targets/reference/rt1176.dts.tsv (the pinned devicetree);
+  -- `cargo xtask check target-reference` holds this model to both.
+  --
+  -- BOARD FACTS come from a third, board-level source (the pinned fork has no
+  -- devicetree for the 6X-RT): a flight-stack board port, recorded with its hashes in
+  -- targets/reference/rt1176.board.tsv. It is a port, not the schematic, and was not
+  -- observed on the unit. From it: IMU domain 2 is on LPSPI2 with its chip select on
+  -- a GPIO (not an LPSPI PCS), and the IO link is LPUART6. The six LPSPI instances
+  -- themselves are SoC facts and are modelled alike.
+  --
+  -- M7 only. The M4 core and the M7->M4 buffer are out of PR 1 (gale#572 open
+  -- question: which core reads the IMU).
+
+  -- The generator's `flash` slot holds ITCM: development is load-to-RAM, code in
+  -- the M7's instruction TCM. The board's XIP flash is a board fact, not modelled.
+  memory Itcm end Itcm;
+  memory implementation Itcm.i
+    properties Gust_Target_Props::Base => 16#00000000#; Gust_Target_Props::Length => 262144;
+  end Itcm.i;
+
+  memory Dtcm end Dtcm;
+  memory implementation Dtcm.i
+    properties Gust_Target_Props::Base => 16#20000000#; Gust_Target_Props::Length => 262144;
+  end Dtcm.i;
+
+  -- On-chip RAM banks, declared for the second-source check; not yet a board
+  -- subcomponent (the generator's memory slots are flash and sram).
+  memory Ocram1 end Ocram1;
+  memory implementation Ocram1.i
+    properties Gust_Target_Props::Base => 16#20240000#; Gust_Target_Props::Length => 524288;
+  end Ocram1.i;
+
+  memory Ocram2 end Ocram2;
+  memory implementation Ocram2.i
+    properties Gust_Target_Props::Base => 16#202C0000#; Gust_Target_Props::Length => 524288;
+  end Ocram2.i;
+
+  -- The vendor SVD says <mpuPresent>true</mpuPresent> and the devicetree has an
+  -- armv7m-mpu node at the architectural base. The region count is in neither,
+  -- so no Dregion is claimed.
+  device Mpu
+    properties
+      Gust_Target_Props::Base    => 16#E000ED90#;
+      Gust_Target_Props::Present => true;
+  end Mpu;
+
+  -- LPSPI1..6: the lpspi-thin driver's peripheral (instance-agnostic; base is a
+  -- call argument). FIFO depth 16 is a driver constant, from the devicetree.
+  device Lpspi1
+    properties
+      Gust_Target_Props::Base    => 16#40114000#;
+      Gust_Target_Props::Present => true;
+  end Lpspi1;
+  device Lpspi2
+    properties
+      Gust_Target_Props::Base    => 16#40118000#;
+      Gust_Target_Props::Present => true;
+  end Lpspi2;
+  device Lpspi3
+    properties
+      Gust_Target_Props::Base    => 16#4011C000#;
+      Gust_Target_Props::Present => true;
+  end Lpspi3;
+  device Lpspi4
+    properties
+      Gust_Target_Props::Base    => 16#40120000#;
+      Gust_Target_Props::Present => true;
+  end Lpspi4;
+  device Lpspi5
+    properties
+      Gust_Target_Props::Base    => 16#40C2C000#;
+      Gust_Target_Props::Present => true;
+  end Lpspi5;
+  device Lpspi6
+    properties
+      Gust_Target_Props::Base    => 16#40C30000#;
+      Gust_Target_Props::Present => true;
+  end Lpspi6;
+
+  -- LPUART6: the IO link to the IO MCU (1.5 Mbaud, gale#572), the lpuart-thin
+  -- driver's peripheral. Its clock root is not settled by the pinned sources.
+  device Lpuart6
+    properties
+      Gust_Target_Props::Base    => 16#40090000#;
+      Gust_Target_Props::Present => true;
+  end Lpuart6;
+
+  -- The other LPUARTs: address only (both sources agree on each base).
+  device Lpuart1
+    properties
+      Gust_Target_Props::Base         => 16#4007C000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart1;
+  device Lpuart2
+    properties
+      Gust_Target_Props::Base         => 16#40080000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart2;
+  device Lpuart3
+    properties
+      Gust_Target_Props::Base         => 16#40084000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart3;
+  device Lpuart4
+    properties
+      Gust_Target_Props::Base         => 16#40088000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart4;
+  device Lpuart5
+    properties
+      Gust_Target_Props::Base         => 16#4008C000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart5;
+  device Lpuart7
+    properties
+      Gust_Target_Props::Base         => 16#40094000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart7;
+  device Lpuart8
+    properties
+      Gust_Target_Props::Base         => 16#40098000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart8;
+  device Lpuart9
+    properties
+      Gust_Target_Props::Base         => 16#4009C000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart9;
+  device Lpuart10
+    properties
+      Gust_Target_Props::Base         => 16#400A0000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart10;
+  device Lpuart11
+    properties
+      Gust_Target_Props::Base         => 16#40C24000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart11;
+  device Lpuart12
+    properties
+      Gust_Target_Props::Base         => 16#40C28000#;
+      Gust_Target_Props::Address_Only => true;
+  end Lpuart12;
+
+  -- Board-level devices (targets/reference/rt1176.board.tsv). GPIOs are named by
+  -- GPIO instance and pin; the pad is in the table only.
+  device Imu2  -- IMU domain 2 bus: LPSPI2
+    properties
+      Gust_Target_Props::Base          => 16#40118000#;
+      Gust_Target_Props::Board_Spi_Bus => true;
+  end Imu2;
+  device Imu2_Cs  -- GPIO3_IO24, pad GPIO_AD_25: the IMU chip select, driven by the embedder
+    properties
+      Gust_Target_Props::Board_Gpio => true;
+      Gust_Target_Props::Gpio_Port  => 3;
+      Gust_Target_Props::Gpio_Pin   => 24;
+  end Imu2_Cs;
+  device Imu2_Drdy  -- GPIO2_IO07, pad GPIO_EMC_B1_39
+    properties
+      Gust_Target_Props::Board_Gpio => true;
+      Gust_Target_Props::Gpio_Port  => 2;
+      Gust_Target_Props::Gpio_Pin   => 7;
+  end Imu2_Drdy;
+  device Imu2_Power  -- GPIO1_IO22, pad GPIO_EMC_B1_22: the domain's sensor power enable
+    properties
+      Gust_Target_Props::Board_Gpio => true;
+      Gust_Target_Props::Gpio_Port  => 1;
+      Gust_Target_Props::Gpio_Pin   => 22;
+  end Imu2_Power;
+  device Io_Link  -- the IO link: LPUART6, TX pad GPIO_EMC_B1_40, RX pad GPIO_EMC_B1_41
+    properties
+      Gust_Target_Props::Base            => 16#40090000#;
+      Gust_Target_Props::Board_Uart_Link => true;
+      -- What the board port PROGRAMS (SYS_PLL2 / 11 and PX4IO_SERIAL_BITRATE), not a
+      -- reset default: holds only if gale's clock bring-up programs the same mux/div.
+      Gust_Target_Props::Clock_Hz        => 48000000;
+      Gust_Target_Props::Baud            => 1500000;
+  end Io_Link;
+
+  system Board
+  end Board;
+  -- The CM7 side of the SoC. Named Board for the generator; it is not a board.
+  system implementation Board.cm7
+    subcomponents
+      cpu     : processor Cortex_M::CortexM7;
+      flash   : memory Itcm.i;
+      sram    : memory Dtcm.i;
+      mpu     : device Mpu;
+      lpspi1  : device Lpspi1;
+      lpspi2  : device Lpspi2;
+      lpspi3  : device Lpspi3;
+      lpspi4  : device Lpspi4;
+      lpspi5  : device Lpspi5;
+      lpspi6  : device Lpspi6;
+      lpuart6 : device Lpuart6;
+      imu2       : device Imu2;
+      imu2_cs    : device Imu2_Cs;
+      imu2_drdy  : device Imu2_Drdy;
+      imu2_power : device Imu2_Power;
+      io_link    : device Io_Link;
+      periph_lpuart1 : device Lpuart1;
+      periph_lpuart2 : device Lpuart2;
+      periph_lpuart3 : device Lpuart3;
+      periph_lpuart4 : device Lpuart4;
+      periph_lpuart5 : device Lpuart5;
+      periph_lpuart7 : device Lpuart7;
+      periph_lpuart8 : device Lpuart8;
+      periph_lpuart9 : device Lpuart9;
+      periph_lpuart10 : device Lpuart10;
+      periph_lpuart11 : device Lpuart11;
+      periph_lpuart12 : device Lpuart12;
+  end Board.cm7;
+end RT1176;

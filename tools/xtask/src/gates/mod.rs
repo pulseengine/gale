@@ -27,6 +27,7 @@ pub mod providers;
 pub mod renode_pin;
 pub mod renode_targets;
 pub mod retry_loops;
+pub mod rt1176_repl;
 pub mod sieve_pin;
 pub mod target_reference;
 pub mod toolchain_pin;
@@ -194,6 +195,12 @@ pub const GATES: &[Gate] = &[
         about: "no CI retry loop can swallow its own failure",
         run: retry_loops::run,
         self_test: retry_loops::self_test,
+    },
+    Gate {
+        name: rt1176_repl::NAME,
+        about: "the RT1176 Renode platform places every peripheral at its generated target constant (gale#572)",
+        run: rt1176_repl::run,
+        self_test: rt1176_repl::self_test,
     },
     Gate {
         name: sieve_pin::NAME,
