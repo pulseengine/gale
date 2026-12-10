@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 /// The exec-provider object and build.rs's required list for it.
 const EXEC_OBJ: &str = "drivers/os-node/exec-cm3.o";
 const EXEC_REQ: &[&str] = &["exec_admit", "exec_poll_round", "exec_state"];
-/// The two I-ISO objects (guarded after objcopy renames .data, which does not
+/// The two I-ISO objects (guarded after build_secname.rs renames .data, which does not
 /// touch the symbol table) and their required list.
 const ISO_OBJS: &[&str] = &[
     "drivers/os-node/repro-757/os-tl-buggy.o",

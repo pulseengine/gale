@@ -4,7 +4,7 @@
  * The dissolved synth object carries __synth_wasm_seg_0/1/2 in ONE .data
  * section (offsets +0x00/+0x0c/+0x18, 0x34 bytes total, __synth_globals at
  * +0x30), so seg_0 cannot be split out and placed alone. The honest
- * alternative documented in the probe: build.rs objcopy-renames that .data to
+ * alternative documented in the probe: build.rs renames that .data (pure Rust, build_secname.rs) to
  * .iso_stale_data and THIS script pins it at 0x2000_BFF0, deliberately
  * straddling the probe's MPU guard boundary at 0x2000_C000:
  *

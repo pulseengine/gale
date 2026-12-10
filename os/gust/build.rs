@@ -10,12 +10,16 @@
 // gust_fused bin via -bin= so the native `gust` / `bench` binaries are
 // unaffected.
 use std::path::Path;
-use std::process::Command;
 
 // The guard's pure ELF32 symbol reader; also compiled by
 // tools/xtask/tests/gust_symguard.rs for its host-side planted-input controls.
 #[path = "build_syms.rs"]
 mod build_syms;
+
+// The I-ISO objects' pure-Rust .data -> .iso_stale_data rename; also compiled by
+// tools/xtask/tests/gust_iso_rename.rs for its host-side planted-input controls.
+#[path = "build_secname.rs"]
+mod build_secname;
 
 /// Symbol-presence guard against the synth#746-class silent-skip defect
 /// (disclosed in drivers/exec-provider/RESULTS.md's "separate synth finding"
@@ -402,36 +406,28 @@ fn main() {
     // at .text+0x694 bound to __synth_wasm_seg_0 instead of __synth_wasm_seg_2);
     // gust_iso_contain_ctl links the fixed object under the IDENTICAL memory
     // arrangement as the no-fault control. Both need the object's .data renamed
-    // to .iso_stale_data (objcopy, into OUT_DIR) so iso_contain.x can pin it at
+    // to .iso_stale_data (into OUT_DIR) so iso_contain.x can pin it at
     // 0x2000_BFF0 straddling the MPU guard boundary — see iso_contain.x.
+    //
+    // gale#586 item 12: the rename is pure Rust (build_secname.rs), so no
+    // objcopy is needed and nothing is skipped: the two objects are committed,
+    // so a missing or unreadable one, a rename that cannot be done exactly
+    // (no .data, two of them, malformed bytes), or a missing `run` fails the
+    // build. The planted-input controls live in tools/xtask/tests/gust_iso_rename.rs.
     let out_dir = std::env::var("OUT_DIR").unwrap();
-    const OBJCOPY_CANDIDATES: &[&str] = &["/opt/homebrew/bin/arm-none-eabi-objcopy", "arm-none-eabi-objcopy", "llvm-objcopy"];
-    let objcopy = OBJCOPY_CANDIDATES
-        .iter()
-        .find(|c| Command::new(c).arg("--version").output().is_ok());
     for (src, bin, placed) in [
         ("../../drivers/os-node/repro-757/os-tl-buggy.o", "gust_iso_contain_probe", "os-tl-buggy-placed.o"),
         ("../../drivers/os-node/repro-757/os-tl-fixed.o", "gust_iso_contain_ctl", "os-tl-fixed-placed.o"),
     ] {
         let sobj = Path::new(&manifest).join(src);
-        if !sobj.exists() {
-            continue;
-        }
-        let Some(objcopy) = objcopy else {
-            println!(
-                "cargo:warning=no objcopy-compatible tool found; {bin} cannot place \
-                 .iso_stale_data and will fail to link if built"
-            );
-            continue;
-        };
+        let bytes = std::fs::read(&sobj).unwrap_or_else(|e| {
+            panic!("I-ISO: cannot read the committed object {} for {bin}: {e}", sobj.display())
+        });
+        let placed_bytes = build_secname::rename_section(&bytes, ".data", ".iso_stale_data")
+            .unwrap_or_else(|e| panic!("I-ISO: renaming .data in {} for {bin} FAILED: {e}", sobj.display()));
         let out = Path::new(&out_dir).join(placed);
-        let status = Command::new(objcopy)
-            .args(["--rename-section", ".data=.iso_stale_data"])
-            .arg(&sobj)
-            .arg(&out)
-            .status()
-            .unwrap_or_else(|e| panic!("failed to run {objcopy}: {e}"));
-        assert!(status.success(), "{objcopy} failed renaming .data in {}", sobj.display());
+        std::fs::write(&out, &placed_bytes)
+            .unwrap_or_else(|e| panic!("I-ISO: cannot write {}: {e}", out.display()));
         // synth#746-class guard: the dissolved entry point must actually be there.
         check_defined_text_symbols(&out, &["run"]);
         println!("cargo:rustc-link-arg-bin={bin}={}", out.display());
@@ -444,6 +440,7 @@ fn main() {
     println!("cargo:rerun-if-changed=iso_contain.x");
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=build_syms.rs");
+    println!("cargo:rerun-if-changed=build_secname.rs");
 
     // VER-OS-WCET-001 measurement half (v0.6.0 T4/D1): gust_wcet_evt DWT-samples the
     // two `status: bounded` exports of the SAME frozen os-tl node whose static cycle
