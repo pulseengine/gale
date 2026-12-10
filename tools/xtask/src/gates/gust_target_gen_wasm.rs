@@ -357,11 +357,14 @@ fn perturb_items(root: &Path) -> Result<(), String> {
 fn perturb_reference(root: &Path, stem: &str) -> Result<(), String> {
     let p = root.join(format!("targets/reference/{stem}.peripherals.tsv"));
     let t = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+    // Every data row, not only the first: a board whose first reference row is
+    // a peripheral the model does not use (RT1176's ADC_ETC) would otherwise
+    // still pass, and the all-boards-fail control (f) would stop failing them.
     let mut done = false;
     let out: Vec<String> = t
         .lines()
         .map(|l| {
-            if done || l.starts_with('#') || !l.contains('\t') {
+            if l.starts_with('#') || !l.contains('\t') {
                 return l.to_string();
             }
             done = true;
