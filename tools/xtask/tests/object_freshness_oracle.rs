@@ -706,3 +706,82 @@ fn rerecorded_without_rebuild_is_caught_by_the_rebuild() {
     assert_eq!(rc, 1, "the rebuild must FAIL on the unrebuilt object:\n{text}");
     assert!(text.contains("differs from the committed object"), "{text}");
 }
+
+/// The environment the object-rebuild gate scrubs before it runs a builder.
+const SCRUBBED: &[&str] = &[
+    "RUSTFLAGS",
+    "CARGO_ENCODED_RUSTFLAGS",
+    "CARGO_BUILD_RUSTFLAGS",
+    "RUSTC_WRAPPER",
+    "RUSTC_WORKSPACE_WRAPPER",
+    "CARGO_BUILD_RUSTC_WRAPPER",
+    "CARGO_TARGET_DIR",
+    "CARGO_BUILD_TARGET_DIR",
+    "RUSTUP_TOOLCHAIN",
+];
+
+/// Run the three os-node builders in `dir` with their intermediates kept, and
+/// return every guest core wasm cargo wrote and every object, by
+/// `<builder>/<file>`.
+fn os_node_outputs(dir: &Path) -> std::collections::BTreeMap<String, Vec<u8>> {
+    let mut got = std::collections::BTreeMap::new();
+    let out = dir.join(".osnode-out");
+    for b in ["build-os-time.sh", "build-os-tl.sh", "build-os-ts.sh"] {
+        let mut cmd = Command::new("bash");
+        cmd.arg(dir.join("drivers").join(b)).env("OSNODE", &out).env("OSNODE_KEEP", "1").current_dir(dir);
+        for v in SCRUBBED {
+            cmd.env_remove(v);
+        }
+        let o = cmd.output().expect("bash runs");
+        let text = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+        let kept = text
+            .lines()
+            .find_map(|l| l.strip_prefix("intermediates kept in "))
+            .map(PathBuf::from)
+            .unwrap_or_else(|| panic!("{b} named no intermediates dir:\n{text}"));
+        assert!(o.status.success(), "{b} failed in {}:\n{text}", dir.display());
+        let rel = kept.join("target/wasm32-unknown-unknown/release");
+        let mut cores = 0;
+        for e in std::fs::read_dir(&rel).expect("release dir") {
+            let p = e.expect("entry").path();
+            if p.extension().is_some_and(|x| x == "wasm") {
+                let f = p.file_name().expect("name").to_string_lossy().to_string();
+                got.insert(format!("{b}/{f}"), std::fs::read(&p).expect("core wasm"));
+                cores += 1;
+            }
+        }
+        assert!(cores >= 2, "{b}: expected at least an app and a provider core, found {cores}");
+        std::fs::remove_dir_all(&kept).expect("remove intermediates");
+    }
+    for e in std::fs::read_dir(&out).expect("object dir") {
+        let p = e.expect("entry").path();
+        got.insert(format!("objects/{}", p.file_name().expect("name").to_string_lossy()), std::fs::read(&p).expect("object"));
+    }
+    got
+}
+
+/// gale#586: the os-node guests are built from two checkouts of one tree at two
+/// paths, and every core wasm and every object must be the same bytes.
+/// time-provider depends on `../os-time-math`, outside its workspace; built in
+/// place, cargo hashed that dependency by its absolute path, so the crate hash in
+/// time-provider's mangled names changed with the checkout path and its core wasm
+/// differed (the objects happened to agree: loom drops the names). Staged through
+/// stage-crate.sh, the hash is the same from every path.
+#[test]
+#[ignore = "needs varve + the pinned layer; run by the object-freshness CI job"]
+fn os_node_cores_do_not_depend_on_the_checkout_path() {
+    let a = os_node_outputs(&clone("osnode-path-a"));
+    let b = os_node_outputs(&clone("osnode-path-b-a-longer-and-different-path"));
+    assert_eq!(a.keys().collect::<Vec<_>>(), b.keys().collect::<Vec<_>>(), "the two checkouts built different file sets");
+    assert!(a.keys().any(|k| k.ends_with("/gust_time_provider.wasm")), "time-provider's core is the subject: {:?}", a.keys());
+    let differ: Vec<String> = a
+        .iter()
+        .filter(|(k, v)| b[*k] != **v)
+        .map(|(k, v)| {
+            let w = &b[k];
+            let at = v.iter().zip(w.iter()).position(|(x, y)| x != y).unwrap_or(v.len().min(w.len()));
+            format!("{k}: {} vs {} bytes, first difference at {at:#x}", v.len(), w.len())
+        })
+        .collect();
+    assert!(differ.is_empty(), "built bytes depend on the checkout path:\n{}", differ.join("\n"));
+}

@@ -69,17 +69,30 @@ OSNODE="${OSNODE:-$HERE/os-node}"
 # except app-tl (32 B) and exec-provider (80 B), and a frame sum bounds the depth
 # only if the call graph does not recurse, which is not proven here (exec-provider
 # makes indirect calls). The old builders had one aliased 2048 B region for all.
-# RUSTFLAGS replaces a crate's .cargo rustflags (spawn/exec-provider pin a 1 KiB
+# These flags replace a crate's .cargo rustflags (spawn/exec-provider pin a 1 KiB
 # stack for their single-component dissolves); here every module gets the above.
 NODE_RUSTFLAGS="-C link-arg=--emit-relocs -C link-arg=--export=__heap_base -C link-arg=--export=__stack_pointer -C link-arg=-zstack-size=256 -C link-arg=--initial-memory=65536 -C link-arg=--max-memory=65536"
 
+# A guest whose path dependency lies outside its workspace (time-provider, on
+# os-time-math) builds from a staged workspace, so its crate hash, and with it the
+# mangled names in its core wasm, do not depend on the checkout path (gale#583,
+# gale#586). Every other guest builds in place. See stage-crate.sh.
+. "$HERE/stage-crate.sh"
+
 # guest <crate dir> <wasm name>: build one guest crate and wrap it as a component
 # at $T/<wasm name>.comp.wasm. The target dir is private to this run, so nothing
-# stale from an earlier build with other flags can be picked up.
+# stale from an earlier build with other flags can be picked up. The flags go in
+# CARGO_ENCODED_RUSTFLAGS (fields separated by 0x1f), which, like RUSTFLAGS,
+# replaces a crate's .cargo rustflags, and keeps a remap path with a space whole.
 guest() {
-  local dir="$1" name="$2"
+  local dir="$1" name="$2" flags
+  stage_crate "$REPO" "$dir" "$T"
+  # NODE_RUSTFLAGS is split on purpose: none of its flags contains a space.
+  # shellcheck disable=SC2206
+  local -a args=($NODE_RUSTFLAGS "${STAGE_REMAP_ARGS[@]}")
+  flags="$(IFS=$'\x1f'; printf '%s' "${args[*]}")"
   echo "== cargo build $(basename "$dir") (wasm32, release, --locked)"
-  ( cd "$dir" && RUSTFLAGS="$NODE_RUSTFLAGS" CARGO_TARGET_DIR="$T/target" \
+  ( cd "$STAGE_DIR" && CARGO_ENCODED_RUSTFLAGS="$flags" CARGO_TARGET_DIR="$T/target" \
       cargo build --locked --release --target wasm32-unknown-unknown --quiet )
   "$WT" component new "$T/target/wasm32-unknown-unknown/release/$name.wasm" -o "$T/$name.comp.wasm"
 }
