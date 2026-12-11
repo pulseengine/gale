@@ -145,7 +145,7 @@ pub const GATES: &[Gate] = &[
     },
     Gate {
         name: pin_agreement::NAME,
-        about: "a tool version hardcoded in a workflow matches what varve.toml resolves",
+        about: "every workflow install of a tool the pinned layer ships, in any spelling, matches what varve.toml resolves; an unreadable install fails",
         run: pin_agreement::run,
         self_test: pin_agreement::self_test,
     },
