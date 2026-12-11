@@ -80,11 +80,47 @@ jobs:
     needs: guard
     if: ${{ !cancelled() && (needs.guard.result != 'success' || needs.guard.outputs.v_closure != 'false') }}
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","linux","x64","rust-cpu"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 10
+    timeout-minutes: 20
+    # rivet is a pinned release binary with a pinned digest, as in
+    # kill-criteria.yml; RIVET_VERSION is in pin-agreement's scope.
+    env:
+      RIVET_VERSION: "0.41.1"
+      RIVET_SHA256: bde0ee2ced78124c35c92681ae312291bf5edbb4826d438302894fdcf72c4553
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Install the pinned toolchain rather than rely on rustup auto-installing it
+      # on first use (rustup 1.29 warns that is deprecated for most commands).
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
+        with:
+          toolchain: 1.100.0
+      # Only the equivalence test below needs python: tools/check-v-closure.py
+      # is the port's oracle (gale#586 item 5), no longer the gate.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
+
+      - name: Install the pinned rivet
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/rivet"; mkdir -p "$d"
+          t="$d/rivet.tar.gz"
+          curl -fsSL --retry 5 --retry-connrefused --retry-delay 2 -o "$t" \
+            "https://github.com/pulseengine/rivet/releases/download/v${RIVET_VERSION}/rivet-v${RIVET_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${RIVET_SHA256}  $t" | sha256sum -c -
+          tar xzf "$t" -C "$d"
+          echo "RIVET=$d/rivet" >> "$GITHUB_ENV"
+
+      - name: The installed rivet is the pinned one
+        run: |
+          set -euo pipefail
+          v="$("$RIVET" --version)"; echo "$v"
+          case "$v" in "rivet ${RIVET_VERSION} "*|"rivet ${RIVET_VERSION}") ;; *) echo "::error::expected rivet ${RIVET_VERSION}, got: $v"; exit 1 ;; esac
+
+      - name: Negative control — every rule's planted case must fail
+        run: cargo xtask check v-closure --self-test
+
+      - name: Equivalence with the Python oracle, and planted stores end to end
+        run: cargo test --locked --manifest-path tools/xtask/Cargo.toml --test v_closure_equivalence -- --ignored
+
       - name: Traceability-completeness gate
-        run: python3 tools/check-v-closure.py
+        run: cargo xtask check v-closure

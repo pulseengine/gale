@@ -96,12 +96,14 @@ true_inputs = ["drivers/uart-thin/src/lib.rs", "drivers/build-cross-arch.sh"]
 
 # `v_closure`: "no requirement lags its closed V" (rivet-v-closure.yml). Its
 # checker is `cargo xtask check v-closure` (tools/xtask/src/gates/v_closure.rs;
-# tools/ = run-all; the job runs tools/check-v-closure.py, its equivalence
-# oracle, until the workflow switches). It reads the store through rivet:
+# tools/ = run-all; tools/check-v-closure.py stays as its equivalence oracle,
+# run by the same job). It reads the store through rivet:
 # artifacts/ here, plus rivet.yaml and schemas/, which no class claims, so a
 # change to them runs everything.
 [class.v_closure]
-# HAND-MAINTAINED: the store is artifacts/; no build graph.
+# The checker is built from tools/xtask, so the class claims everything that
+# build reads (cross-class rule [d]); the store itself is artifacts/.
+cargo = ["tools/xtask/Cargo.toml"]
 hand = ["artifacts/"]
 true_inputs = ["artifacts/requirements.yaml"]
 
