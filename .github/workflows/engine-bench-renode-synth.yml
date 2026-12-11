@@ -146,6 +146,7 @@ jobs:
           #   - fix/synth-i64-locals-and-frame (PR #85): proper i64 local
           #     storage + stack frame allocation in --no-optimize mode.
           # Switch to main once both PRs merge.
+          # pin-agreement: unpinned dispatch-only experiment (its push branch no longer exists); builds a synth fix branch on purpose, not the layer synth
           cargo install --git https://github.com/pulseengine/synth.git \
                         --branch fix/synth-i64-locals-and-frame \
                         synth-cli \
@@ -156,6 +157,7 @@ jobs:
         run: |
           # wasm-opt: Binaryen size optimizer. apt's binaryen package
           # provides the wasm-opt binary on Ubuntu 22.04.
+          # pin-agreement: unpinned dispatch-only experiment (its push branch no longer exists); the layer ships wasm-opt as binaryen 133, this job takes the distro package
           apt-get update && apt-get install -y binaryen
           wasm-opt --version
           # loom: formally-verified WASM optimizer (each pass proved sound).

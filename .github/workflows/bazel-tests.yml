@@ -125,22 +125,24 @@ jobs:
           key: vswasm-${{ runner.os }}-${{ hashFiles('tools/verus-strip/Cargo.lock', 'tools/xtask/Cargo.lock') }}
           restore-keys: vswasm-${{ runner.os }}-
 
-      # wasmtime v42.0.1, the official release tarball from
-      # github.com/bytecodealliance/wasmtime/releases/tag/v42.0.1. The sha256
+      # wasmtime v50.0.1, the official release tarball from
+      # github.com/bytecodealliance/wasmtime/releases/tag/v50.0.1. The sha256
       # was computed from a local download and equals the asset digest the
-      # GitHub release API reports for wasmtime-v42.0.1-x86_64-linux.tar.xz.
+      # GitHub release API reports for wasmtime-v50.0.1-x86_64-linux.tar.xz.
+      # The version moves with varve.toml: pin-agreement checks it against the
+      # wasmtime the pinned layer ships (gale#586).
       - name: Install wasmtime (pinned by sha256)
         env:
-          WASMTIME_TARBALL: wasmtime-v42.0.1-x86_64-linux.tar.xz
-          WASMTIME_SHA256: dd5253f3cb521bb094f9951c3d2c45c746b31e5723b07ce56f162ec9bab44d59
+          WASMTIME_TARBALL: wasmtime-v50.0.1-x86_64-linux.tar.xz
+          WASMTIME_SHA256: 685466455dd42a14774a86c36c8f2e45cbb9bd6d92a850139315df60a75498a5
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           curl -sSfL -o "$WASMTIME_TARBALL" \
-            "https://github.com/bytecodealliance/wasmtime/releases/download/v42.0.1/$WASMTIME_TARBALL"
+            "https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.1/$WASMTIME_TARBALL"
           echo "$WASMTIME_SHA256  $WASMTIME_TARBALL" | sha256sum -c -
           tar -xJf "$WASMTIME_TARBALL"
-          echo "$RUNNER_TEMP/wasmtime-v42.0.1-x86_64-linux" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/wasmtime-v50.0.1-x86_64-linux" >> "$GITHUB_PATH"
 
       - name: Build verus-strip (native and wasm32-wasip2)
         env:
@@ -191,20 +193,20 @@ jobs:
           key: tgwasm-${{ runner.os }}-${{ hashFiles('tools/gust-target-gen/Cargo.lock', 'tools/xtask/Cargo.lock') }}
           restore-keys: tgwasm-${{ runner.os }}-
 
-      # wasmtime v42.0.1, the same official release tarball and sha256 as the
+      # wasmtime v50.0.1, the same official release tarball and sha256 as the
       # verus-strip-wasm job above.
       - name: Install wasmtime (pinned by sha256)
         env:
-          WASMTIME_TARBALL: wasmtime-v42.0.1-x86_64-linux.tar.xz
-          WASMTIME_SHA256: dd5253f3cb521bb094f9951c3d2c45c746b31e5723b07ce56f162ec9bab44d59
+          WASMTIME_TARBALL: wasmtime-v50.0.1-x86_64-linux.tar.xz
+          WASMTIME_SHA256: 685466455dd42a14774a86c36c8f2e45cbb9bd6d92a850139315df60a75498a5
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
           curl -sSfL -o "$WASMTIME_TARBALL" \
-            "https://github.com/bytecodealliance/wasmtime/releases/download/v42.0.1/$WASMTIME_TARBALL"
+            "https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.1/$WASMTIME_TARBALL"
           echo "$WASMTIME_SHA256  $WASMTIME_TARBALL" | sha256sum -c -
           tar -xJf "$WASMTIME_TARBALL"
-          echo "$RUNNER_TEMP/wasmtime-v42.0.1-x86_64-linux" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/wasmtime-v50.0.1-x86_64-linux" >> "$GITHUB_PATH"
 
       - name: Build gust-target-gen (native and wasm32-wasip2)
         env:

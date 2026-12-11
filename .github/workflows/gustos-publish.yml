@@ -70,7 +70,7 @@ jobs:
         run: |
           cargo install wasm-tools --version "$WASM_TOOLS_VERSION" --locked --root "${CARGO_HOME:-$HOME/.cargo}/gale-tools/wasm-tools-$WASM_TOOLS_VERSION"
           echo "${CARGO_HOME:-$HOME/.cargo}/gale-tools/wasm-tools-$WASM_TOOLS_VERSION"/bin >> "$GITHUB_PATH"
-          cargo install wac-cli --version 0.10.1 --locked
+          cargo install wac-cli --version 0.12.0 --locked
       - name: Build + verify the gust:os provider components
         run: bash drivers/build-gustos-components.sh
       - name: Syntax-check the driver shell gates
@@ -136,8 +136,8 @@ jobs:
         run: |
           cargo install wasm-tools --version "$WASM_TOOLS_VERSION" --locked --root "${CARGO_HOME:-$HOME/.cargo}/gale-tools/wasm-tools-$WASM_TOOLS_VERSION"
           echo "${CARGO_HOME:-$HOME/.cargo}/gale-tools/wasm-tools-$WASM_TOOLS_VERSION"/bin >> "$GITHUB_PATH"
-          cargo install wac-cli --version 0.10.1 --locked
-          cargo install wkg --locked
+          cargo install wac-cli --version 0.12.0 --locked
+          cargo install wkg --version 0.16.1 --locked
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: 'v2.4.1'
