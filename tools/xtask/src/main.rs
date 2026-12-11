@@ -56,6 +56,8 @@ fn usage() -> String {
                                         sieve observed-miss counter: PR verdict of record vs the push run on main\n  \
            cargo xtask axioms-audit [--write --id ID]\n  \
                                         print (or rewrite) the axiom-audit rows (runs the checkers)\n  \
+           cargo xtask v-closure [--legacy [--list]] [--dir DIR]\n  \
+                                        the V-closure gate on a store; --legacy prints what tools/check-v-closure.py prints\n  \
            cargo xtask axioms-oracle --tree DIR  the axiom audit's plants and controls on a clean checkout\n\n\
          EXIT CODES:\n  \
            0  the property holds\n  \
@@ -174,6 +176,9 @@ fn main() {
             exit(EXIT_USAGE);
         };
         exit(observe::cmd(&root, &args[1..]));
+    }
+    if args[0] == "v-closure" {
+        exit(gates::v_closure::cmd(&args[1..]));
     }
     if args[0] == "axioms-oracle" {
         exit(axioms_oracle::main(&args[1..]));
