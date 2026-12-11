@@ -423,7 +423,9 @@ pub fn rust_includes(file: &str, text: &str) -> Result<Vec<String>, String> {
                 None => return Err(format!("{file}:{}: unparseable #[path]", n + 1)),
             }
         }
-        for mac in ["include!(", "include_str!(", "include_bytes!("] {
+        // Spelled with concat! so a text scanner reading this file (sieve's
+        // cross-class closure walk) does not take the patterns for macro calls.
+        for mac in [concat!("include", "!("), concat!("include_str", "!("), concat!("include_bytes", "!(")] {
             let mut s = line;
             while let Some(k) = s.find(mac) {
                 let rest = s[k + mac.len()..].trim_start();
@@ -1266,7 +1268,7 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     );
     ck(
         "include! / include_str! resolve; doc comments do not",
-        rust_includes("d/c/src/lib.rs", "//! #[path = \"x\"]\ninclude!(\"../gen.rs\");\nconst W: &str = include_str!(\"../wit/w.wit\");\n")
+        rust_includes("d/c/src/lib.rs", concat!("//! #[path = \"x\"]\ninclude", "!(\"../gen.rs\");\nconst W: &str = include_str", "!(\"../wit/w.wit\");\n"))
             == Ok(vec!["d/c/gen.rs".to_string(), "d/c/wit/w.wit".to_string()]),
     );
     ck(
@@ -1275,7 +1277,7 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     );
     ck("the listed executor #[path] is allowed", include_allowed("drivers/exec-provider", "plain/src/executor.rs", PATH_INCLUDES));
     ck("a file inside its own crate is allowed", include_allowed("drivers/c", "drivers/c/gen.rs", &[]));
-    ck("a non-literal include! REFUSES", rust_includes("a/b.rs", "include!(concat!(env!(\"OUT_DIR\"), \"/x.rs\"));").is_err());
+    ck("a non-literal include! REFUSES", rust_includes("a/b.rs", concat!("include", "!(concat!(env!(\"OUT_DIR\"), \"/x.rs\"));")).is_err());
     ck(
         "build commands: flag lines kept, prose dropped",
         build_commands("Prose about synth 0.52.0.\n    loom optimize <w> --passes inline | synth compile --target cortex-m3\n")

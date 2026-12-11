@@ -101,7 +101,9 @@ true_inputs = ["drivers/uart-thin/src/lib.rs", "drivers/build-cross-arch.sh"]
 # artifacts/ here, plus rivet.yaml and schemas/, which no class claims, so a
 # change to them runs everything.
 [class.v_closure]
-# HAND-MAINTAINED: the store is artifacts/; no build graph.
+# The checker is built from tools/xtask, so the class claims everything that
+# build reads (cross-class rule [d]); the store itself is artifacts/.
+cargo = ["tools/xtask/Cargo.toml"]
 hand = ["artifacts/"]
 true_inputs = ["artifacts/requirements.yaml"]
 
