@@ -136,6 +136,34 @@ artifacts:
       - type: related-to
         target: VER-HONESTY-LEDGER-001
 
+  - id: VER-HONESTY-TCB-001
+    type: sw-verification
+    title: The stated trusted base equals the source, and the published copy's SHA check can fail, in two required contexts
+    status: verified
+    description: >
+      Evidence for REQ-HONESTY-TCB-001, recorded as an artifact (gale#586 item 5:
+      the requirement was marked verified on two `rivet: verifies` source comments
+      alone, with no verification artifact). Two jobs in kill-criteria.yml, both
+      required contexts on main: "the honesty doc states the measured trusted base
+      (gale#467)" runs `cargo xtask check trusted-base --self-test` (a hand-edited
+      total, a hand-edited row, a new source trust unit, a missing block and a
+      duplicated block are each caught) and then `cargo xtask check trusted-base`
+      (the doc's block equals the figures rendered from the source; at ce92ae4a: 135
+      external_body, 2 assume_specification, 64 Rocq Admitted, 0 Lean sorry, over 57
+      Rust and 13 Rocq files). "the post-deploy trusted-base check can tell a wrong
+      SHA apart" runs `cargo xtask check published-trusted-base --self-test` on every
+      PR (a wrong SHA, a stale copy and an unreachable URL are caught). NOT A
+      REQUIRED CONTEXT: the live half, pages.yml's verify job running `cargo xtask
+      check published-trusted-base` against the deployed trusted-base.json after
+      each deploy to main. It runs after merge, so a failure there is seen on the
+      next deploy, not before a merge.
+    tags: [honesty, tcb, gate, ci, gale#467]
+    fields:
+      method: automated-test
+    links:
+      - type: verifies
+        target: REQ-HONESTY-TCB-001
+
   - id: FIND-HONESTY-AXIOMS-001
     type: finding
     title: The "axiom-free per Print Assumptions" claim for executor_proofs.v rested on output no gate reads

@@ -394,7 +394,7 @@ fn platforms_edited(decl: &Decl, from: &str, to: &str) -> String {
     format!("[{}]", r.replacen(from, to, 1))
 }
 
-// rivet: verifies REQ-HONESTY-TCB-001
+// rivet: verifies VER-HONESTY-TCB-001
 // rivet: verifies REQ-ARCH-PLATFORM-DECL-001
 /// The Python's self-test, case for case (its "schema 2" plant is now the
 /// control, and a schema-1 document is the plant), then the schema-2 plants.

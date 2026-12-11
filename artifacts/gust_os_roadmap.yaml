@@ -963,6 +963,36 @@ artifacts:
       - type: related-to
         target: VER-TARGET-IWDG-001
 
+  - id: VER-TARGET-PERIPH-ADDR-001
+    type: sw-verification
+    title: "Every peripheral address literal in firmware falls in a block the target model defines (cargo xtask check peripheral-addresses)"
+    status: implemented
+    description: >
+      Records the measure for REQ-TARGET-MODEL-001's agreement clause, which no
+      linked verifier covered (gale#586 item 5: with only the three verified measures
+      linked, the requirement's V looked closed while this clause had none).
+      `cargo xtask check peripheral-addresses` scans the code (not comments) of
+      os/gust/src, drivers/*/src and ports/ for hex literals in 0x4000_0000 to
+      0x5FFF_FFFF and fails on one outside every 1 KiB block a generated target
+      constant falls in, unless it is on the gate's two-sided ledger (a stale entry
+      fails too). Its --self-test plants an unmodelled address. At ce92ae4a: 112
+      modelled blocks, 22417 source lines scanned, 7 ledgered and 1 pinned literal,
+      PASS; self-test PASS. Blind spots are stated in the gate's module doc (a block
+      modelled for any target passes, arithmetic or decimal addresses are not seen,
+      a literal in the right block can still name the wrong register). STATUS
+      implemented, not verified: the gate runs in kill-criteria.yml job "every
+      renode_test target defined is actually run", which is NOT a required context on
+      main, so a red result does not block a merge. Making that job required (or
+      moving the steps into a required job) is what would close this measure.
+    tags: [gust, target-model, gate, peripheral-addresses, verification]
+    fields:
+      method: automated-test
+    links:
+      - type: verifies
+        target: REQ-TARGET-MODEL-001
+      - type: related-to
+        target: VER-TARGET-REFERENCE-001
+
   - id: REQ-OS-UNPRIV-001
     type: sw-req
     title: Tenants run unprivileged and cannot reach the PPB — a compromised tenant cannot reprogram the MPU
