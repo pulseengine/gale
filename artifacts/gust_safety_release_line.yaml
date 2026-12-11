@@ -58,7 +58,7 @@ artifacts:
   - id: DD-OS-DELIVERY-001
     type: sw-detail-design
     title: "gale's consumable cut is a cosign-signed OCI wasm COMPONENT that exports gust:os (fused gale-nano subset); residual imports = exactly gust:hal"
-    status: implemented
+    status: approved
     description: >
       This is the natural externalisation of gust's OS-as-wasm-component-model:
       gust already treats the OS as a typed CAPABILITY WORLD (gust:os) that apps
