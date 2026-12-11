@@ -150,8 +150,15 @@ fn fixtures() -> Vec<(&'static str, String, i32, Vec<&'static str>)> {
     ]
 }
 
+/// Each call gets its own directory: the tests run in parallel and each plants
+/// every fixture, so a shared `v-closure-{name}` let one test delete the
+/// directory another was still copying into (NotFound on CI).
+static PLANTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 fn plant(name: &str, artifacts: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("v-closure-{name}"));
+    let n = PLANTED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("v-closure-{}-{n}-{name}", std::process::id()));
     if dir.exists() {
         std::fs::remove_dir_all(&dir).expect("clear old fixture");
     }
