@@ -33,6 +33,7 @@ pub mod target_reference;
 pub mod toolchain_pin;
 pub mod trust_ledger;
 pub mod trusted_base;
+pub mod v_closure;
 pub mod vacuous_lemmas;
 pub mod verdict_words;
 pub mod verus_strip_wasm;
@@ -231,6 +232,12 @@ pub const GATES: &[Gate] = &[
         about: "the honesty doc's trusted-base figures equal the source's (gale#467)",
         run: trusted_base::run,
         self_test: trusted_base::self_test,
+    },
+    Gate {
+        name: v_closure::NAME,
+        about: "a requirement's status and its verification agree through the links, both directions (gale#586)",
+        run: v_closure::run,
+        self_test: v_closure::self_test,
     },
     Gate {
         name: vacuous_lemmas::NAME,

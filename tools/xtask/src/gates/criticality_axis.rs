@@ -107,7 +107,7 @@ fn rivet(repo: &Path, args: &[&str]) -> Option<String> {
 /// every artifact read as "not a criticality-assignment" and the gate REFUSED
 /// as vacuous on a populated store, for a reason it could not tell apart from
 /// an empty one. Nothing noticed, because the store WAS empty until gale#437.
-fn field(obj: &str, key: &str) -> String {
+pub(crate) fn field(obj: &str, key: &str) -> String {
     let b = obj.as_bytes();
     let mut depth = 0usize;
     let mut i = 0usize;
@@ -195,7 +195,7 @@ fn balanced(text: &str) -> usize {
 
 /// Split the JSON array into top-level objects without a parser: the store has
 /// no nested arrays of objects at this level, so brace depth is sufficient.
-fn objects(json: &str) -> Vec<String> {
+pub(crate) fn objects(json: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut depth = 0usize;
     let mut start = 0usize;

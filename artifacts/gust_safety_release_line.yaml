@@ -58,7 +58,7 @@ artifacts:
   - id: DD-OS-DELIVERY-001
     type: sw-detail-design
     title: "gale's consumable cut is a cosign-signed OCI wasm COMPONENT that exports gust:os (fused gale-nano subset); residual imports = exactly gust:hal"
-    status: verified
+    status: approved
     description: >
       This is the natural externalisation of gust's OS-as-wasm-component-model:
       gust already treats the OS as a typed CAPABILITY WORLD (gust:os) that apps
@@ -107,6 +107,10 @@ artifacts:
       wasm component whose residual is gust:hal only. Bound to the v0.6 delivery cut;
       the consumer cross-links jess DD-026 <-> this DD so the contract is
       bilaterally pinned.
+      STATUS (gale#586 item 5): implemented, not verified. No verification measure
+      verifies this decision directly; its two halves are REQ-OS-DELIVERY-001 and
+      REQ-OS-PUBLISH-001, each verified through its own VER. The wasm.directory
+      channel is not evidenced: REQ-OS-PUBLISH-001 covers the OCI registry only.
     tags: [gust, os, decision, delivery, oci, wasm-directory, component, gust-os, multi-consumer, gale223, jess167]
     links:
       - type: refines
@@ -117,6 +121,10 @@ artifacts:
         target: REQ-OS-RELEASE-001
       - type: related-to
         target: REQ-OS-SYSCALL-001
+      - type: related-to
+        target: REQ-OS-DELIVERY-001
+      - type: related-to
+        target: REQ-OS-PUBLISH-001
 
   # ==========================================================================
   # v0.5.0 — I-ISO core: verified MPU/MMU region-swap (THE KEYSTONE)

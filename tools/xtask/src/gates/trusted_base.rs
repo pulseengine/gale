@@ -536,7 +536,7 @@ off = "0xbadd1145"
 evidence = "run-in-ci"
 "#;
 
-// rivet: verifies REQ-HONESTY-TCB-001
+// rivet: verifies VER-HONESTY-TCB-001
 /// Each case is a way the gate could be WRONG: count a mention as a trust
 /// unit, miss a spelling, accept a stale figure, or pass a doc with no block.
 pub fn self_test(_repo: &Path, _t: Option<&str>) -> Verdict {

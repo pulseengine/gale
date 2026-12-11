@@ -288,7 +288,7 @@ pub fn judge(expected: &str, on: &str, off: &str) -> Verdict {
 
 /// `varve which <tool>`, run in the repo: the pinned binary or an error. No PATH
 /// fallback, because a bare `synth` on PATH can be any version.
-fn pinned(repo: &Path, tool: &str) -> Result<(PathBuf, String), String> {
+pub(crate) fn pinned(repo: &Path, tool: &str) -> Result<(PathBuf, String), String> {
     let out = Command::new("varve")
         .args(["which", tool])
         .current_dir(repo)
