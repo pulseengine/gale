@@ -241,3 +241,61 @@ artifacts:
         target: REQ-HONESTY-AXIOMS-001
       - type: related-to
         target: VER-HONESTY-LEDGER-GATE-001
+
+  - id: REQ-HONESTY-FIGURES-001
+    type: sw-req
+    title: Every verification figure README.md and AGENTS.md state, and every figure in a CI job name, is measured from the tree
+    status: proposed
+    description: >
+      gale#586 item 11. At 2181a288 the README said Verus ran on 39 modules, that
+      the driver Kani harnesses ran in no CI workflow, and quoted a Verus
+      "verified" count no gate compares; AGENTS.md said 755 artifacts; the job
+      names said "39 modules" and "185 harnesses". Each figure was typed by hand
+      and went stale. SHALL: every count README.md states about verification
+      (Verus modules, wholly external_body modules, external_body and
+      assume_specification totals and per-file counts, vacuous proof fns, Rocq
+      and Lean files, Kani harnesses in compiled roots, the verus-strip gate's
+      file list) equals the count `cargo xtask check verification-figures`
+      measures from the tree; README.md's module tables and not-tabulated list
+      together name exactly the Verus target's modules; README.md and AGENTS.md
+      state no other number-then-verification-noun figure; and a figure in a
+      workflow job name equals the measurement or is listed, with a reason, in
+      verification-figures.toml. Kani counts are counts of harnesses in compiled
+      roots, an upper bound on what a job runs, and are stated as such.
+    tags: [honesty, claims, gate, gale#586]
+    fields:
+      priority: must
+      req-type: constraint
+      verification-criteria: "`cargo xtask check verification-figures --self-test` passes (a stale figure, a stale second figure, a spelled number, a dropped claim, an unmeasured figure, a member list missing a member, a module missing from or added to the module list, a stale job-name figure, a ledger entry without a reason, for a missing job or for a name that is now right are each caught); `cargo xtask check verification-figures` passes on the branch and fails on 6d117064's README.md and AGENTS.md."
+    links:
+      - type: derives-from
+        target: SYSREQ-COV-001
+      - type: related-to
+        target: REQ-HONESTY-TCB-001
+      - type: related-to
+        target: REQ-HONESTY-KANI-COVERAGE-001
+
+  - id: VER-HONESTY-FIGURES-001
+    type: sw-verification
+    title: Verification-figures gate self-test with planted stale and unmeasured figures, and the gate on the tree
+    status: proposed
+    description: >
+      Oracle: `cargo xtask check verification-figures --self-test` (planted cases
+      for every rule: stale-figure, anchor-missing, unmeasured-figure,
+      module-list, job-name-figure, ledger) and `cargo xtask check
+      verification-figures` on the tree, which is red on 6d117064's README.md and
+      AGENTS.md (5 stale figures, 27 unmeasured figures, among them the Verus
+      "805 verified", the "67 harnesses" in no CI and AGENTS.md's 755 artifacts)
+      and green after the text was measured. The two job names "Verus SMT (39
+      modules)" and "Kani BMC (185 harnesses)" disagree with the tree and are
+      required contexts; they are listed in verification-figures.toml until the
+      owner renames them. NOT YET RUN IN CI: wiring the gate into
+      kill-criteria.yml is a workflow change. NOT SHOWN: figures that need a tool
+      run (the count Verus prints, rivet's counts); the gate keeps the texts from
+      stating them rather than measuring them.
+    tags: [honesty, claims, gate, gale#586]
+    fields:
+      method: automated-test
+    links:
+      - type: verifies
+        target: REQ-HONESTY-FIGURES-001
