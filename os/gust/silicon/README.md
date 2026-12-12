@@ -89,3 +89,20 @@ export GALE_SILICON_G474RE_HOST=local
 
 The shell scripts in this directory (`bench-claim.sh`, `run-adc.sh`, `run-wdg-f100.sh`)
 predate xtask and read `GUST_BENCH_HOST` / `PI_HOST` / `OCD_HOST` instead; see their headers.
+
+## Which bytes ran (evidence records, gale#586)
+
+A silicon result is about the bytes that were flashed, so each run names them.
+`evidence.toml` records every past run reported in this directory: the commit it was
+made from, and the sha256 of each object linked into its image (recovered from git, with
+how each mapping holds, or `unknown: <reason>`). `cargo xtask silicon run` and the
+`run*.sh` scripts (through `cargo xtask silicon evidence`) now write a record for each run
+next to its log under `os/gust/target/silicon-logs/`: the linked objects' and the ELF's
+sha256, the commit, and (from `silicon run`) the verdict. To commit a result, copy its
+record to `evidence/` and set `evidence` to the results file it backs (and `verdict`, for
+a script run).
+
+`cargo xtask check silicon-evidence` fails when a record that a `verified` artifact relies
+on names no hash for the bytes that ran, names a committed object whose bytes have since
+changed, or reports a FAIL/REFUSED run. Accepted exceptions, with reason and expiry, are in
+`evidence-exceptions.toml`; the gate prints each one on every run.

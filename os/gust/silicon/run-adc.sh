@@ -31,9 +31,17 @@ trap 'cp /tmp/gust-memory.x.bak "$BENCH/memory.x"' EXIT
 cp targets/generated/memory-stm32f100.x memory.x
 
 echo "== build gust_adc_silicon for f100 (thumbv7m, target-f100) =="
+BUILD_JSON="$(mktemp)"
 cargo build --release --bin gust_adc_silicon \
-  --no-default-features --features target-f100 --target thumbv7m-none-eabi
+  --no-default-features --features target-f100 --target thumbv7m-none-eabi \
+  --message-format=json-render-diagnostics >"$BUILD_JSON"
 ELF="target/thumbv7m-none-eabi/release/gust_adc_silicon"
+
+# gale#586 item 8: record which bytes this run flashes, before flashing them. To commit a
+# result, copy the record to silicon/evidence/ and set its evidence + verdict lines.
+(cd "$(git -C "$HERE" rev-parse --show-toplevel)" && cargo xtask silicon evidence f100 gust_adc_silicon \
+  --elf "$BENCH/$ELF" --build-json "$BUILD_JSON" --features target-f100 \
+  --runner "silicon/run-adc.sh" --out "$BENCH/target/silicon-logs/f100-gust_adc_silicon.evidence.toml")
 
 echo "== copy ELF to $PI_HOST and flash via openocd (ST-LINK/V1 HLA), under a claim =="
 scp "$ELF" "$PI_HOST:/tmp/gust_adc_silicon.elf"

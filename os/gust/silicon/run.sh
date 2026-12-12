@@ -33,8 +33,19 @@ echo "   dissolved object: ${GUST_MIX_O:-$DEFAULT_O}"
 # GUST_MIX_O can override (e.g. a flag-on fusion variant) via an extra link-arg.
 EXTRA=""
 [ -n "${GUST_MIX_O:-}" ] && EXTRA="--config build.rustflags=[\"-Clink-arg=${GUST_MIX_O}\"]"
-cargo build --release --bin silicon_bench --target "$TARGET" $EXTRA
+BUILD_JSON="$(mktemp)"
+cargo build --release --bin silicon_bench --target "$TARGET" $EXTRA \
+  --message-format=json-render-diagnostics >"$BUILD_JSON"
 ELF="target/$TARGET/release/silicon_bench"
+
+# gale#586 item 8: record which bytes this run flashes, before flashing them (a GUST_MIX_O
+# override is recorded too). To commit a result, copy the record to silicon/evidence/ and
+# set its evidence + verdict lines.
+OBJ_ARG=()
+[ -n "${GUST_MIX_O:-}" ] && OBJ_ARG=(--object "$(cd "$(dirname "$GUST_MIX_O")" && pwd)/$(basename "$GUST_MIX_O")")
+(cd "$(git -C "$HERE" rev-parse --show-toplevel)" && cargo xtask silicon evidence "$BOARD" silicon_bench \
+  --elf "$BENCH/$ELF" --build-json "$BUILD_JSON" ${OBJ_ARG[@]+"${OBJ_ARG[@]}"} --runner "silicon/run.sh" \
+  --out "$BENCH/target/silicon-logs/$BOARD-silicon_bench.evidence.toml")
 
 echo "== flash + capture on $BOARD via probe-rs (Ctrl-C after 'silicon_bench: done') =="
 # Claim the probe first (gale#356 / jess#226). jess and gale share this bench; two

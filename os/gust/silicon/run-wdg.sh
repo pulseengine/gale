@@ -29,8 +29,16 @@ trap 'cp /tmp/gust-memory.x.bak "$BENCH/memory.x"' EXIT
 cp targets/generated/memory-stm32g474.x memory.x
 
 echo "== build gust_wdg_silicon for g474re (thumbv7em) =="
-cargo build --release --bin gust_wdg_silicon --target thumbv7em-none-eabi
+BUILD_JSON="$(mktemp)"
+cargo build --release --bin gust_wdg_silicon --target thumbv7em-none-eabi \
+      --message-format=json-render-diagnostics >"$BUILD_JSON"
 ELF="target/thumbv7em-none-eabi/release/gust_wdg_silicon"
+
+# gale#586 item 8: record which bytes this run flashes, before flashing them. To commit a
+# result, copy the record to silicon/evidence/ and set its evidence + verdict lines.
+(cd "$(git -C "$HERE" rev-parse --show-toplevel)" && cargo xtask silicon evidence g474re gust_wdg_silicon \
+      --elf "$BENCH/$ELF" --build-json "$BUILD_JSON" --runner "silicon/run-wdg.sh" \
+      --out "$BENCH/target/silicon-logs/g474re-gust_wdg_silicon.evidence.toml")
 
 # Pick the ST-LINK explicitly when more than one probe is attached. With the
 # ESP32-C3 also plugged in (an EspJtag probe), a bare `probe-rs run` goes

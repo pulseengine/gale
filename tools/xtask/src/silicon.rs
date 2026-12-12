@@ -523,6 +523,10 @@ fn cargo_build(gust: &Path, b: &Board, bin: &str, feats: &str, target_dir: &Path
             "--no-default-features",
             "--target",
             b.triple,
+            // JSON on stdout so the evidence record can find the build scripts that
+            // named the objects linked into this bin (silicon_record.rs); diagnostics
+            // still render on stderr.
+            "--message-format=json-render-diagnostics",
         ])
         .arg("--target-dir")
         .arg(target_dir)
@@ -538,7 +542,7 @@ fn build(
     bin: &str,
     extra: &[&str],
     target_dir: &Path,
-) -> Result<PathBuf, String> {
+) -> Result<Built, String> {
     let gust = root.join("os/gust");
     let mem = gust.join("memory.x");
     // The generated maps live at the repo root (targets/*.aadl -> targets/generated/),
@@ -570,7 +574,17 @@ fn build(
     let staged = std::env::temp_dir().join(format!("gale-silicon-{}-{bin}{}.hex", b.name,
         if extra.is_empty() { String::new() } else { format!("-{}", extra.join("-")) }));
     flash_image(&elf, &staged)?;
-    Ok(staged)
+    let objects = crate::silicon_record::linked_objects(root, bin, &String::from_utf8_lossy(&out.stdout));
+    Ok(Built { hex: staged, elf, objects })
+}
+
+/// A built image: the staged flash file, the ELF it came from, and the objects cargo linked
+/// into it (for the evidence record, gale#586 item 8).
+#[derive(Debug)]
+struct Built {
+    hex: PathBuf,
+    elf: PathBuf,
+    objects: Vec<crate::silicon_record::Linked>,
 }
 
 /// What actually goes onto the part: an Intel HEX of the FLASH-addressed contents only.
@@ -699,16 +713,19 @@ fn run_with_env(
         return Verdict::Refused(format!("RCC_CSR/RMVF missing from gust_target_{}.rs", b.stem));
     };
 
+    // Before the build, which swaps memory.x: what the checkout was (for the evidence record).
+    let (head, dirty) = crate::silicon_record::checkout_state(root);
     let target_dir = gust_target_dir(
         &root.join("os/gust"),
         env("CARGO_TARGET_DIR").map(Into::into),
     );
     // A build that does not produce an image is "could not run", not a firmware FAIL:
     // exit 1 is reserved for the firmware's own `<bin> FAIL` line.
-    let elf = match build(root, b, bin, extra, &target_dir) {
+    let built = match build(root, b, bin, extra, &target_dir) {
         Ok(p) => p,
         Err(e) => return Verdict::Refused(format!("{}: no image to flash — {e}", b.name)),
     };
+    let elf = built.hex.clone();
     // Refuse an image that would write outside the part's flash (from the measured model).
     let (Some(fbase), Some(flen)) = (generated_u32(&consts, "FLASH_BASE"), generated_u32(&consts, "FLASH_LEN")) else {
         return Verdict::Refused(format!("FLASH_BASE/FLASH_LEN missing from gust_target_{}.rs", b.stem));
@@ -822,7 +839,49 @@ fn run_with_env(
     let _ = fs::create_dir_all(log.parent().unwrap());
     let _ = fs::write(&log, &text);
 
-    firmware_verdict(b, bin, code, &text, &log)
+    let v = firmware_verdict(b, bin, code, &text, &log);
+    // The bytes this run flashed (gale#586 item 8), next to its log. Written for every run
+    // that reached the probe, whatever the verdict: a FAIL is evidence too.
+    let rec = log.with_extension("evidence.toml");
+    let sha = |p: &Path| fs::read(p).ok().map(|x| crate::sha256::hex(&x));
+    let tag = match &v {
+        Verdict::Pass(_) => "PASS",
+        Verdict::Fail(_) => "FAIL",
+        Verdict::Refused(_) => "REFUSED",
+    };
+    let record = crate::silicon_record::render(&crate::silicon_record::RecordIn {
+        board: b.name,
+        bin,
+        features: extra,
+        runner: "cargo xtask silicon run",
+        head: &head,
+        dirty,
+        objects: &built.objects,
+        elf_sha256: sha(&built.elf),
+        hex_sha256: sha(&built.hex),
+        verdict: Some(tag),
+        day: crate::gates::object_freshness::today(),
+    });
+    let wrote = fs::write(&rec, record).is_ok();
+    match v {
+        Verdict::Pass(mut d) => {
+            d.push(record_line(&rec, wrote));
+            Verdict::Pass(d)
+        }
+        Verdict::Fail(mut d) => {
+            d.push(record_line(&rec, wrote));
+            Verdict::Fail(d)
+        }
+        Verdict::Refused(m) => Verdict::Refused(format!("{m}; {}", record_line(&rec, wrote))),
+    }
+}
+
+fn record_line(rec: &Path, wrote: bool) -> String {
+    if wrote {
+        format!("evidence record (the bytes flashed): {}", rec.display())
+    } else {
+        format!("evidence record could NOT be written to {}", rec.display())
+    }
 }
 
 /// The verdict from what came back through the probe: the firmware's own lines first,
@@ -1093,7 +1152,9 @@ pub fn usage() -> &'static str {
      USAGE:\n  \
        cargo xtask silicon list\n  \
        cargo xtask silicon run <board> <bin> [--features a,b] [--timeout SECS] [--format json]\n  \
-       cargo xtask silicon matrix [--boards a,b] [--bins x,y] [--format json]\n\n\
+       cargo xtask silicon matrix [--boards a,b] [--bins x,y] [--format json]\n  \
+       cargo xtask silicon evidence <board> <bin> --elf PATH --build-json FILE [--features a,b] [--object PATH]... [--verdict V] [--out FILE]\n  \
+                                          the record of which bytes a script-built run flashed (gale#586)\n\n\
      CONFIGURATION (per board; nothing about the bench is stored in the repo):\n  \
        GALE_SILICON_<BOARD>_HOST          `local`, or the ssh destination of the probe host\n  \
        GALE_SILICON_<BOARD>_USB_LOCATION  openocd `adapter usb location` (wl55jc, wb55rg, g031k8)\n  \
@@ -1112,6 +1173,11 @@ pub fn usage() -> &'static str {
 }
 
 pub fn main(root: &Path, args: &[String]) -> i32 {
+    // `evidence` has its own flags (--elf, --build-json, ...), so it is dispatched before
+    // the run/matrix flag parser, which refuses flags it does not know.
+    if args.first().map(String::as_str) == Some("evidence") {
+        return crate::silicon_record::cmd(root, &args[1..]);
+    }
     let mut json = false;
     let mut features: Vec<String> = Vec::new();
     let mut boards_filter: Option<Vec<String>> = None;
