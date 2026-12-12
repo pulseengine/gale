@@ -15,6 +15,7 @@ mod renode_elfs;
 mod f100_fit;
 mod sha256;
 mod silicon;
+mod silicon_record;
 mod two_tenant;
 mod verdict;
 

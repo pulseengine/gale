@@ -29,6 +29,7 @@ pub mod renode_targets;
 pub mod retry_loops;
 pub mod rt1176_repl;
 pub mod sieve_pin;
+pub mod silicon_evidence;
 pub mod target_reference;
 pub mod toolchain_pin;
 pub mod trust_ledger;
@@ -208,6 +209,12 @@ pub const GATES: &[Gate] = &[
         about: "every sieve CI runs is the one pinned sieve, and the pin agrees with itself",
         run: sieve_pin::run,
         self_test: sieve_pin::self_test,
+    },
+    Gate {
+        name: silicon_evidence::NAME,
+        about: "silicon evidence a closed artifact relies on names the object bytes it ran, and they are the committed ones (gale#586)",
+        run: silicon_evidence::run,
+        self_test: silicon_evidence::self_test,
     },
     Gate {
         name: target_reference::NAME,

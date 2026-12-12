@@ -30,8 +30,18 @@ cp targets/generated/memory-stm32f100.x memory.x
 trap 'cp /tmp/memory.x.bak memory.x' EXIT
 rm -f "$ELF"                              # force a relink at 0x08000000
 touch src/bin/gust_wdg_silicon.rs
+BUILD_JSON="$(mktemp)"
 cargo build --release --bin gust_wdg_silicon \
-      --no-default-features --features target-f100 --target thumbv7m-none-eabi
+      --no-default-features --features target-f100 --target thumbv7m-none-eabi \
+      --message-format=json-render-diagnostics >"$BUILD_JSON"
+
+# gale#586 item 8: record which bytes this run flashes, before flashing them. To commit a
+# result, copy the record to silicon/evidence/ and set its evidence + verdict lines.
+GUST="$PWD"
+REC="$PWD/target/silicon-logs/f100-gust_wdg_silicon.evidence.toml"
+(cd "$(git -C "$HERE" rev-parse --show-toplevel)" && cargo xtask silicon evidence f100 gust_wdg_silicon \
+      --elf "$GUST/$ELF" --build-json "$BUILD_JSON" --features target-f100 \
+      --runner "silicon/run-wdg-f100.sh" --out "$REC")
 
 # PIN THE PROBE TO THE V1 (0483:3744). stlink-hla.cfg lists every ST-LINK VID:PID, and
 # the bench host carries four: unpinned, this took the `stlink-v1` claim and then attached to

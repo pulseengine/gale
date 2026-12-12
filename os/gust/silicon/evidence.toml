@@ -1,0 +1,370 @@
+# Which bytes each silicon run in this directory ran (gale#586 item 8).
+#
+# Checked by `cargo xtask check silicon-evidence` (tools/xtask/src/gates/silicon_evidence.rs,
+# where the format and the rules are documented). One [[run]] per board run reported here.
+# New runs are recorded by `cargo xtask silicon run` (and `cargo xtask silicon evidence`, which
+# the run*.sh scripts call): it writes a sidecar next to its log; commit that file under
+# os/gust/silicon/evidence/ with the result it backs.
+#
+# HOW THE PAST RUNS WERE MAPPED (2026-12-12). No run before this file recorded a hash. For each
+# run below:
+#   commit  = the commit on main whose tree first holds the section of the results file that
+#             reports the run (`git log --follow` / `git log -S` on that file). Every one is the
+#             squash merge of the PR the run was reported in, so its tree is that PR's final state.
+#   object  = sha256 of the object's blob in that commit's tree, at the path it had then
+#             (under the tree's pre-rework root before the moves in #486 and #491; the path below is today's).
+# That is the bytes the run used only if the object did not change between the run and that
+# commit. Each `mapping` says why that holds, or the object is `unknown` with the reason.
+# elf_sha256 is unknown for every past run: images were built locally and never recorded.
+#
+# Nothing here was re-run or re-flashed; these are git facts about past reports.
+
+# --- RESULTS-wdg-g474re.md --------------------------------------------------------------
+
+[[run]]
+id = "wdg-g474re-2026-07-22"
+evidence = "os/gust/silicon/RESULTS-wdg-g474re.md"
+date = "2026-07-22"
+board = "g474re"
+bin = "gust_wdg_silicon"
+runner = "silicon/run-wdg.sh (probe-rs)"
+commit = "6c21dab93a0b995d276e7f7154a8d63a01423fdc"
+mapping = "6c21dab9 (2026-07-22) added RESULTS-wdg-g474re.md. wdg-thin-cm3.o was last changed by 68487394 (2026-07-11) and next by cc86b65b (2026-07-23, synth 0.49 regen), so one version covers the run date."
+object = "drivers/wdg-thin/wdg-thin-cm3.o 3f721e40db3835bd93ebb3081f515000db8bee3c7a984109c085d1d30743de3a"
+elf_sha256 = "unknown: built locally by run-wdg.sh; the image was not recorded"
+note = "RESULTS-wdg-f100.md calls its 2026-07-29 object 'the same' as this run's; git shows the object was regenerated on synth 0.49 (cc86b65b) between the two runs, so they are different bytes."
+
+[[run]]
+id = "wdg-g474re-2026-07-29-synth052"
+evidence = "os/gust/silicon/RESULTS-wdg-g474re.md"
+date = "2026-07-29"
+board = "g474re"
+bin = "gust_wdg_silicon"
+runner = "silicon/run-wdg.sh (probe-rs)"
+commit = "963e5c9c4f4d8eed5c27bf73fb1aae813dc8414b"
+mapping = "963e5c9c regenerated wdg-thin-cm3.o on synth 0.52.0 and added the 'Re-validated under synth 0.52.0' sections; the section says the run used the regenerated object, which is this commit's blob."
+object = "drivers/wdg-thin/wdg-thin-cm3.o 79439d1ff94e33c21a2822f4e46b1662857290f973dffd814fde9ee16aa6252d"
+elf_sha256 = "unknown: built locally by run-wdg.sh; the image was not recorded"
+
+[[run]]
+id = "wdg-g474re-2026-07-30-component"
+evidence = "os/gust/silicon/RESULTS-wdg-g474re.md"
+date = "2026-07-30"
+board = "g474re"
+bin = "gust_wdg_silicon"
+runner = "silicon/run-wdg.sh (probe-rs)"
+commit = "d9125e9b4386122cea0fc6fb031cdd36e1b3f228"
+mapping = "d9125e9b made wdg-thin a component, regenerated wdg-thin-cm3.o and added the 'Re-validated as a COMPONENT' sections; the object is this commit's blob and did not change again until 8c9f6440 (2026-11-21)."
+object = "drivers/wdg-thin/wdg-thin-cm3.o af538cb7f76789b5c83f832d360938d4c057c15cbae2f3e57e9a8dca5e1554a0"
+elf_sha256 = "unknown: built locally by run-wdg.sh; the image was not recorded"
+
+# --- RESULTS-wdg-f100.md ----------------------------------------------------------------
+
+[[run]]
+id = "wdg-f100-2026-07-29"
+evidence = "os/gust/silicon/RESULTS-wdg-f100.md"
+evidence = "os/gust/silicon/wdg-f100-run1.log"
+evidence = "os/gust/silicon/wdg-f100-run2.log"
+date = "2026-07-29"
+board = "f100"
+bin = "gust_wdg_silicon"
+runner = "silicon/run-wdg-f100.sh (openocd)"
+commit = "f2e04608a8e0bb43e69abc682ded379f6632d1b8"
+mapping = "f2e04608 (2026-07-29 07:58) added RESULTS-wdg-f100.md and both run logs. wdg-thin-cm3.o was last changed by cc86b65b (2026-07-23) and next by 963e5c9c (2026-07-29 18:34), after this commit."
+object = "drivers/wdg-thin/wdg-thin-cm3.o 3b64d6a24c148006a805abb230ffcd1e655190fdbc974e3a4ea988b1c8735ebe"
+elf_sha256 = "unknown: built locally by run-wdg-f100.sh; the image was not recorded"
+
+[[run]]
+id = "wdg-f100-2026-07-29-synth052"
+evidence = "os/gust/silicon/RESULTS-wdg-f100.md"
+date = "2026-07-29"
+board = "f100"
+bin = "gust_wdg_silicon"
+runner = "silicon/run-wdg-f100.sh (openocd)"
+commit = "963e5c9c4f4d8eed5c27bf73fb1aae813dc8414b"
+mapping = "963e5c9c regenerated wdg-thin-cm3.o on synth 0.52.0 and added this section ('Repeated with the 0.52.0-regenerated object'); the object is this commit's blob."
+object = "drivers/wdg-thin/wdg-thin-cm3.o 79439d1ff94e33c21a2822f4e46b1662857290f973dffd814fde9ee16aa6252d"
+elf_sha256 = "unknown: built locally by run-wdg-f100.sh; the image was not recorded"
+
+[[run]]
+id = "wdg-f100-2026-07-30-component"
+evidence = "os/gust/silicon/RESULTS-wdg-f100.md"
+date = "2026-07-30"
+board = "f100"
+bin = "gust_wdg_silicon"
+runner = "silicon/run-wdg-f100.sh (openocd)"
+commit = "d9125e9b4386122cea0fc6fb031cdd36e1b3f228"
+mapping = "d9125e9b regenerated wdg-thin-cm3.o as a component and added this section; the object is this commit's blob."
+object = "drivers/wdg-thin/wdg-thin-cm3.o af538cb7f76789b5c83f832d360938d4c057c15cbae2f3e57e9a8dca5e1554a0"
+elf_sha256 = "unknown: built locally by run-wdg-f100.sh; the image was not recorded"
+
+# --- captures-20260804/ -----------------------------------------------------------------
+
+[[run]]
+id = "captures-2026-08-04-g474re-wdg"
+evidence = "os/gust/silicon/captures-20260804/g474-wdg.log"
+evidence = "os/gust/silicon/captures-20260804/README.md"
+date = "2026-08-04"
+board = "g474re"
+bin = "gust_wdg_silicon"
+runner = "silicon/run-wdg.sh (probe-rs)"
+commit = "3d68c7d7f1dc1518fa231b1e80b50ac5fff5b23d"
+mapping = "3d68c7d7 (2026-08-04) added the capture. wdg-thin-cm3.o was unchanged from d9125e9b (2026-07-30) to 8c9f6440 (2026-11-21)."
+object = "drivers/wdg-thin/wdg-thin-cm3.o af538cb7f76789b5c83f832d360938d4c057c15cbae2f3e57e9a8dca5e1554a0"
+elf_sha256 = "unknown: built locally by run-wdg.sh; the image was not recorded"
+
+[[run]]
+id = "captures-2026-08-04-f100-wdg"
+evidence = "os/gust/silicon/captures-20260804/f100-wdg.log"
+evidence = "os/gust/silicon/captures-20260804/README.md"
+date = "2026-08-04"
+board = "f100"
+bin = "gust_wdg_silicon"
+runner = "silicon/run-wdg-f100.sh (openocd)"
+commit = "3d68c7d7f1dc1518fa231b1e80b50ac5fff5b23d"
+mapping = "3d68c7d7 (2026-08-04) added the capture. wdg-thin-cm3.o was unchanged from d9125e9b (2026-07-30) to 8c9f6440 (2026-11-21)."
+object = "drivers/wdg-thin/wdg-thin-cm3.o af538cb7f76789b5c83f832d360938d4c057c15cbae2f3e57e9a8dca5e1554a0"
+elf_sha256 = "unknown: built locally by run-wdg-f100.sh; the image was not recorded"
+
+[[run]]
+id = "captures-2026-08-04-esp32c3-gust-mix"
+evidence = "os/gust/silicon/captures-20260804/esp32c3-gust-mix.log"
+evidence = "os/gust/silicon/captures-20260804/README.md"
+date = "2026-08-04"
+board = "esp32c3"
+bin = "gust-esp32c3"
+runner = "os/gust/esp32c3 (espflash)"
+commit = "3d68c7d7f1dc1518fa231b1e80b50ac5fff5b23d"
+mapping = "3d68c7d7 (2026-08-04) added the capture; the README says it re-flashes the committed object. gust_mix-esp32c3.o has the same blob from 6c21dab9 (2026-07-22) through today."
+object = "os/gust/esp32c3/gust_mix-esp32c3.o a5cacdd9c4e1d4aec8002f2b12c96bd0548381b9ebcacd2799567b097868b62c"
+elf_sha256 = "unknown: built locally; the image was not recorded"
+
+# --- RESULTS-componentized-rerun.md (VER-DRV-SILICON-001) -------------------------------
+
+[[run]]
+id = "componentized-rerun-2026-09-18-f100-wdg"
+evidence = "os/gust/silicon/RESULTS-componentized-rerun.md"
+date = "2026-09-18"
+board = "f100"
+bin = "gust_wdg_silicon"
+runner = "cargo xtask silicon run"
+commit = "bd5e62692676833c101a25d184fe27ed16a06b9c"
+mapping = "bd5e6269 (2026-09-18) added RESULTS-componentized-rerun.md. wdg-thin-cm3.o was unchanged from d9125e9b (2026-07-30) to 8c9f6440 (2026-11-21), which covers the run date."
+object = "drivers/wdg-thin/wdg-thin-cm3.o af538cb7f76789b5c83f832d360938d4c057c15cbae2f3e57e9a8dca5e1554a0"
+elf_sha256 = "unknown: the runner did not record the image before gale#586"
+
+[[run]]
+id = "componentized-rerun-2026-09-18-g474re-wdg"
+evidence = "os/gust/silicon/RESULTS-componentized-rerun.md"
+date = "2026-09-18"
+board = "g474re"
+bin = "gust_wdg_silicon"
+runner = "cargo xtask silicon run"
+commit = "bd5e62692676833c101a25d184fe27ed16a06b9c"
+mapping = "bd5e6269 (2026-09-18) added RESULTS-componentized-rerun.md. wdg-thin-cm3.o was unchanged from d9125e9b (2026-07-30) to 8c9f6440 (2026-11-21), which covers the run date."
+object = "drivers/wdg-thin/wdg-thin-cm3.o af538cb7f76789b5c83f832d360938d4c057c15cbae2f3e57e9a8dca5e1554a0"
+elf_sha256 = "unknown: the runner did not record the image before gale#586"
+
+[[run]]
+id = "componentized-rerun-2026-09-18-f100-adc"
+evidence = "os/gust/silicon/RESULTS-componentized-rerun.md"
+date = "2026-09-18"
+board = "f100"
+bin = "gust_adc_silicon"
+runner = "cargo xtask silicon run"
+commit = "bd5e62692676833c101a25d184fe27ed16a06b9c"
+mapping = "bd5e6269 (2026-09-18) added RESULTS-componentized-rerun.md. adc-thin-cm3.o was last changed by 398cc357 (2026-08-27) and has the same blob today (only moved, by e105f4e0)."
+object = "drivers/adc-thin/adc-thin-cm3.o 611b0ef263a691860d429baaeeef11a7cab17696be9d93495029ccb98a48200e"
+elf_sha256 = "unknown: the runner did not record the image before gale#586"
+
+# --- RESULTS-f100.md --------------------------------------------------------------------
+
+[[run]]
+id = "f100-gust-mix-2026-06-25"
+evidence = "os/gust/silicon/RESULTS-f100.md"
+date = "2026-06-25"
+board = "f100"
+bin = "silicon_bench"
+runner = "openocd by hand (the recipe in RESULTS-f100.md)"
+commit = "5f9cd6b94d71314529d999e6d3610a27ca1f8f53"
+mapping = "5f9cd6b9 (2026-06-25) added RESULTS-f100.md. gust_mix-cm3.o was last changed by edbf05e4 (2026-06-24, 'adopt synth 0.15.0', matching the synth 0.15.0 the result names) and next by ec61d270 (2026-07-10)."
+object = "os/gust/wasm-kernel/gust_mix-cm3.o 9dfc78ad849ae9ba5712018f7b381413930c3aca41a0dccfaba6eeed33ecac70"
+elf_sha256 = "unknown: built locally; the image was not recorded"
+
+[[run]]
+id = "f100-adc-2026-07-23-vrefint"
+evidence = "os/gust/silicon/RESULTS-f100.md"
+date = "2026-07-23"
+board = "f100"
+bin = "gust_adc_silicon"
+runner = "silicon/run-adc.sh (openocd)"
+commit = "0a8c743b039091aea12198be31b9345782cae57b"
+mapping = "0a8c743b (2026-07-23 17:15) added the ADC/Vrefint section (raw 1646). adc-thin-cm3.o was last changed by 08c5a8ee (2026-07-23 15:58, the cr2_extra mask the section relies on) and next by 7a35afb3 (2026-07-23 20:18)."
+object = "drivers/adc-thin/adc-thin-cm3.o 8bf63d4e7bc60cf17fec0112947c27a2f7987b26ad1168713956e7e47be25cc1"
+elf_sha256 = "unknown: built locally by run-adc.sh; the image was not recorded"
+
+[[run]]
+id = "f100-adc-2026-07-23-single-shot"
+evidence = "os/gust/silicon/RESULTS-f100.md"
+date = "2026-07-23"
+board = "f100"
+bin = "gust_adc_silicon"
+runner = "silicon/run-adc.sh (openocd)"
+commit = "7a35afb3bb93a0ee45c5f9e6ed72bc1a9fc19a96"
+mapping = "7a35afb3 regenerated adc-thin-cm3.o with the strict single-shot fix and added the 're-flashed, 1645 raw' paragraph; the object is this commit's blob."
+object = "drivers/adc-thin/adc-thin-cm3.o 10bac676b4d32a24a977bf5b28dbd33fc51dadb688b4c87b51ecd7f5a83f99a9"
+elf_sha256 = "unknown: built locally by run-adc.sh; the image was not recorded"
+note = "The diagnostic build that read SR=0x0 after adc_start is described but was never committed; it has no record because its bytes cannot be named."
+
+# --- RESULTS-g474re.md ------------------------------------------------------------------
+
+[[run]]
+id = "g474re-silicon-bench-2026-06-24-flag-off"
+evidence = "os/gust/silicon/RESULTS-g474re.md"
+date = "2026-06-24"
+board = "g474re"
+bin = "silicon_bench"
+runner = "silicon/run.sh g474re (probe-rs)"
+commit = "3b186c74ee932fae1f2b1f048f2fe0bf0cd01f29"
+mapping = "3b186c74 (2026-06-24) added RESULTS-g474re.md and gust_mix-cm4.o."
+object = "os/gust/wasm-kernel/gust_mix-cm4.o unknown: the gust_mix-cm4.o committed in 3b186c74 is byte-identical to gust_mix-cm3.o (both cff6ac66...), while the same commit says a cortex-m3 object does not link into this thumbv7em image; so the committed blob is not shown to be the bytes that ran"
+elf_sha256 = "unknown: built locally by run.sh; the image was not recorded"
+
+[[run]]
+id = "g474re-silicon-bench-2026-06-24-flag-on"
+evidence = "os/gust/silicon/RESULTS-g474re.md"
+date = "2026-06-24"
+board = "g474re"
+bin = "silicon_bench"
+runner = "silicon/run.sh g474re with GUST_MIX_O (probe-rs)"
+commit = "3b186c74ee932fae1f2b1f048f2fe0bf0cd01f29"
+mapping = "3b186c74 (2026-06-24) added the SYNTH_CMP_SELECT_FUSE row."
+object = "external/gust_mix-cm4-on.o unknown: the flag-on object was built outside the repository (README recipe, a temporary file) and never committed"
+elf_sha256 = "unknown: built locally by run.sh; the image was not recorded"
+
+[[run]]
+id = "g474re-gust-control-2026-06-24"
+evidence = "os/gust/silicon/RESULTS-g474re.md"
+date = "2026-06-24"
+board = "g474re"
+bin = "gust_control"
+runner = "probe-rs"
+commit = "4c483d6ecac4dfc6af010246f805fedc0691bb71"
+mapping = "4c483d6e (2026-06-24) added the gust_control section and control_step-cm4.o."
+object = "os/gust/wasm-kernel/control_step-cm4.o unknown: the control_step-cm4.o committed in 4c483d6e is byte-identical to control_step-cm3.o (both 40dcd9be...), while the section says the cortex-m3 object will not link into the M4 image; so the committed blob is not shown to be the bytes that ran"
+elf_sha256 = "unknown: built locally; the image was not recorded"
+
+[[run]]
+id = "g474re-silicon-bench-2026-07-11-ladder"
+evidence = "os/gust/silicon/RESULTS-g474re.md"
+date = "2026-07-11"
+board = "g474re"
+bin = "silicon_bench"
+runner = "silicon/run.sh g474re (probe-rs)"
+commit = "ea76d21b9a496dcae8be8ea12b526df110d771d1"
+mapping = "ea76d21b (2026-07-11) added the 're-anchored' section; its commit message says it ran 'the current dissolved gust_mix-cm4.o', which in that tree is the blob from 4efb0f8b (2026-07-10). The section labels that object synth 0.40.0; 4efb0f8b says it was built with synth 0.38.0 + SHIFT_MASK_ELIDE. The bytes are the committed blob either way; the label disagrees."
+object = "os/gust/wasm-kernel/gust_mix-cm4.o 09caefafdacf446ab269950d619aab76e11d18b2cc8202c7475e1e9dc172d9c2"
+elf_sha256 = "unknown: built locally by run.sh; the image was not recorded"
+
+[[run]]
+id = "g474re-silicon-bench-2026-07-11-fact-spec"
+evidence = "os/gust/silicon/RESULTS-g474re.md"
+date = "2026-07-11"
+board = "g474re"
+bin = "silicon_bench"
+runner = "silicon/run.sh g474re with GUST_MIX_O (probe-rs)"
+commit = "ea76d21b9a496dcae8be8ea12b526df110d771d1"
+mapping = "ea76d21b (2026-07-11) added the SYNTH_FACT_SPEC row."
+object = "external/gust_mix-cm4-factspec.o unknown: built with a verify-only synth build and never committed ('Not a committed pin')"
+elf_sha256 = "unknown: built locally by run.sh; the image was not recorded"
+
+# --- RESULTS-iso-fault-g474re.md --------------------------------------------------------
+
+[[run]]
+id = "iso-fault-g474re-2026-09-05"
+evidence = "os/gust/silicon/RESULTS-iso-fault-g474re.md"
+date = "2026-09-05"
+board = "g474re"
+bin = "gust_iso_fault_probe"
+features = "(default) and grant-hole: two images"
+runner = "probe-rs"
+commit = "d01a975cfeb2cf1ea1b9641902d2ed84ee64310b"
+mapping = "d01a975c (2026-09-05) added RESULTS-iso-fault-g474re.md. build.rs in that tree passes gust_iso_fault_probe no object (no link-arg-bin for it, no global link-arg)."
+object = "none: native image; links no committed object (the verified switch is compiled from source)"
+elf_sha256 = "unknown: built locally; neither image was recorded"
+
+# --- RESULTS-unpriv-g474re.md -----------------------------------------------------------
+
+[[run]]
+id = "unpriv-g474re-2026-09-04"
+evidence = "os/gust/silicon/RESULTS-unpriv-g474re.md"
+date = "2026-09-04"
+board = "g474re"
+bin = "gust_iso_unpriv_probe"
+features = "(default) and drop-priv: two images"
+runner = "probe-rs"
+commit = "6e44fa48177f74aacdfee6c6385552de78b8f84d"
+mapping = "6e44fa48 (2026-09-04) added RESULTS-unpriv-g474re.md. build.rs in that tree passes gust_iso_unpriv_probe no object."
+object = "none: native image; links no committed object"
+elf_sha256 = "unknown: built locally; neither image was recorded"
+
+[[run]]
+id = "unpriv-f100-mpu-type-2026-09-04"
+evidence = "os/gust/silicon/RESULTS-unpriv-g474re.md"
+date = "2026-09-04"
+board = "f100"
+bin = "none: two register reads over the probe"
+runner = "openocd (as run-wdg-f100.sh)"
+commit = "6e44fa48177f74aacdfee6c6385552de78b8f84d"
+mapping = "6e44fa48 added the 'F100 leg' section in the same commit as the G474RE result."
+object = "none: no firmware; MPU_TYPE and CPUID were read over the debug probe"
+elf_sha256 = "none: nothing was flashed"
+
+# --- RESULTS-priv-region.md (VER-OS-PRIVREGION-001) -------------------------------------
+
+[[run]]
+id = "priv-region-wl55jc-2026-09-23"
+evidence = "os/gust/silicon/RESULTS-priv-region.md"
+date = "2026-09-23"
+board = "wl55jc"
+bin = "gust_priv_region_probe"
+features = "priv-shared and priv-private: two images"
+runner = "cargo xtask silicon run"
+commit = "2883219287f0bbea9675dec97723c45070cabe1d"
+mapping = "28832192 (2026-09-23) added RESULTS-priv-region.md. build.rs in that tree passes gust_priv_region_probe only a --defsym, no object: the region model under test is compiled from source into the image."
+object = "none: native image; links no committed object (the verified region model is compiled from source)"
+elf_sha256 = "unknown: the runner did not record the image before gale#586"
+
+# --- RESULTS-wcet-evt-f100.txt ----------------------------------------------------------
+
+[[run]]
+id = "wcet-evt-f100-2026-07-29"
+evidence = "os/gust/silicon/RESULTS-wcet-evt-f100.txt"
+date = "2026-07-29"
+board = "f100"
+bin = "gust_wcet_evt"
+runner = "openocd"
+commit = "b60b6ede709e147a6d9f38f8bcbbbda2374ca1e4"
+mapping = "b60b6ede (2026-07-29) added the capture. build.rs in that tree links repro-757/os-tl-fixed.o into gust_wcet_evt; that object has the same blob from 77a2bd00 (2026-07-16) through today (moved only)."
+object = "drivers/os-node/repro-757/os-tl-fixed.o 1977527750a385b6c2321e624a097f8408b09be531ba13fdc3a18ff44ba91f51"
+elf_sha256 = "unknown: built locally; the image was not recorded"
+
+# --- baselines ---------------------------------------------------------------------------
+# VER-DRV-SILICON-001 compares the componentized run against these PRE-CHANGE results. A
+# baseline is older bytes by design, so it is not held to the committed object; its bytes
+# must still be named (they are, above).
+
+[[baseline]]
+artifact = "VER-DRV-SILICON-001"
+evidence = "os/gust/silicon/RESULTS-wdg-f100.md"
+reason = "The pre-componentization wdg-thin baseline (RCC_CSR 0x34000000) the 2026-09-18 re-run is compared against."
+
+[[baseline]]
+artifact = "VER-DRV-SILICON-001"
+evidence = "os/gust/silicon/RESULTS-wdg-g474re.md"
+reason = "The pre-componentization wdg-thin baseline (RCC_CSR 0x3c000000) the 2026-09-18 re-run is compared against."
+
+[[baseline]]
+artifact = "VER-DRV-SILICON-001"
+evidence = "os/gust/silicon/RESULTS-f100.md"
+reason = "The pre-componentization adc-thin baseline (Vrefint 1646 raw) the 2026-09-18 re-run is compared against."
