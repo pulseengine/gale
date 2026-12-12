@@ -28,7 +28,8 @@
 //! An artifact RELIES on a record when its status is closed (`verified`, `released`,
 //! `accepted`) and its text names one of the record's evidence files: by repo path,
 //! by its path below `os/gust/`, or by its file name when no other tracked file has
-//! that name. The store is read through rivet with v-closure's positive control
+//! that name. The text matched is every string of the artifact's JSON, decoded,
+//! so an escape (`\\n`, `\\/`, `\\uXXXX`) cannot hide a reference. The store is read through rivet with v-closure's positive control
 //! (as many artifacts as `rivet stats` counts).
 //!
 //! A `[[baseline]]` table (`artifact`, `evidence`, `reason`) says an artifact cites a
@@ -49,6 +50,11 @@
 //!   object whose committed bytes now hash differently, or that is no longer committed.
 //! * `uncommitted-object` — such a record names an `external/` object: the evidence is
 //!   about bytes the repository does not hold.
+//! * `failed-run` — a closed artifact relies on a run whose recorded `verdict` is FAIL or
+//!   REFUSED. No exception can cover it.
+//! * `no-verdict` — a per-run sidecar record (os/gust/silicon/evidence/) carries no
+//!   `verdict`. (The past runs in evidence.toml predate verdict recording; the relied-on
+//!   line prints `verdict not recorded` for them.)
 //! * `baseline` — a baseline with no reason, or one that is not a reliance (the artifact
 //!   is not closed, or does not name the file).
 //! * `baseline-only` — a closed artifact whose every silicon reliance is a baseline:
@@ -154,6 +160,10 @@ pub struct Run {
     pub mapping: String,
     pub objects: Vec<Object>,
     pub elf: Option<Bytes>,
+    /// PASS, FAIL or REFUSED, when the record carries one.
+    pub verdict: Option<String>,
+    /// The record came from a per-run sidecar under RECORD_DIR, which must carry a verdict.
+    pub sidecar: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -285,10 +295,17 @@ pub fn parse_records(text: &str) -> Result<(Vec<Run>, Vec<Baseline>), String> {
                 "evidence" => r.evidence.push(v.to_string()),
                 "object" => {
                     let o = match v.split_once(' ') {
-                        Some((p, b)) if !p.is_empty() && !p.contains(':') => Object {
-                            path: p.to_string(),
-                            bytes: Bytes::parse(b.trim()).map_err(|e| format!("line {n}: object: {e}"))?,
-                        },
+                        Some((p, b)) if !p.is_empty() && !p.contains(':') => {
+                            let bytes = Bytes::parse(b.trim()).map_err(|e| format!("line {n}: object: {e}"))?;
+                            // `none:` means the image links no object; beside a named path it
+                            // would let a named object carry no hash and still pass no-hash.
+                            if let Bytes::None(_) = bytes {
+                                return Err(format!(
+                                    "line {n}: object {p}: a named object takes a sha256 or `unknown: <reason>`, not `none:`"
+                                ));
+                            }
+                            Object { path: p.to_string(), bytes }
+                        }
                         _ => match Bytes::parse(v) {
                             // `object = "none: <reason>"`: the image links no committed object.
                             Ok(b @ Bytes::None(_)) => Object { path: String::new(), bytes: b },
@@ -307,8 +324,11 @@ pub fn parse_records(text: &str) -> Result<(Vec<Run>, Vec<Baseline>), String> {
                 "hex_sha256" => {
                     Bytes::parse(v).map_err(|e| format!("line {n}: hex_sha256: {e}"))?;
                 }
-                "verdict" if !["PASS", "FAIL", "REFUSED"].contains(v) => {
-                    return Err(format!("line {n}: verdict must be PASS, FAIL or REFUSED"))
+                "verdict" => {
+                    if !["PASS", "FAIL", "REFUSED"].contains(v) {
+                        return Err(format!("line {n}: verdict must be PASS, FAIL or REFUSED"));
+                    }
+                    r.verdict = Some(v.to_string());
                 }
                 _ => {}
             }
@@ -402,6 +422,73 @@ pub fn mentions(text: &str, needle: &str) -> bool {
         let after = text[i + needle.len()..].chars().next();
         before.is_none_or(|c| !(cont(c) || c == '.')) && after.is_none_or(|c| !cont(c))
     })
+}
+
+/// Every string in a JSON text, DECODED, one per line. Matching raw JSON let an escape
+/// hide a reference: `\nRESULTS-a.md` is preceded by `n` in the raw text, which the
+/// boundary check reads as part of a longer name. (criticality_axis's read_str maps
+/// `\n` to `n` for the same reason, so it cannot be used here.) An escape this does not
+/// know, or a lone surrogate, decodes to U+FFFD rather than to a letter.
+pub fn json_strings(json: &str) -> String {
+    let mut out = String::new();
+    let mut it = json.chars().peekable();
+    while let Some(c) = it.next() {
+        if c != '"' {
+            continue;
+        }
+        let mut s = String::new();
+        while let Some(c) = it.next() {
+            match c {
+                '"' => break,
+                '\\' => match it.next() {
+                    Some('n') => s.push('\n'),
+                    Some('t') => s.push('\t'),
+                    Some('r') => s.push('\r'),
+                    Some('b') => s.push('\u{8}'),
+                    Some('f') => s.push('\u{c}'),
+                    Some('/') => s.push('/'),
+                    Some('\\') => s.push('\\'),
+                    Some('"') => s.push('"'),
+                    Some('u') => {
+                        let hex4 = |it: &mut std::iter::Peekable<std::str::Chars>| -> Option<u32> {
+                            let h: String = (0..4).filter_map(|_| it.next()).collect();
+                            (h.len() == 4).then(|| u32::from_str_radix(&h, 16).ok()).flatten()
+                        };
+                        let ch = match hex4(&mut it) {
+                            Some(hi @ 0xD800..=0xDBFF) => {
+                                let lo = if it.peek() == Some(&'\\') {
+                                    it.next();
+                                    if it.next() == Some('u') { hex4(&mut it) } else { None }
+                                } else {
+                                    None
+                                };
+                                match lo {
+                                    Some(lo @ 0xDC00..=0xDFFF) => {
+                                        char::from_u32(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00))
+                                    }
+                                    _ => None,
+                                }
+                            }
+                            Some(u) => char::from_u32(u),
+                            None => None,
+                        };
+                        s.push(ch.unwrap_or('\u{FFFD}'));
+                    }
+                    _ => s.push('\u{FFFD}'),
+                },
+                c => s.push(c),
+            }
+        }
+        out.push_str(&s);
+        out.push('\n');
+    }
+    out
+}
+
+/// One artifact of `rivet query --format json`, as the gate reads it: its id and status,
+/// and the DECODED text of every string in it.
+pub fn art_from_json(obj: &str) -> Art {
+    Art { id: field(obj, "id"), status: field(obj, "status"), text: json_strings(obj) }
 }
 
 // ---------------------------------------------------------------------------
@@ -545,6 +632,13 @@ pub fn judge(i: &Input) -> Report {
                 _ => None,
             })
             .collect();
+        if r.sidecar && r.verdict.is_none() {
+            found.push(f(
+                "no-verdict",
+                &r.id,
+                format!("{}: a per-run record with no `verdict` -- the runner records PASS, FAIL or REFUSED; set it from the firmware's own line", r.id),
+            ));
+        }
         if by.is_empty() {
             if !stale_objects.is_empty() {
                 rep.unrelied_stale.push(format!("{} ({}): {}", r.id, r.date, stale_objects.join(", ")));
@@ -558,6 +652,13 @@ pub fn judge(i: &Input) -> Report {
             .collect();
         who.dedup();
         let before = found.len();
+        if let Some(v @ ("FAIL" | "REFUSED")) = r.verdict.as_deref() {
+            found.push(f(
+                "failed-run",
+                &r.id,
+                format!("{} ({} {} {}), relied on by {}: the run's recorded verdict is {v} -- a closed artifact cannot stand on it", r.id, r.board, r.bin, r.date, who.join(", ")),
+            ));
+        }
 
         let unknown: Vec<String> = r
             .objects
@@ -626,7 +727,15 @@ pub fn judge(i: &Input) -> Report {
         } else {
             "baseline, bytes named"
         };
-        rep.relied.push(format!("{} ({} {} {}) <- {}: {state}", r.id, r.board, r.bin, r.date, who.join(", ")));
+        let verdict = r.verdict.as_deref().unwrap_or("not recorded");
+        rep.relied.push(format!(
+            "{} ({} {} {}, verdict {verdict}) <- {}: {state}",
+            r.id,
+            r.board,
+            r.bin,
+            r.date,
+            who.join(", ")
+        ));
     }
 
     // exceptions
@@ -726,7 +835,9 @@ pub fn load_records(repo: &Path, tracked: &[String]) -> Result<(Vec<Run>, Vec<Ba
     let mut baselines = Vec::new();
     for p in &files {
         let text = std::fs::read_to_string(repo.join(p)).map_err(|e| format!("{p}: {e}"))?;
-        let (r, b) = parse_records(&text).map_err(|e| format!("{p}: {e}"))?;
+        let (mut r, b) = parse_records(&text).map_err(|e| format!("{p}: {e}"))?;
+        let sidecar = p.starts_with(RECORD_DIR);
+        r.iter_mut().for_each(|x| x.sidecar = sidecar);
         runs.extend(r);
         baselines.extend(b);
     }
@@ -760,7 +871,7 @@ pub fn run(repo: &Path, _t: Option<&str>) -> Verdict {
     };
     let artifacts: Vec<Art> = objs
         .iter()
-        .map(|o| Art { id: field(o, "id"), status: field(o, "status"), text: o.clone() })
+        .map(|o| art_from_json(o))
         .collect();
     let sha_of = |p: &str| -> Option<String> {
         if !tracked.iter().any(|t| t == p) {
@@ -870,6 +981,8 @@ fn checks(ck: &mut dyn FnMut(&str, bool)) {
         mapping: "m".into(),
         objects: objs,
         elf: Some(elf),
+        verdict: None,
+        sidecar: false,
     };
     let obj = |p: &str, h: &str| Object { path: p.into(), bytes: Bytes::Sha(h.into()) };
     let unk = || Bytes::Unknown("not recorded".into());
@@ -996,6 +1109,46 @@ fn checks(ck: &mut dyn FnMut(&str, bool)) {
     let not_closed = vec![art("VER-A", "implemented", "os/gust/silicon/RESULTS-a.md")];
     ck("an artifact that is not closed relies on nothing", j(&stale, &[], &[], &not_closed, &tracked).relied.is_empty());
 
+    // An escaped reference in the store's JSON still names the file (review finding 1):
+    // through art_from_json, the same path run() takes.
+    for (what, raw) in [
+        ("\\n", r#"{"id":"VER-A","status":"verified","description":"line one\nRESULTS-a.md"}"#),
+        ("\\t", r#"{"id":"VER-A","status":"verified","description":"x\tos/gust/silicon/RESULTS-a.md"}"#),
+        ("\\/", r#"{"id":"VER-A","status":"verified","description":"os\/gust\/silicon\/RESULTS-a.md"}"#),
+        ("\\u", r#"{"id":"VER-A","status":"verified","description":"RESULTS-a.md and RESULTS-a.md"}"#),
+    ] {
+        let arts = vec![art_from_json(raw)];
+        ck(
+            &format!("an artifact naming RESULTS-a.md behind a JSON {what} escape relies on it (stale: fail)"),
+            arts[0].id == "VER-A" && rules(&j(&stale, &[], &[], &arts, &tracked)).contains(&"stale-object"),
+        );
+    }
+    ck("json_strings: a surrogate pair decodes", json_strings(r#""😀""#) == "\u{1F600}\n");
+    ck("json_strings: a lone surrogate is not a letter", json_strings(r#""\ud800x""#) == "\u{FFFD}x\n");
+
+    // verdicts (review finding 3): a closed artifact on a FAIL or REFUSED run fails, with
+    // current hashes, and no exception can cover it.
+    for v in ["FAIL", "REFUSED"] {
+        let mut failed = base_runs.clone();
+        failed[0].verdict = Some(v.into());
+        ck(&format!("failed-run: a relied run whose verdict is {v}: fail"), rules(&j(&failed, &base_bl, &[], &base_arts, &tracked)) == vec!["failed-run"]);
+        let mut ex = exc("no-hash", None, "2027-01-31");
+        ex.rule = "failed-run".into();
+        ck(&format!("failed-run ({v}) cannot be excepted"), rules(&j(&failed, &base_bl, &[ex], &base_arts, &tracked)).contains(&"failed-run"));
+        let mut bl_failed = base_runs.clone();
+        bl_failed[1].verdict = Some(v.into());
+        ck(&format!("failed-run: a relied BASELINE whose verdict is {v}: fail"), rules(&j(&bl_failed, &base_bl, &[], &base_arts, &tracked)) == vec!["failed-run"]);
+    }
+    let mut passed = base_runs.clone();
+    passed[0].verdict = Some("PASS".into());
+    let r = j(&passed, &base_bl, &[], &base_arts, &tracked);
+    ck("a relied PASS run: pass, verdict printed", r.fails.is_empty() && r.relied.iter().any(|l| l.contains("verdict PASS")));
+    let mut side = base_runs.clone();
+    side[2].sidecar = true;
+    ck("no-verdict: a per-run sidecar record with no verdict: fail", rules(&j(&side, &base_bl, &[], &base_arts, &tracked)) == vec!["no-verdict"]);
+    side[2].verdict = Some("PASS".into());
+    ck("the same sidecar with a verdict: pass", j(&side, &base_bl, &[], &base_arts, &tracked).fails.is_empty());
+
     // parser
     let good = format!(
         "[[run]]\nid = \"x\"\nevidence = \"e\"\ndate = \"2026-09-18\"\nboard = \"f100\"\nbin = \"b\"\ncommit = \"{COMMIT}\"\nmapping = \"m\"\nobject = \"drivers/w/w.o {H_OLD}\"\nelf_sha256 = \"unknown: not recorded\"\n"
@@ -1010,6 +1163,10 @@ fn checks(ck: &mut dyn FnMut(&str, bool)) {
     ck("parser: short commit refused", parse_records(&good.replace(COMMIT, "0123456")).is_err());
     ck("parser: `unknown: why` commit accepted", parse_records(&good.replace(COMMIT, "unknown: no record")).is_ok());
     ck("parser: impossible date refused", parse_records(&good.replace("2026-09-18", "2026-02-30")).is_err());
+    ck(
+        "parser: a named object with `none:` refused (review finding 2)",
+        parse_records(&good.replace(&format!("drivers/w/w.o {H_OLD}"), "drivers/w/w.o none: x")).is_err(),
+    );
     ck("parser: `none:` beside a named object refused", parse_records(&format!("{good}object = \"none: native\"\n")).is_err());
     ck("parser: unknown table refused", parse_records("[[runs]]\n").is_err());
     ck("parser: unquoted value refused", parse_records("[[run]]\nid = x\n").is_err());
