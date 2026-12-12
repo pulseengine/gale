@@ -85,7 +85,7 @@ struct Header {
 
 /// Index of the function body's `{`, scanning from `from` (just past the
 /// name). Inner clause blocks are skipped whole.
-fn find_body(b: &[u8], from: usize) -> Option<usize> {
+pub(crate) fn find_body(b: &[u8], from: usize) -> Option<usize> {
     let mut depth: i32 = 0;
     let mut seen_params = false;
     let mut pending: i32 = 0; // `if` / `match` whose block has not opened yet
@@ -268,7 +268,7 @@ fn p1_gaps(stem: &str, src: &str) -> Vec<String> {
         .collect()
 }
 
-fn census(repo: &Path) -> Result<BTreeSet<String>, String> {
+pub(crate) fn census(repo: &Path) -> Result<BTreeSet<String>, String> {
     let dir = repo.join("src");
     let rd = std::fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let mut files: Vec<_> = rd

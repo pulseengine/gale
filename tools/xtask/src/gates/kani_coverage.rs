@@ -937,7 +937,7 @@ fn owning_package(repo: &Path, path: &str, cache: &mut BTreeMap<String, Option<S
     }
 }
 
-fn scan(repo: &Path) -> Result<(BTreeMap<String, HarnessCrate>, Vec<Invocation>), String> {
+pub(crate) fn scan(repo: &Path) -> Result<(BTreeMap<String, HarnessCrate>, Vec<Invocation>), String> {
     let out = std::process::Command::new("git")
         .arg("-C")
         .arg(repo)
