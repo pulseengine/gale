@@ -12,7 +12,7 @@
 #             reports the run (`git log --follow` / `git log -S` on that file). Every one is the
 #             squash merge of the PR the run was reported in, so its tree is that PR's final state.
 #   object  = sha256 of the object's blob in that commit's tree, at the path it had then
-#             (benches/gust/... before the moves in #486 and #491; the path below is today's).
+#             (under the tree's pre-rework root before the moves in #486 and #491; the path below is today's).
 # That is the bytes the run used only if the object did not change between the run and that
 # commit. Each `mapping` says why that holds, or the object is `unknown` with the reason.
 # elf_sha256 is unknown for every past run: images were built locally and never recorded.

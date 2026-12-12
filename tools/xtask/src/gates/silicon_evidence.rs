@@ -1101,7 +1101,7 @@ fn checks(ck: &mut dyn FnMut(&str, bool)) {
 
     // reliance spelling
     ck("mentions: a whole path", mentions("see os/gust/silicon/RESULTS-a.md.", "os/gust/silicon/RESULTS-a.md"));
-    ck("mentions: a longer (old) path still names the file", mentions("benches/gust/silicon/RESULTS-a.md", "silicon/RESULTS-a.md"));
+    ck("mentions: a longer (old) path still names the file", mentions("old/root/silicon/RESULTS-a.md", "silicon/RESULTS-a.md"));
     ck("mentions: not a longer file name", !mentions("RESULTS-wdg-f100.md", "f100.md") && !mentions("RESULTS-f100.md.bak2", "RESULTS-f100.md.bak"));
     ck("mentions: not a prefix of a longer name", !mentions("xRESULTS-a.md", "RESULTS-a.md"));
     ck("spellings: a shared file name is not a spelling", !spellings("os/gust/silicon/cap/README.md", &tracked).contains(&"README.md".to_string()));
