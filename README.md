@@ -28,12 +28,12 @@ base, the native code you must trust.</sub>
 [![Fuzz Smoke](https://github.com/pulseengine/gale/actions/workflows/fuzz-smoke.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/fuzz-smoke.yml)
 [![Nightly](https://github.com/pulseengine/gale/actions/workflows/nightly.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/nightly.yml)
 
-Rust replacement for Zephyr RTOS kernel primitives, ASIL-D targeted (not certified). Proofs are on the source: Verus (SMT/Z3) contracts on 39 modules, 10 fully proven Rocq files over abstract models, Lean for scheduling theory. A green formal-verification run certifies the checked subset, not total proof; the limits are below.
+Rust replacement for Zephyr RTOS kernel primitives, ASIL-D targeted (not certified). Proofs are on the source: Verus (SMT/Z3) contracts on 56 modules, 10 fully proven Rocq files over abstract models, Lean for scheduling theory and abstract models. A green formal-verification run certifies the checked subset, not total proof; the limits are below.
 
 > **Honest reading of "formally verified"** (full claims ledger:
 > [docs/safety/verification-honesty.md](docs/safety/verification-honesty.md)):
-> the proofs are on the Rust/wasm **source** — Verus SMT on 39 modules (subject to
-> 135 named `external_body` trust units; five modules -- ipc, net_buf, pm, mmu,
+> the proofs are on the Rust/wasm **source** — Verus SMT on 56 modules (subject to
+> 135 named `external_body` trust units; 5 modules -- ipc, net_buf, pm, mmu,
 > usage -- are wholly `external_body`, so nothing in them is checked), 10 Rocq abstract-model invariant proofs
 > (incl. the gust executor's no-lost-wakeups), partial proofs for the abstract
 > scheduler model, and Lean scheduling theory. Two limits stated up front: **(1)** Rocq/Lean reason about
@@ -47,17 +47,19 @@ Part of the [PulseEngine](https://github.com/pulseengine) WebAssembly Component 
 
 ## Modules
 
-39 Rust modules covering the full Zephyr kernel surface. Verus reports 805 verified, 0 errors¹ -- but see the footnote: five modules (ipc, net_buf, pm, mmu, usage) are wholly `external_body` and are trusted, not verified (gale#509):
+56 Rust modules in the Verus target (`VERUS_SRCS` in `BUILD.bazel`); the tables list the ones that port a Zephyr kernel primitive, and the rest are named after them. Verus checks their bodies against their contracts¹, except the `external_body` functions, which it trusts; 5 modules (ipc, net_buf, pm, mmu, usage) are wholly `external_body`, so nothing in them is verified (gale#509):
 
 ¹ "Verified" here = the bodies Verus checked against requires/ensures
-contracts. The count includes 72 vacuous proof fns (`ensures true` or none, empty
-body) listed by `cargo xtask check vacuous-lemmas`, which check nothing.
+contracts. The Verus job (`bazel test //:verus_test`) prints how many it
+verified; this README does not restate that count, because no gate compares
+it with the log. That count includes 72 vacuous proof fns (`ensures true` or
+none, empty body) listed by `cargo xtask check vacuous-lemmas`, which check nothing.
 Trusted-base inventory (135 `#[verifier::external_body]`
 shims + 2 `assume_specification` calls): see
 [docs/safety/verification-honesty.md](docs/safety/verification-honesty.md).
-The headline number is anchored by the `formal-verification.yml` CI job
-(`bazel test //:verus_test`); if that job is red, the number is stale
-until it goes green again.
+Every verification count in this README (modules, trust units, proof files,
+harnesses) is measured from the tree by `cargo xtask check verification-figures`,
+which fails when one differs.
 
 **Synchronization**
 
@@ -82,7 +84,7 @@ until it goes green again.
 | lifo | kernel/lifo | LI01-LI06 | Verified |
 | queue | kernel/queue.c | QU01-QU06 | Verified |
 | ring_buf | sys/ring_buffer | RB01-RB08 | Verified |
-| poll | kernel/poll.c | PL01-PL08 | Partial: two array helpers are `external_body` |
+| poll | kernel/poll.c | PL01-PL08 | Partial: 2 array helpers are `external_body` |
 
 **Timing**
 
@@ -109,7 +111,7 @@ until it goes green again.
 
 | Module | Zephyr Source | Properties | Status |
 |--------|---------------|------------|--------|
-| sched | kernel/sched.c | SC01-SC16 | Partial: `RunQueue::add` and three helpers are `external_body`, `remove_best` does not ensure the invariant, Rocq proves SC1–SC3 on the abstract ready queue; Lean scheduling theory is separate |
+| sched | kernel/sched.c | SC01-SC16 | Partial: 4 functions are `external_body` (`RunQueue::add`, `RunQueue::remove_best`, `runq_shift_left`, `runq_shift_and_insert`), `remove_best` does not ensure the invariant, Rocq proves SC1–SC3 on the abstract ready queue; Lean scheduling theory is separate |
 | thread | kernel/thread.c | TH01-TH06 | Verified |
 | thread_lifecycle | kernel/thread.c | TL01-TL06 | Verified |
 | priority | kernel/priority | - | Verified + Lean proofs |
@@ -127,12 +129,14 @@ until it goes green again.
 | dynamic | kernel/dynamic.c | DY01-DY04 | Verified |
 | userspace | kernel/userspace.c | US01-US08 | Verified |
 
+Also in the Verus target, not tabulated: `cbprintf`, `cpu_mask`, `executor`, `failsafe_io`, `health_monitor`, `ipc`, `ipi`, `mmu`, `mpu`, `mpu_switch`, `net_buf`, `partition_check`, `partition_switch`, `pm`, `spinlock_validate`, `systick`, `usage`, `zms`.
+
 ## Architecture
 
 ```
-src/*.rs          Verus-annotated Rust (39 modules, single source of truth)
+src/*.rs          Verus-annotated Rust (56 modules, single source of truth)
     |
-    +---> Verus verification (39/39 modules, 805 verified, SMT/Z3)
+    +---> Verus verification (56 modules, SMT/Z3; 5 wholly external_body)
     |
     +---> verus-strip ---> plain/src/*.rs (auto-generated plain Rust)
     |       |                |
@@ -140,11 +144,11 @@ src/*.rs          Verus-annotated Rust (39 modules, single source of truth)
     |       |                +---> Kani BMC (root + ffi/)   
     |       |                +---> clippy ASIL-D lint profile
     |       |
-    |       +--standalone--> plain/*.rs ---> Rocq proofs (9 modules)
+    |       +--standalone--> plain/*.rs ---> Rocq proofs (9 primitive files)
     |
     +---> proofs/executor_proofs.v ---> Rocq model proof (gust executor, no-lost-wakeups)
     |
-    +---> proofs/lean/*.lean ---> Lean 4 proofs (3 files, scheduler + priority)
+    +---> proofs/lean/*.lean ---> Lean 4 proofs (8 files)
     |
     +---> ffi/ ---> C shim ---> Zephyr kernel (qemu_cortex_m3/m4f/m33)
 ```
@@ -153,10 +157,10 @@ src/*.rs          Verus-annotated Rust (39 modules, single source of truth)
 
 ### Formal verification (via Bazel + Nix, CI-gated on source changes):
 
-- **Verus (SMT/Z3):** 805 verified by Z3 (0 errors). That figure counts 72 vacuous proof fns, and 135 functions are `external_body` (assumed): all of ipc, net_buf, pm, mmu and usage, plus helpers in poll, sched and the hardware seams (gale#509).
-- **Rocq:** 10 fully-proven abstract invariant modules (0 Admitted): 9 over Z-valued math for the Zephyr primitives, plus `executor_proofs.v` — an N-bitmask model of the gust executor proving no-lost-wakeups (see below). NOT connected to the Rust code — proofs reason about hand-written mathematical models, not the rocq-of-rust translation. The scheduler model has proofs for its ready queue and still contains admits. Poll and thread lifecycle remain `Admitted` stubs.
-- **Lean 4:** mathematical proofs — RMA bound, priority ceiling protocol, priority queue ordering. Pure scheduling theory, not implementation proofs.
-- **Kani BMC:** bounded model checking harnesses at the repo root and in `ffi/`, run by the Formal Verification workflow. The 67 harnesses under `drivers/` run in no CI workflow (gale#509).
+- **Verus (SMT/Z3):** `bazel test //:verus_test` checks the contracts on 56 modules; it does not restate the verified count its log prints (see ¹ above). That count includes 72 vacuous proof fns, and 135 functions are `external_body` (assumed): all of ipc, net_buf, pm, mmu and usage, plus helpers in poll, sched and the hardware seams (gale#509).
+- **Rocq:** 13 files under `proofs/`, each a `rocq_proof_test`; 10 of them with no `Admitted.`: 9 over Z-valued math for the Zephyr primitives, plus `executor_proofs.v` — an N-bitmask model of the gust executor proving no-lost-wakeups (see below). NOT connected to the Rust code — proofs reason about hand-written mathematical models, not the rocq-of-rust translation. The other 3 (poll, sched, thread_lifecycle) contain admits: the scheduler model has proofs for its ready queue and still contains admits; poll and thread lifecycle remain `Admitted` stubs.
+- **Lean 4:** 8 files, each a `lean_proof_test`: mathematical proofs — RMA bound, priority ceiling protocol, priority queue ordering, partition supply — and abstract models of the MPU region, SysTick, ring buffer and atomics. Theory and models, not implementation proofs.
+- **Kani BMC:** bounded model checking: each harness is checked up to its bounds, not for all executions. The Formal Verification workflow runs `cargo kani` on up to 405 harnesses in the root package and `ffi/` (job "Kani BMC"), and on the 123 harnesses in the 16 crates under `drivers/` plus `os/gust-verdict` (job "Kani BMC (driver crates)"). These are `#[kani::proof]` counts in each crate's compiled roots, an upper bound on what runs: `cargo xtask check kani-coverage` reads which crates a job runs, not whether each harness is reachable.
 
 ### Executor no-lost-wakeups: one property, three independent tracks
 
@@ -171,7 +175,7 @@ on all three verification tracks:
 | Rocq | `proofs/executor_proofs.v` (`no_lost_wakeups`, `delivered_wake_survives`) | the property on a hand-written model of the same state machine, over arbitrary finite operation traces | Rocq kernel (type theory, no SMT) |
 | Kani | `src/executor.rs` `#[cfg(kani)]` harnesses | the executable scheduler loop (drain + bounded-poll) on the shipped code path | BMC (CBMC/SAT) |
 
-**What the Rocq proof is:** a fully-`Qed` theorem (0 `Admitted`; the file ends
+**What the Rocq proof is:** a fully-`Qed` theorem (no `Admitted`; the file ends
 with `Print Assumptions`, and its compile log printed "Closed under the global
 context" when read by hand. No CI gate reads that output yet, and an in-file
 `Print Assumptions` can be forged by the file it audits, so "no axioms" is not
@@ -203,7 +207,7 @@ track alone can no longer silently invalidate the property.
 > **Honesty note:** Formal verification requires Bazel + Nix and runs via the Formal Verification
 > workflow (triggered on src/proofs/ffi changes + weekly cron). Functional tests run on every commit.
 > See [verification honesty assessment](docs/safety/verification-honesty.md) for the full gap analysis.
-- **Kani BMC:** bounded model checking harnesses (repo root and `ffi/` in CI; `drivers/` not in CI)
+- **Kani BMC:** bounded model checking harnesses (repo root, `ffi/`, `drivers/` and `os/gust-verdict`, in the Formal Verification workflow)
 - **Differential testing:** POSIX/FreeRTOS reference models validate spec independence
 - **Property-based testing:** Proptest with random operation sequences
 - **Fuzz testing:** Coverage-guided mutation via cargo-fuzz
@@ -211,7 +215,7 @@ track alone can no longer silently invalidate the property.
 
 ## CI
 
-3 workflows:
+The main workflows:
 
 | Workflow | Scope | Status |
 |----------|-------|--------|
@@ -231,23 +235,20 @@ rivet stats       # artifact counts
 
 ## Known Gaps
 
-`rivet validate` surfaces lifecycle-coverage warnings (run it for the live count). The categories below explain what they are and why each is expected.
+`rivet validate` reports traceability warnings; run it, or `rivet stats`, for the
+live counts. This README states none of them: no gate would keep a stated count
+current. The warning categories, by rivet rule:
 
-**Expected -- KILN Phase 2 (8 warnings)**
+- `commit-ref-shape`: artifact IDs such as `SWREQ-AT-AT01` that cannot be used as
+  a commit-trailer reference.
+- `prose-mention-without-typed-link`: an artifact named in another's text with no
+  typed link.
+- `swe1-has-verification`, `swe3-has-verification`, `sys2-has-verification`:
+  requirements with no requirement-level verification measure linked to them.
+  Some are covered by measures on their design artifacts (SWDD/SWARCH) instead;
+  others have no measure yet.
 
-SWREQ-KILN-001 through 006 and SYSREQ-KILN-001/002 are draft requirements for the Kiln build-system integration phase. No implementation exists yet; these warnings are expected and will resolve when Phase 2 begins.
-
-**Lifecycle -- verification measures link to SWDD/SWARCH, not individual SWREQs (25 warnings + 277 gaps)**
-
-The remaining 25 warnings are system-level requirements (SYSREQ-*) for newer modules (fifo, lifo, queue, mempool, futex, timeout, poll, scheduler, timeslice, kheap, thread_lifecycle, heap, mem_domain, stack_config, device_init, fault_decode, ring_buf, userspace, work, fatal, dynamic, smp_state, atomic, mbox) that lack `sys-verification` and/or `sys-integration-verification` artifacts. This is a design choice: verification measures are linked at the SWDD and SWARCH levels, and roll up via traceability rather than duplicating at every requirement.
-
-The 277 lifecycle gaps break down as:
-- **243 SWREQ gaps:** All missing `unit-verification` and `sw-integration-verification` direct links. These SWREQs *are* verified (97.6% swe1-has-verification coverage) but through SWDD-level verification measures, not direct SWREQ-to-test links.
-- **34 SYSREQ gaps:** 9 have only `sys-integration-verification` missing (sem, mutex, condvar, event, msgq, stack, pipe, mem_slab, timer -- the original 9 primitives with Zephyr tests). The other 25 are missing both `sys-verification` and `sys-integration-verification` (the newer Phase 2 modules).
-
-**Legitimate gaps: 0.** All warnings are either expected (KILN Phase 2) or are a consequence of the lifecycle architecture where verification measures attach to design artifacts rather than being duplicated per-requirement.
-
-**Orphan artifacts: 2** (ZEP-SRS-5-3, PROV-SEM-002) -- known out-of-scope Zephyr upstream items.
+`rivet stats` lists the orphan artifacts (no links).
 
 ## Build
 
@@ -258,7 +259,7 @@ cargo test
 # Verus verification
 bazel test //:verus_test
 
-# verus-strip gate (plain/ sync check; its file list covers 43 of the 55 src/ files, gale#509)
+# verus-strip gate (plain/ sync check; its file list covers 45 of the 57 src/ files, gale#509)
 cargo test --manifest-path tools/verus-strip/Cargo.toml --test gate
 
 # Zephyr integration (requires west + Zephyr SDK)
