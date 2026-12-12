@@ -426,6 +426,25 @@ jobs:
       - name: The doc's trusted-base block equals the source
         run: cargo xtask check trusted-base
 
+  verification-figures:
+    name: "the verification figures README, AGENTS.md and job names state are measured (gale#586)"
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","light"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Self-hosted `light` runners do not promise a preinstalled toolchain.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
+        with:
+          toolchain: 1.100.0
+
+      # gale#586 item 11: README said 39 Verus modules (56), 67 driver harnesses
+      # "in no CI" (123, run by kani-drivers), AGENTS.md 755 artifacts (1170).
+      - name: Negative control -- a stale, dropped or unmeasured figure must be caught
+        run: cargo xtask check verification-figures --self-test
+
+      - name: Every stated figure equals the tree; job-name disagreements are listed with a reason
+        run: cargo xtask check verification-figures
+
   trust-ledger:
     name: "the trust ledger counts every assumption spelling it can see (v0.11.0 bet 3)"
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","light"]') || 'ubuntu-24.04' }}
