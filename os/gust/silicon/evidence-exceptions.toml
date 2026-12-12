@@ -1,0 +1,38 @@
+# Silicon evidence that a closed artifact relies on, and that does not name the committed
+# bytes, accepted for a stated reason until a stated date (gale#586 item 8).
+#
+# `cargo xtask check silicon-evidence` prints every entry here on each run, so the gate is
+# green WITH this evidence listed, not green because nobody looked. Only `stale-object` and
+# `no-hash` findings can be excepted. A stale-object entry names the bytes now committed
+# (`current_sha256`); if the object is rebuilt again, the entry no longer matches and the
+# finding re-opens. An entry with no reason, no issue, a past `expires`, an `expires` more
+# than 183 days out, or that matches no finding, fails the gate.
+#
+# These entries change no artifact's status. Whether each artifact stays `verified` on the
+# evidence below, or the run is repeated, is the owner's decision; the entries exist so the
+# gate can land without deciding it.
+
+[[exception]]
+run = "componentized-rerun-2026-09-18-f100-wdg"
+rule = "stale-object"
+object = "drivers/wdg-thin/wdg-thin-cm3.o"
+current_sha256 = "fea1aadfefd62302814631ab341b7c792d4a4294b1ed47826b68dd61c9933be0"
+reason = "VER-DRV-SILICON-001 is verified on this 2026-09-18 run of wdg-thin-cm3.o af538cb7. The object was rebuilt since (8c9f6440 covalent 2026.11.7, a0e9d47c rustc 1.100.0); the committed one has a different .text (1026 B, was 1718 B), so the run is evidence about older code. Owner decision pending: re-run gust_wdg_silicon on f100 (cargo xtask silicon run f100 gust_wdg_silicon, which now records its bytes) or re-scope the artifact."
+issue = "pulseengine/gale#586"
+expires = "2027-01-31"
+
+[[exception]]
+run = "componentized-rerun-2026-09-18-g474re-wdg"
+rule = "stale-object"
+object = "drivers/wdg-thin/wdg-thin-cm3.o"
+current_sha256 = "fea1aadfefd62302814631ab341b7c792d4a4294b1ed47826b68dd61c9933be0"
+reason = "As the f100 run above: VER-DRV-SILICON-001's G474RE leg ran wdg-thin-cm3.o af538cb7, and the committed object has a different .text. Owner decision pending: re-run gust_wdg_silicon on g474re or re-scope the artifact."
+issue = "pulseengine/gale#586"
+expires = "2027-01-31"
+
+[[exception]]
+run = "priv-region-wl55jc-2026-09-23"
+rule = "no-hash"
+reason = "VER-OS-PRIVREGION-001's silicon leg ran a native image (the region model compiled from source, no committed object) and the runner did not record the image's hash before gale#586, so the bytes that ran cannot be named. Owner decision pending: re-run gust_priv_region_probe (cargo xtask silicon matrix --bins gust_priv_region_probe, which now records the image) or accept the leg on unnamed bytes."
+issue = "pulseengine/gale#586"
+expires = "2027-01-31"

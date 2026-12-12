@@ -235,6 +235,32 @@ pub fn parse_query(json: &str) -> Result<Vec<Art>, String> {
 /// The whole store, with the positive control: as many artifacts as
 /// `rivet stats` counts, and not zero.
 pub fn load(dir: &Path) -> Result<(Vec<Art>, String), String> {
+    let (q, total, version) = query_store(dir)?;
+    let arts = parse_query(&q)?;
+    whole_store(arts.len(), total)?;
+    Ok((arts, version))
+}
+
+/// Every artifact as its raw JSON object (description, fields and all), under the
+/// same positive control as [`load`]. For gates that read an artifact's text, not
+/// only its links (silicon-evidence).
+pub(crate) fn load_objects(dir: &Path) -> Result<(Vec<String>, String), String> {
+    let (q, total, version) = query_store(dir)?;
+    if top_scalar(&q, "truncated").as_deref() != Some("false") {
+        return Err(
+            "rivet query did not report `truncated: false` -- the read may be short".into(),
+        );
+    }
+    let objs = objects(&field(&q, "artifacts"));
+    if let Some(o) = objs.iter().find(|o| field(o, "id").is_empty()) {
+        return Err(format!("an artifact with no id in rivet's output ({o})"));
+    }
+    whole_store(objs.len(), total)?;
+    Ok((objs, version))
+}
+
+/// (`rivet query` JSON, `rivet stats` total, rivet version).
+fn query_store(dir: &Path) -> Result<(String, usize, String), String> {
     let (bin, version) = rivet_bin()?;
     let limit = QUERY_LIMIT.to_string();
     let q = rivet(
@@ -249,21 +275,25 @@ pub fn load(dir: &Path) -> Result<(Vec<Art>, String), String> {
             &limit,
         ],
     )?;
-    let arts = parse_query(&q)?;
     let s = rivet(&bin, dir, &["stats", "--format", "json"])?;
     let total: usize = top_scalar(&s, "total")
         .and_then(|t| t.parse().ok())
         .ok_or("`rivet stats --format json` has no numeric total")?;
-    if arts.is_empty() {
+    Ok((q, total, version))
+}
+
+/// The positive control: a read of zero, of the limit, or of other than the
+/// store's total is not the store.
+fn whole_store(read: usize, total: usize) -> Result<(), String> {
+    if read == 0 {
         return Err("rivet returned no artifacts -- the check would be vacuous".into());
     }
-    if arts.len() >= QUERY_LIMIT || arts.len() != total {
+    if read >= QUERY_LIMIT || read != total {
         return Err(format!(
-            "rivet query returned {} artifacts but rivet stats counts {total} -- the read is not the store",
-            arts.len()
+            "rivet query returned {read} artifacts but rivet stats counts {total} -- the read is not the store"
         ));
     }
-    Ok((arts, version))
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
