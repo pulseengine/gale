@@ -1,0 +1,25 @@
+# Workflow job names whose figure disagrees with the tree, accepted for now.
+#
+# `cargo xtask check verification-figures` measures the figures README.md states
+# and the figures in CI job names (gale#586 item 11). A job-name figure that
+# differs from the tree fails the gate unless the job name is listed here WITH A
+# REASON. Each listed disagreement is printed on every run. An entry with an
+# empty reason, an entry for a job name no workflow has, and an entry whose
+# figure has become right all fail the gate: an exception is deleted as soon as
+# it stops being needed.
+#
+# The two below are required contexts: branch protection matches them by name,
+# so renaming them is an org-admin change made together with the
+# branch-protection list and .github/required-contexts.txt. The proposed names
+# carry no figure, so they cannot go stale again:
+#   "Verus SMT (39 modules)"   -> "Verus SMT"             (the tree: 56 modules)
+#   "Kani BMC (185 harnesses)" -> "Kani BMC (root + ffi)" (the tree: up to 405 harnesses)
+# When the rename lands, delete both entries (the gate fails until you do).
+
+[[job_name]]
+job = "Verus SMT (39 modules)"
+reason = "required context; the rename to a figure-free name is an org-admin change (gale#586 item 11)"
+
+[[job_name]]
+job = "Kani BMC (185 harnesses)"
+reason = "required context; the rename to a figure-free name is an org-admin change (gale#586 item 11)"

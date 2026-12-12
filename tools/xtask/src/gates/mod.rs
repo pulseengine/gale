@@ -36,6 +36,7 @@ pub mod trusted_base;
 pub mod v_closure;
 pub mod vacuous_lemmas;
 pub mod verdict_words;
+pub mod verification_figures;
 pub mod verus_strip_wasm;
 pub mod wasi_component;
 pub mod wit_resolve;
@@ -250,6 +251,12 @@ pub const GATES: &[Gate] = &[
         about: "the two-tenant verdict words in the bare-metal image equal os/gust-verdict's (step 4, L1)",
         run: verdict_words::run,
         self_test: verdict_words::self_test,
+    },
+    Gate {
+        name: verification_figures::NAME,
+        about: "the verification figures README.md, AGENTS.md and CI job names state equal the tree (gale#586 item 11)",
+        run: verification_figures::run,
+        self_test: verification_figures::self_test,
     },
     Gate {
         name: verus_strip_wasm::NAME,
