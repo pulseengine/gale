@@ -8,9 +8,11 @@
 
 This project uses **Rivet** for SDLC artifact traceability.
 - Config: `rivet.yaml`
-- Schemas: common, aspice, gale
-- Artifacts: 755 across 11 types
-- Validation: `rivet validate` (current status: 16 errors)
+- Schemas: common, aspice, stpa, safety-case, gale (the `schemas:` list in `rivet.yaml`)
+- Artifacts: under `artifacts/`; `rivet stats` prints the live count by type. This file states
+  no count: one typed here is stale after the next artifact, and
+  `cargo xtask check verification-figures` fails on a count it cannot measure.
+- Validation: `rivet validate`
 
 ## Available Commands
 
@@ -29,24 +31,9 @@ This project uses **Rivet** for SDLC artifact traceability.
 
 ## Artifact Types
 
-| Type | Count | Description |
-|------|------:|-------------|
-| `finding` | 2 | Research finding or gap analysis result that may generate requirements or inform design decisions. Not part of the ASPICE V-model — tracked separately for audit trail and decision rationale. |
-| `source-provenance` | 34 | Pins an upstream source file being replaced. Records the exact file path, version, checksum, and the corresponding Gale Rust file that replaces it. This is the root of the traceability chain — every requirement ultimately traces back to a provenance record proving what original code is replaced. |
-| `stakeholder-req` | 105 | Stakeholder requirement (SYS.1) |
-| `sw-arch-component` | 39 | Software architectural element (SWE.2) |
-| `sw-detail-design` | 98 | Software detailed design or unit specification (SWE.3) |
-| `sw-integration-verification` | 35 | Software component and integration verification measure (SWE.5 — Software Component Verification and Integration Verification) |
-| `sw-req` | 252 | Software requirement (SWE.1) |
-| `sw-verification` | 85 | Software verification measure against SW requirements (SWE.6 — Software Verification) |
-| `sys-verification` | 10 | System verification measure against system requirements (SYS.5 — System Verification) |
-| `system-req` | 37 | System requirement derived from stakeholder needs (SYS.2) |
-| `unit-verification` | 58 | Unit verification measure (SWE.4 — Software Unit Verification) |
-| `documentation` | 0 | Upstream document structure (sections, text blocks) imported from ReqIF. Not requirements — kept for context and traceability completeness. |
-| `sys-integration-verification` | 0 | System integration and integration verification measure (SYS.4 — System Integration and Integration Verification) |
-| `system-arch-component` | 0 | System architectural element (SYS.3) |
-| `verification-execution` | 0 | A verification execution run against a specific version |
-| `verification-verdict` | 0 | Pass/fail verdict for a single verification measure in an execution run |
+The types come from the schemas above (`schemas/` holds common, aspice and gale;
+stpa and safety-case are rivet built-ins). `rivet stats` lists every type in use with its count,
+and `rivet list --type TYPE --format json` lists one type's artifacts.
 
 ## Working with Artifacts
 
