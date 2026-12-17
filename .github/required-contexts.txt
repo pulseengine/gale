@@ -11,8 +11,8 @@ committed objects are not older than their sources
 LLVM LTO build + size comparison
 Binary size comparison
 proofs needed?
-Verus SMT (39 modules)
-Kani BMC (185 harnesses)
+Verus SMT
+Kani BMC (root + ffi)
 Rocq Proofs
 Lean Proofs
 V-closure needed?

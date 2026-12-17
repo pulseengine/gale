@@ -42,11 +42,12 @@
 //!
 //! # Why job names go through a ledger
 //!
-//! "Verus SMT (39 modules)" and "Kani BMC (185 harnesses)" are required
-//! contexts: branch protection matches them by name, so renaming them is an
-//! org-admin change made together with the branch-protection list. Until then
-//! the disagreement is printed on every run and listed, with its reason, in
-//! `verification-figures.toml`; deleting the entry makes the gate fail.
+//! A required context is matched by branch protection by name, so renaming one
+//! is an org-admin change made together with the branch-protection list. Until
+//! then the disagreement is printed on every run and listed, with its reason, in
+//! `verification-figures.toml`; deleting the entry makes the gate fail. The two
+//! first entries ("Verus SMT (39 modules)", "Kani BMC (185 harnesses)") were
+//! removed when the jobs were renamed to "Verus SMT" and "Kani BMC (root + ffi)".
 //!
 //! # What it cannot see
 //!
