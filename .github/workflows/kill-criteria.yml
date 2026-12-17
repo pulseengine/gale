@@ -445,6 +445,26 @@ jobs:
       - name: Every stated figure equals the tree; job-name disagreements are listed with a reason
         run: cargo xtask check verification-figures
 
+  spec-cover:
+    name: "every Kani harness has a cover and every precondition a witness, held to spec-cover.toml (D-20261217-spec-cover)"
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","light"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Self-hosted `light` runners do not promise a preinstalled toolchain.
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
+        with:
+          toolchain: 1.100.0
+
+      # A precondition no input satisfies makes a proof pass without checking
+      # anything. The cover verdicts themselves are read from the Kani logs in
+      # formal-verification.yml and nightly.yml (`--kani-log`).
+      - name: Negative control -- an uncovered harness, a wrong ledger, an UNSATISFIABLE, UNREACHABLE or empty Kani log, a missing witness must be caught
+        run: cargo xtask check spec-cover --self-test
+
+      - name: Uncovered harnesses and unwitnessed preconditions do not exceed spec-cover.toml, and the ledger is not stale
+        run: cargo xtask check spec-cover
+
   silicon-evidence:
     name: "silicon evidence names the bytes it ran, and they are the committed ones (gale#586)"
     # Unguarded on purpose: an object rebuild under drivers/ is what makes
