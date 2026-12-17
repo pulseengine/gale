@@ -106,4 +106,14 @@ pub proof fn lemma_priority_transitive(a: &Priority, b: &Priority, c: &Priority)
 {
 }
 
+/// Spec-cover witness for `lemma_priority_transitive`: three valid priorities
+/// 0 < 1 < 2 satisfy all five `requires` clauses at once, so the lemma is not
+/// vacuous. `cargo xtask check spec-cover` matches witnesses by name only.
+pub proof fn witness_lemma_priority_transitive() {
+    let a = Priority { value: 0 };
+    let b = Priority { value: 1 };
+    let c = Priority { value: 2 };
+    assert(a.inv() && b.inv() && c.inv() && a.value < b.value && b.value < c.value);
+}
+
 } // verus!

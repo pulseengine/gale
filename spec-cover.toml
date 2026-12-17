@@ -1,0 +1,130 @@
+# Proofs whose precondition has no evidence it can hold, accepted for now
+# (owner decision D-20261217-spec-cover, pilot).
+#
+# `cargo xtask check spec-cover` counts, per file:
+#   [kani]  #[kani::proof] / proof_for_contract harnesses whose body has no
+#           `kani::cover!` in code;
+#   [verus] src/*.rs fns with a `requires` other than `true` and no
+#           `proof fn witness_<name>` in the same file;
+#   [rocq]  proofs/*.v theorems with an implication or hypothesis binder and no
+#           `witness_<name>` declaration in the same file;
+#   [lean]  proofs/lean/*.lean theorems likewise.
+#
+# A RATCHET. The gate fails when a file has MORE than its entry (a new proof
+# without a cover or witness), when a file with any is not listed, and when an
+# entry is HIGHER than the file's count (covers or witnesses were added: lower
+# the entry, or delete it at 0). The numbers only go down.
+#
+# A cover or witness shows that ONE input satisfies the precondition. It does
+# not show the spec is the right one. See the gate's "cannot see" list.
+[kani]
+"drivers/adc-thin/src/lib.rs" = 7
+"drivers/can-thin/src/lib.rs" = 7
+"drivers/dac-thin/src/lib.rs" = 7
+"drivers/dma-own/src/lib.rs" = 6
+"drivers/gpio-thin/src/lib.rs" = 4
+"drivers/i2c-thin/src/lib.rs" = 7
+"drivers/i2c-v2-thin/src/lib.rs" = 9
+"drivers/lpspi-thin/src/lib.rs" = 10
+"drivers/lpuart-thin/src/lib.rs" = 10
+"drivers/os-time-math/src/lib.rs" = 5
+"drivers/pwm-thin/src/lib.rs" = 7
+"drivers/sen66-thin/src/lib.rs" = 9
+"drivers/spi-thin/src/lib.rs" = 6
+"drivers/timer-thin/src/lib.rs" = 3
+"drivers/uart-thin/src/lib.rs" = 1
+"drivers/wdg-thin/src/lib.rs" = 7
+"ffi/src/lib.rs" = 258
+"os/gust-verdict/src/lib.rs" = 3
+"plain/src/executor.rs" = 3
+"plain/src/failsafe_io.rs" = 26
+"plain/src/health_monitor.rs" = 9
+"plain/src/mpu_switch.rs" = 9
+"plain/src/partition_switch.rs" = 4
+"src/executor.rs" = 3
+"src/failsafe_io.rs" = 26
+"src/health_monitor.rs" = 9
+"src/mpu_switch.rs" = 9
+"src/partition_switch.rs" = 4
+"tests/kani_equivalence.rs" = 26
+"tests/kani_harnesses.rs" = 61
+
+[verus]
+"src/atomic.rs" = 13
+"src/condvar.rs" = 5
+"src/device_init.rs" = 10
+"src/dynamic.rs" = 13
+"src/event.rs" = 8
+"src/executor.rs" = 20
+"src/fatal.rs" = 6
+"src/fault_decode.rs" = 22
+"src/fifo.rs" = 9
+"src/futex.rs" = 5
+"src/health_monitor.rs" = 20
+"src/heap.rs" = 24
+"src/ipc.rs" = 11
+"src/ipi.rs" = 2
+"src/kheap.rs" = 17
+"src/lifo.rs" = 9
+"src/mbox.rs" = 2
+"src/mem_domain.rs" = 12
+"src/mem_slab.rs" = 13
+"src/mempool.rs" = 16
+"src/mmu.rs" = 7
+"src/mpu.rs" = 2
+"src/mpu_switch.rs" = 10
+"src/msgq.rs" = 22
+"src/mutex.rs" = 8
+"src/net_buf.rs" = 28
+"src/partition_check.rs" = 10
+"src/partition_switch.rs" = 10
+"src/pipe.rs" = 15
+"src/pm.rs" = 6
+"src/poll.rs" = 25
+"src/priority.rs" = 4
+"src/queue.rs" = 10
+"src/ring_buf.rs" = 19
+"src/sched.rs" = 7
+"src/sem.rs" = 10
+"src/smp_state.rs" = 15
+"src/spinlock.rs" = 13
+"src/spinlock_validate.rs" = 3
+"src/stack.rs" = 13
+"src/stack_config.rs" = 16
+"src/systick.rs" = 10
+"src/thread.rs" = 6
+"src/thread_lifecycle.rs" = 21
+"src/timeout.rs" = 21
+"src/timer.rs" = 8
+"src/timeslice.rs" = 11
+"src/usage.rs" = 3
+"src/userspace.rs" = 22
+"src/wait_queue.rs" = 7
+"src/work.rs" = 15
+"src/zms.rs" = 21
+
+[rocq]
+"proofs/condvar_proofs.v" = 7
+"proofs/event_proofs.v" = 6
+"proofs/executor_proofs.v" = 14
+"proofs/mem_slab_proofs.v" = 7
+"proofs/msgq_proofs.v" = 7
+"proofs/mutex_proofs.v" = 8
+"proofs/pipe_proofs.v" = 9
+"proofs/poll_proofs.v" = 9
+"proofs/sched_proofs.v" = 12
+"proofs/sem_proofs.v" = 30
+"proofs/stack_proofs.v" = 9
+"proofs/thread_lifecycle_proofs.v" = 17
+"proofs/timer_proofs.v" = 6
+
+[lean]
+"proofs/lean/Atomic.lean" = 7
+"proofs/lean/MpuRegion.lean" = 13
+"proofs/lean/PartitionSupply.lean" = 22
+"proofs/lean/PriorityCeiling.lean" = 11
+"proofs/lean/PriorityQueue.lean" = 10
+"proofs/lean/RingBuf.lean" = 22
+"proofs/lean/Scheduling.lean" = 7
+"proofs/lean/SysTick.lean" = 14
+

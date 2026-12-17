@@ -73,14 +73,14 @@ pub(crate) fn strip_comments(src: &str) -> String {
 
 /// One function header, as far as this gate needs it.
 #[derive(Debug, PartialEq)]
-struct Header {
-    name: String,
-    params: String,
-    requires: String,
-    is_proof: bool,
-    external_body: bool,
-    ensures: String,
-    empty_body: bool,
+pub(crate) struct Header {
+    pub(crate) name: String,
+    pub(crate) params: String,
+    pub(crate) requires: String,
+    pub(crate) is_proof: bool,
+    pub(crate) external_body: bool,
+    pub(crate) ensures: String,
+    pub(crate) empty_body: bool,
 }
 
 /// Index of the function body's `{`, scanning from `from` (just past the
@@ -150,7 +150,7 @@ pub(crate) fn find_body(b: &[u8], from: usize) -> Option<usize> {
 }
 
 /// Every `fn` header in one file's (comment-stripped) text.
-fn headers(src: &str) -> Vec<Header> {
+pub(crate) fn headers(src: &str) -> Vec<Header> {
     let s = strip_comments(src);
     let b = s.as_bytes();
     let mut out = Vec::new();

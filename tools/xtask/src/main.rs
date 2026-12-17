@@ -36,6 +36,8 @@ fn usage() -> String {
                                         also hold each port's declared level to a matched-pair result file\n  \
            cargo xtask check published-trusted-base (--url URL | --file PATH) --sha SHA [--deadline S] [--interval S]\n  \
                                         the published trusted-base.json is at SHA (retries --url until the deadline)\n  \
+           cargo xtask check spec-cover [--kani-log FILE]...\n  \
+                                        with --kani-log: fail on an UNSATISFIABLE or UNREACHABLE cover in a `cargo kani` log\n  \
            cargo xtask check trust-ledger --base REV\n  \
                                         also hold every row to the ledger at REV (a PR's merge-base)\n  \
            cargo xtask check            list the gates\n  \
@@ -221,6 +223,7 @@ fn main() {
     let mut vs: [Option<PathBuf>; 3] = [None, None, None];
     let mut pr_base: Option<String> = None;
     let mut results: Vec<PathBuf> = Vec::new();
+    let mut kani_logs: Vec<PathBuf> = Vec::new();
     // published-trusted-base: --url / --file, --sha, --deadline, --interval.
     let mut ptb: [Option<String>; 5] = [None, None, None, None, None];
     const PTB_FLAGS: [&str; 5] = ["--url", "--file", "--sha", "--deadline", "--interval"];
@@ -228,6 +231,13 @@ fn main() {
     while let Some(a) = rest.next() {
         match a.as_str() {
             "--self-test" => self_test = true,
+            "--kani-log" => match rest.next() {
+                Some(v) => kani_logs.push(PathBuf::from(v)),
+                None => {
+                    eprintln!("xtask: --kani-log needs a path");
+                    exit(EXIT_USAGE);
+                }
+            },
             "--result" => match rest.next() {
                 Some(v) => results.push(PathBuf::from(v)),
                 None => {
@@ -288,6 +298,10 @@ fn main() {
         }
     }
 
+    if gate_name.is_none() && !kani_logs.is_empty() {
+        eprintln!("xtask: --kani-log needs `check spec-cover` (a log with no gate would list the gates and exit 0)");
+        exit(EXIT_USAGE);
+    }
     let Some(name) = gate_name else {
         print!("{}", usage());
         exit(EXIT_PASS);
@@ -314,6 +328,13 @@ fn main() {
     if pr_base.is_some() && (gate.name != gates::trust_ledger::NAME || self_test) {
         eprintln!("xtask: --base applies to `check trust-ledger` only (not to a self-test)");
         exit(EXIT_USAGE);
+    }
+    if !kani_logs.is_empty() {
+        if gate.name != gates::spec_cover::NAME || self_test {
+            eprintln!("xtask: --kani-log applies to `check spec-cover` only (not to a self-test)");
+            exit(EXIT_USAGE);
+        }
+        gates::spec_cover::set_kani_logs(kani_logs);
     }
     if !results.is_empty() {
         if gate.name != gates::platform_decl::NAME || self_test {

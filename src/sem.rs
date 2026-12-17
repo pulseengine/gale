@@ -529,4 +529,13 @@ pub proof fn lemma_reset_returns_to_clean_state(count: u32, limit: u32)
 {
 }
 
+/// Spec-cover witness for `give_decide`: its `requires` (limit > 0, count <= limit)
+/// holds for count = 0, limit = 1, so a proof under it is not vacuous.
+/// `cargo xtask check spec-cover` matches witnesses by name only.
+pub proof fn witness_give_decide() {
+    let count: u32 = 0;
+    let limit: u32 = 1;
+    assert(limit > 0 && count <= limit);
+}
+
 } // verus!

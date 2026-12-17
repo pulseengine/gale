@@ -299,3 +299,78 @@ artifacts:
     links:
       - type: verifies
         target: REQ-HONESTY-FIGURES-001
+
+  - id: REQ-HONESTY-SPEC-COVER-001
+    type: sw-req
+    title: Every proof carries evidence that its precondition can hold, and the proofs without it can only decrease
+    status: proposed
+    description: >
+      Owner decision D-20261217-spec-cover (pilot). A 2026 study of a
+      formal-spec benchmark judged about half of its specs arguably wrong. One
+      cheap way a spec is wrong is a precondition that no input satisfies: a
+      `kani::assume` or a Verus/Rocq/Lean premise that is false makes every later
+      check pass without checking anything. Kani 0.68.0 exits 0 when a
+      `kani::cover!` is UNSATISFIABLE or UNREACHABLE. SHALL: (1) the number of
+      Kani harnesses (`#[kani::proof]`, `proof_for_contract`) whose body has no
+      `kani::cover!` in code, and the number of Verus (`src/*.rs` fns with a
+      `requires` other than `true`), Rocq (`proofs/*.v` theorems with an
+      implication or hypothesis binder) and Lean (`proofs/lean/*.lean`
+      theorems likewise) preconditions with no `witness_<name>` declaration in
+      the same file, does not exceed, per file, the count in spec-cover.toml;
+      an entry higher than the tree fails too, so the ledger only shrinks; (2)
+      every `cargo kani` run in CI is read by `cargo xtask check spec-cover
+      --kani-log`, which fails on any cover that is not SATISFIED and on a log
+      with no harness result. A cover or witness shows that ONE input satisfies
+      the precondition and reaches the cover; it does not show the spec is the
+      right one. The witness check is by name, not by formula.
+    tags: [honesty, claims, gate, spec-cover]
+    fields:
+      priority: should
+      req-type: constraint
+      verification-criteria: "`cargo xtask check spec-cover --self-test` passes (an uncovered harness, a cover in a comment or string, ledger too high, ledger too low, a missing file entry, an entry for a covered or deleted file, a Kani log with UNSATISFIABLE, with UNREACHABLE, an empty log, a cut-off log, a missing witness are each caught); `cargo xtask check spec-cover` passes on the tree; `--kani-log` is red on a real Kani 0.68.0 log of a planted `kani::assume(x > 5 && x < 3); kani::cover!(true)` harness and green on its satisfiable twin."
+    links:
+      - type: derives-from
+        target: SYSREQ-COV-001
+      - type: related-to
+        target: REQ-HONESTY-KANI-COVERAGE-001
+      - type: related-to
+        target: REQ-HONESTY-FIGURES-001
+
+  - id: VER-HONESTY-SPEC-COVER-001
+    type: sw-verification
+    title: Spec-cover gate self-test with planted uncovered harnesses, wrong ledgers and bad Kani logs, a real planted Kani run, and the gate on the tree
+    status: proposed
+    description: >
+      Oracle: `cargo xtask check spec-cover --self-test` (a planted case for
+      every rule, with Kani log lines copied from a real Kani 0.68.0 run) and
+      `cargo xtask check spec-cover` on the tree. FIRST COUNT, when the gate
+      landed: 555 of 591 Kani harnesses have no `kani::cover!`; 635 of 638
+      Verus preconditions, 141 of 141 Rocq and 106 of 106 Lean preconditions
+      have no witness (three Verus witnesses were written as proof the
+      convention works: sem::give_decide, priority::lemma_priority_transitive,
+      timeout::Timeout::add; NOT RUN locally, Verus is not installed here, the
+      Verus SMT job checks them). Real Kani 0.68.0 run on a planted crate
+      outside the repo: `cargo kani` exits 0 on an UNSATISFIABLE cover, an
+      UNREACHABLE cover and an unsatisfiable `assume`; `--kani-log` on that log
+      exits 1, on the satisfiable twin 0, on an empty log 1. The 38
+      covers in compiled harnesses (9 in the root crate, 29 in dma-own,
+      lpspi-thin, lpuart-thin, spi-thin and wdg-thin) were run locally with
+      Kani 0.68.0 and default bounds: 38 SATISFIED, 0 UNSATISFIABLE, 0
+      UNREACHABLE (the other 11 `kani::cover` mentions are src/ copies cargo
+      does not compile, and comments). The witnesses are root-crate edits,
+      so the input records of mpu-thin-cm3.o and iso-core-fused-cm3.o in
+      binaries.toml were re-taken: mpu-thin rebuilds byte-identical locally;
+      iso-core-fused rebuilds on this macOS host to the same bytes with and
+      without the witnesses (both differ from the committed object at 0x222,
+      a host difference), so object-rebuild in CI is its evidence.
+      NOT SHOWN: that a SATISFIED cover covers the property the harness claims;
+      that a witness states the same predicate as the precondition it is named
+      for; covers in helpers; Rocq/Lean premises inside definitions, Section
+      hypotheses or type classes. CI wiring (the teed Kani logs and the
+      kill-criteria job) is a separate workflow commit.
+    tags: [honesty, claims, gate, spec-cover]
+    fields:
+      method: automated-test
+    links:
+      - type: verifies
+        target: REQ-HONESTY-SPEC-COVER-001
