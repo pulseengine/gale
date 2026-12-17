@@ -707,4 +707,12 @@ pub fn announce_decide(
     Ok((new_tick, fired))
 }
 
+/// Spec-cover witness for `Timeout::add`: an inactive timeout at tick 0 satisfies
+/// its `requires` (old(self).inv(), !old(self).active), so the contract is not
+/// vacuous. `cargo xtask check spec-cover` matches witnesses by name only.
+pub proof fn witness_add() {
+    let t = Timeout { deadline: 0, active: false, current_tick: 0 };
+    assert(t.inv() && !t.active);
+}
+
 } // verus!

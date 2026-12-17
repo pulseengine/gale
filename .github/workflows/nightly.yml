@@ -68,6 +68,11 @@ jobs:
           set -o pipefail
           cargo kani --tests --all-features --default-unwind 16 2>&1 | tee ../kani-reports/ffi.log
 
+      # spec-cover: Kani exits 0 on an UNSATISFIABLE or UNREACHABLE cover; the
+      # teed logs are read here (an empty log fails too).
+      - name: Every kani::cover! is SATISFIED under the extended bounds
+        run: cargo xtask check spec-cover --kani-log kani-reports/main.log --kani-log kani-reports/ffi.log
+
       - name: Upload Kani reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

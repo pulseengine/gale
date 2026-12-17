@@ -96,14 +96,28 @@ jobs:
           cargo install --locked kani-verifier --version 0.68.0
           cargo kani setup
 
+      - name: Kani reports directory
+        run: mkdir -p kani-reports
+
+      # spec-cover (D-20261217-spec-cover): Kani 0.68.0 exits 0 when a
+      # kani::cover! is UNSATISFIABLE or UNREACHABLE, so each run is teed (the
+      # `set -o pipefail` + `| tee` shape kani-coverage allowlists) and the log
+      # is read by `cargo xtask check spec-cover --kani-log` below.
       - name: Run Kani model harnesses (main crate)
-        run: cargo kani --tests
+        run: |
+          set -o pipefail
+          cargo kani --tests 2>&1 | tee kani-reports/main.log
         timeout-minutes: 45
 
       - name: Run Kani FFI harnesses
-        run: cargo kani --tests --all-features
+        run: |
+          set -o pipefail
+          cargo kani --tests --all-features 2>&1 | tee ../kani-reports/ffi.log
         working-directory: ffi
         timeout-minutes: 45
+
+      - name: Every kani::cover! is SATISFIED (none UNSATISFIABLE or UNREACHABLE; an empty log fails)
+        run: cargo xtask check spec-cover --kani-log kani-reports/main.log --kani-log kani-reports/ffi.log
 
   # Found 2026-11-19: the job above and nightly's kani-extended ran `cargo kani`
   # at the root and in ffi/ only, so the harnesses in drivers/* were checked by
@@ -133,92 +147,134 @@ jobs:
           cargo install --locked kani-verifier --version 0.68.0
           cargo kani setup
 
+      - name: Kani reports directory
+        run: mkdir -p kani-reports
+
       - name: Kani drivers/adc-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/adc-thin.log
         working-directory: drivers/adc-thin
         timeout-minutes: 30
 
       - name: Kani drivers/can-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/can-thin.log
         working-directory: drivers/can-thin
         timeout-minutes: 30
 
       - name: Kani drivers/dac-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/dac-thin.log
         working-directory: drivers/dac-thin
         timeout-minutes: 30
 
       - name: Kani drivers/dma-own
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/dma-own.log
         working-directory: drivers/dma-own
         timeout-minutes: 30
 
       - name: Kani drivers/gpio-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/gpio-thin.log
         working-directory: drivers/gpio-thin
         timeout-minutes: 30
 
       - name: Kani drivers/i2c-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/i2c-thin.log
         working-directory: drivers/i2c-thin
         timeout-minutes: 30
 
       - name: Kani drivers/i2c-v2-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/i2c-v2-thin.log
         working-directory: drivers/i2c-v2-thin
         timeout-minutes: 30
 
       - name: Kani drivers/lpspi-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/lpspi-thin.log
         working-directory: drivers/lpspi-thin
         timeout-minutes: 30
 
       - name: Kani drivers/lpuart-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/lpuart-thin.log
         working-directory: drivers/lpuart-thin
         timeout-minutes: 30
 
       - name: Kani drivers/os-time-math
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/os-time-math.log
         working-directory: drivers/os-time-math
         timeout-minutes: 30
 
       - name: Kani drivers/pwm-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/pwm-thin.log
         working-directory: drivers/pwm-thin
         timeout-minutes: 30
 
       - name: Kani drivers/sen66-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/sen66-thin.log
         working-directory: drivers/sen66-thin
         timeout-minutes: 30
 
       - name: Kani drivers/spi-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/spi-thin.log
         working-directory: drivers/spi-thin
         timeout-minutes: 30
 
       - name: Kani drivers/timer-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/timer-thin.log
         working-directory: drivers/timer-thin
         timeout-minutes: 30
 
       - name: Kani drivers/uart-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/uart-thin.log
         working-directory: drivers/uart-thin
         timeout-minutes: 30
 
       - name: Kani drivers/wdg-thin
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/wdg-thin.log
         working-directory: drivers/wdg-thin
         timeout-minutes: 30
 
       # Not a driver: the two-tenant verdict crate (step 4, lane L1). Here
       # because this is the job that runs standalone crates' harnesses.
       - name: Kani os/gust-verdict
-        run: cargo kani
+        run: |
+          set -o pipefail
+          cargo kani 2>&1 | tee ../../kani-reports/gust-verdict.log
         working-directory: os/gust-verdict
         timeout-minutes: 30
+
+      # spec-cover: every crate above tees its log; a cover that is not
+      # SATISFIED, or a log with no harness result, fails here.
+      - name: Every kani::cover! is SATISFIED (none UNSATISFIABLE or UNREACHABLE; an empty log fails)
+        run: cargo xtask check spec-cover --kani-log kani-reports/adc-thin.log --kani-log kani-reports/can-thin.log --kani-log kani-reports/dac-thin.log --kani-log kani-reports/dma-own.log --kani-log kani-reports/gpio-thin.log --kani-log kani-reports/i2c-thin.log --kani-log kani-reports/i2c-v2-thin.log --kani-log kani-reports/lpspi-thin.log --kani-log kani-reports/lpuart-thin.log --kani-log kani-reports/os-time-math.log --kani-log kani-reports/pwm-thin.log --kani-log kani-reports/sen66-thin.log --kani-log kani-reports/spi-thin.log --kani-log kani-reports/timer-thin.log --kani-log kani-reports/uart-thin.log --kani-log kani-reports/wdg-thin.log --kani-log kani-reports/gust-verdict.log
 
   rocq:
     name: Rocq Proofs
