@@ -16,7 +16,7 @@
 #   comment are not gated.
 #
 # Rocq: 13 proof files, 13 bazel test targets in the job below.
-#   74 Admitted in 3 of them, as `cargo xtask check trust-ledger` prints
+#   64 Admitted in 3 of them, as `cargo xtask check trust-ledger` prints
 #   (rocq:Admitted); 164 `Qed.`/`Defined.` terminators in 10 of them, a grep
 #   count (`grep -oE '\b(Qed|Defined)\.' proofs/*.v`, 2026-11-22) that no
 #   gate prints. Neither figure is gated here.

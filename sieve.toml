@@ -117,10 +117,10 @@ never_skip_jobs = [
   "Kani BMC (185 harnesses)",
   "Rocq Proofs",
   "Lean Proofs",
-  # Not a required context (owner's call), but a proof job: it never skips either.
+  # A required context and a proof job: it never skips either.
   "Kani BMC (driver crates)",
-  # Not a required context either (owner's call): the axiom audit reads the
-  # compiled proof objects, so it is a proof job and never skips.
+  # A required context: the axiom audit reads the compiled proof objects, so
+  # it is a proof job and never skips.
   "axiom audit reads the compiled objects (Rocq + Lean)",
 ]
 # Leaf-workflow scoping (sieve REQ-030, REQ-035, REQ-036; docs/ci/sieve.md).

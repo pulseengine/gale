@@ -8,24 +8,37 @@
 |-------|------|---------------|
 | Runtime tests | `cargo test` | Functions produce expected outputs, no panics (~995 tests) |
 | Lint | `cargo clippy` | No common Rust pitfalls (pedantic + safety-critical lints) |
-| Strip gate | `verus-strip gate` | plain/src/ is in sync with src/ for the 43 files on its list; 12 src files (cpu_mask, ipi, ipc, mmu, mpu, net_buf, pm, spinlock_validate, systick, usage, zms, cbprintf) are not on it (gale#509) |
+| Strip gate | `verus-strip gate` | plain/src/ is in sync with src/ for the 51 of 57 src files on its list (plain/BUILD.bazel `strip_gate`); 6 (cbprintf, ipc, mmu, net_buf, pm, usage) are not on it (gale#509) |
 | Zephyr integration | west + QEMU | 36 upstream test suites pass with Gale replacing C code |
 | Multi-arch | Renode | Semaphore tests pass on M4F, M33, R5 hardware emulation |
 | Coverage | cargo-llvm-cov + gcov | Line coverage metrics uploaded to Codecov |
 
 **These are functional tests, not formal proofs.**
 
+## Formal Verification in CI (updated 2026-12-17)
+
+These run on every pull request as required checks in
+`.github/workflows/formal-verification.yml`, and they never skip
+(`sieve.toml` `never_skip_jobs`). The tables above and below this section are
+from the 2026-03-22 assessment; this section replaces its "does not run in CI"
+rows for Verus, Rocq, Lean and Kani.
+
+| Tool | CI job | What It Proves |
+|------|--------|---------------|
+| Verus (Z3) | `Verus SMT` | SMT verification of requires/ensures contracts |
+| Rocq | `Rocq Proofs` | Theorem proofs about abstract invariants; 3 files still contain `Admitted` (trust-ledger counts them) |
+| Lean 4 | `Lean Proofs` | Mathematical scheduling theory proofs |
+| Kani BMC | `Kani BMC (root + ffi)`, `Kani BMC (driver crates)` | Bounded model checking of the harnesses `cargo xtask check kani-coverage` requires CI to run |
+| Axiom audit | `axiom audit reads the compiled objects (Rocq + Lean)` | No new axiom or admitted proof in the compiled Rocq/Lean objects beyond its ledger |
+
+Two of these jobs were named with a figure before gale#586 item 11:
+`Verus SMT (39 modules)` and `Kani BMC (185 harnesses)`. The figures were stale.
+
 ## What Exists But Does NOT Run in CI
 
 | Tool | What It Proves | How to Run | Last Verified |
 |------|---------------|------------|---------------|
-| Verus (Z3) | SMT verification of requires/ensures contracts | `bazel test //:verus_test` | Local only, no CI record |
-| Rocq | Theorem proofs about abstract invariants | `bazel test //proofs:*` | Local only, no CI record |
-| Lean 4 | Mathematical scheduling theory proofs | `bazel test //proofs/lean:*` | Local only, no CI record |
-| Kani BMC | Bounded model checking (185 harnesses) | `bazel test //:kani_test` | Local only, no CI record |
 | Miri | Undefined behavior detection | `bazel test //:miri_test` | Local only, no CI record |
-
-**All formal verification requires Bazel + Nix toolchains.**
 
 ## The Gap
 
