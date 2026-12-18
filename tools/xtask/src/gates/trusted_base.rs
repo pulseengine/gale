@@ -13,7 +13,8 @@
 //!   anonymous URL on every push to main that can change it. Schema 2 (step 4,
 //!   L4b) adds `platforms`: each host port's protection declaration, rendered
 //!   from `ports/host/<port>/platform.toml` (REQ-ARCH-PLATFORM-DECL-001). The
-//!   schema-1 fields are unchanged.
+//!   schema-1 fields are unchanged. Schema 3 adds `unsafe`: the unsafe census
+//!   per area (REQ-HONESTY-UNSAFE-CENSUS-001); the other fields are unchanged.
 //! - The honesty doc carries a block between `trusted-base:begin` and
 //!   `trusted-base:end` markers that `cargo xtask trusted-base --write-doc`
 //!   renders. This gate re-renders it from the source and fails if the doc's
@@ -27,7 +28,9 @@
 //!   function Verus never sees;
 //! - line-initial `Admitted.` / `admit.` in `proofs/*.v` (the same anchor as
 //!   proof-completeness, which owns the ratchet on those);
-//! - `sorry` tokens in `proofs/lean/**/*.lean`.
+//! - `sorry` tokens in `proofs/lean/**/*.lean`;
+//! - the `unsafe` spellings of the shipped crates, from trust-ledger's census
+//!   (tracked files; `unsafe_census` has the classes and the areas).
 //!
 //! This gate does not judge whether the trusted base is the right size; the
 //! vacuous-lemmas and proof-completeness ratchets do that. It only makes the
@@ -35,6 +38,7 @@
 
 use crate::gates::platform_decl::{Decl, Pair};
 use crate::gates::proof_completeness::count_admits;
+use crate::gates::unsafe_census::{self, Area};
 use crate::gates::vacuous_lemmas::strip_comments;
 use crate::verdict::Verdict;
 use std::collections::BTreeMap;
@@ -62,6 +66,8 @@ pub struct Inventory {
     /// not reported as an empty trusted base.
     pub rust_files: usize,
     pub rocq_files: usize,
+    /// The unsafe census per area.
+    pub unsafe_areas: Vec<Area>,
 }
 
 fn total(m: &BTreeMap<String, usize>) -> usize {
@@ -238,6 +244,8 @@ pub fn inventory(repo: &Path) -> Result<Inventory, String> {
             inv.rust_files, inv.rocq_files
         ));
     }
+    // Refuses an area with no file, so this is never an empty census.
+    inv.unsafe_areas = unsafe_census::areas(&crate::gates::trust_ledger::census(repo)?);
     Ok(inv)
 }
 
@@ -247,7 +255,7 @@ fn json_map(m: &BTreeMap<String, usize>) -> String {
 }
 
 /// The `schema` the published document carries.
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 3;
 
 fn jstr(s: &str) -> String {
     format!("\"{}\"", crate::verdict::escape(s))
@@ -312,11 +320,12 @@ pub fn to_json(inv: &Inventory, platforms: &[Decl], commit: &str, generated_utc:
          \"generated_utc\": \"{generated_utc}\",\n  \"scope\": {{ \"rust\": \"src/**/*.rs\", \
          \"rocq\": \"proofs/*.v\", \"lean\": \"proofs/lean/**/*.lean\" }},\n  \
          \"external_body\": {},\n  \"assume_specification\": {},\n  \
-         \"admitted_rocq\": {},\n  \"sorry_lean\": {},\n  \"platforms\": [\n{}\n  ]\n}}\n",
+         \"admitted_rocq\": {},\n  \"sorry_lean\": {},\n  \"unsafe\": {},\n  \"platforms\": [\n{}\n  ]\n}}\n",
         json_map(&inv.external_body),
         json_map(&inv.assume_specification),
         json_map(&inv.admitted_rocq),
         json_map(&inv.sorry_lean),
+        unsafe_census::render_json(&inv.unsafe_areas),
         p.join(",\n"),
     )
 }
@@ -374,6 +383,8 @@ pub fn render_doc_block(inv: &Inventory) -> String {
             s.push_str(&format!("| `{f}` | {n} |\n"));
         }
     }
+    s.push('\n');
+    s.push_str(&unsafe_census::render_doc(&inv.unsafe_areas));
     s.push_str(END);
     s
 }
@@ -460,7 +471,9 @@ pub fn commit(repo: &Path) -> Result<String, String> {
         return Err("git rev-parse HEAD failed".into());
     }
     let sha = String::from_utf8_lossy(&head.stdout).trim().to_string();
-    let dirty = git(&["status", "--porcelain", "--", "src", "proofs"])?;
+    let mut scope = vec!["status", "--porcelain", "--", "src", "proofs"];
+    scope.extend(unsafe_census::AREAS.iter().map(|a| a.1));
+    let dirty = git(&scope)?;
     Ok(if dirty.stdout.is_empty() { sha } else { format!("{sha}-dirty") })
 }
 
@@ -495,16 +508,22 @@ pub fn run(repo: &Path, _t: Option<&str>) -> Verdict {
         Ok(d) => d,
         Err(e) => return Verdict::Refused(format!("cannot read {DOC}: {e}")),
     };
+    let (lib, img, _) = unsafe_census::totals(&inv.unsafe_areas);
     match check_doc(&doc, &inv) {
         Ok(()) => Verdict::Pass(vec![format!(
             "{DOC} states the measured trusted base: {} external_body, {} assume_specification, \
-             {} Admitted (Rocq), {} sorry (Lean), over {} Rust and {} Rocq files.",
+             {} Admitted (Rocq), {} sorry (Lean), over {} Rust and {} Rocq files; \
+             {} unsafe blocks in the library areas and {} in the images, over {} and {} files.",
             total(&inv.external_body),
             total(&inv.assume_specification),
             total(&inv.admitted_rocq),
             total(&inv.sorry_lean),
             inv.rust_files,
-            inv.rocq_files
+            inv.rocq_files,
+            lib.n[0],
+            img.n[0],
+            lib.files,
+            img.files
         )]),
         Err(lines) => Verdict::Fail(lines),
     }
@@ -584,6 +603,8 @@ fn my_assume_specification_helper() {}
     inv.admitted_rocq.insert("proofs/x.v".into(), 2);
     inv.rust_files = 2;
     inv.rocq_files = 1;
+    let area = |name: &str, images, files, block| Area { name: name.into(), images, files, n: [block, 2, 0, 0, 0, 0, 0] };
+    inv.unsafe_areas = vec![area("os/gust/src/bin", true, 3, 40), area("ffi", false, 2, 7)];
     let block = render_doc_block(&inv);
     let good = format!("# Doc\n\nprose\n\n{block}\n\nmore prose\n");
     ck("a doc carrying the rendered block passes", check_doc(&good, &inv).is_ok());
@@ -595,11 +616,25 @@ fn my_assume_specification_helper() {}
     let row = good.replace("| `src/b.rs` | 5 | 0 |", "| `src/b.rs` | 4 | 0 |");
     ck("a hand-edited row fails", row != good && check_doc(&row, &inv).is_err());
 
+    let urow = good.replace("| `ffi` | 2 | 7 |", "| `ffi` | 2 | 6 |");
+    ck("a hand-edited unsafe figure fails", urow != good && check_doc(&urow, &inv).is_err());
+    let mut more = Inventory { rust_files: 2, rocq_files: 1, ..Default::default() };
+    more.external_body = inv.external_body.clone();
+    more.assume_specification = inv.assume_specification.clone();
+    more.admitted_rocq = inv.admitted_rocq.clone();
+    more.unsafe_areas = inv.unsafe_areas.clone();
+    ck("control: an equal inventory passes", check_doc(&good, &more).is_ok());
+    more.unsafe_areas[0].n[0] += 1;
+    ck("a new unsafe block in the source fails an unchanged doc", check_doc(&good, &more).is_err());
+    ck("the doc keeps the images out of the library subtotal",
+        block.contains("| **library subtotal** | **2** | **7** | **2** |") && block.contains("(probe and bench images) | 3 | 40 | 2 |") && block.contains("| **total** | **5** | **47** | **4** |"));
+
     let mut grown = Inventory { rust_files: 2, rocq_files: 1, ..Default::default() };
     grown.external_body = inv.external_body.clone();
     grown.external_body.insert("src/c.rs".into(), 1);
     grown.assume_specification = inv.assume_specification.clone();
     grown.admitted_rocq = inv.admitted_rocq.clone();
+    grown.unsafe_areas = inv.unsafe_areas.clone();
     ck("a new trust unit in the source fails an unchanged doc", check_doc(&good, &grown).is_err());
 
     ck("a doc with no block fails", check_doc("# Doc\n133 external_body\n", &inv).is_err());
@@ -619,12 +654,20 @@ fn my_assume_specification_helper() {}
     let plat = parsed.as_ref().ok().and_then(|d| d.get("platforms")).map(|p| p.arr().to_vec()).unwrap_or_default();
     let prot = plat.first().and_then(|p| p.get("protection"));
     ck(
-        "JSON is schema 2 and parses, with the declaration as platforms[0]",
-        j.contains("\"schema\": 2,")
+        "JSON is schema 3 and parses, with the declaration as platforms[0]",
+        j.contains("\"schema\": 3,")
             && plat.len() == 1
             && plat[0].get("port").and_then(|v| v.str()) == Some("posix")
             && prot.and_then(|p| p.get("level")).and_then(|v| v.str()) == Some("fault-containment")
             && prot.and_then(|p| p.get("assumes")).map(|a| a.arr().len()) == Some(2),
+    );
+    let num = |part: &str, key: &str| {
+        parsed.as_ref().ok().and_then(|d| d.get("unsafe")).and_then(|u| u.get(part)).and_then(|p| p.get(key)).cloned()
+    };
+    use crate::gates::target_reference::Json::Num;
+    ck(
+        "the unsafe census is published with images and library apart",
+        num("library", "block") == Some(Num(7.0)) && num("images", "block") == Some(Num(40.0)) && num("total", "fn") == Some(Num(4.0)),
     );
     let pairs = prot.and_then(|p| p.get("matched_pairs")).map(|a| a.arr().to_vec()).unwrap_or_default();
     ck(

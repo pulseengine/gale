@@ -75,16 +75,34 @@
 //! plus a "raise" in the tree hid a lowered bound). With an admit, every
 //! baseline bound must still be in the tree unchanged.
 //!
+//! A NEW CLASS has no row at the merge-base, so every row of its first count
+//! would read as growth. One `seed <class> +<N> @<merge-base commit> <#issue>
+//! <reason>` row covers the whole class, N being its exact total in the ledger
+//! and the tree. A seed holds only for a class the gate AT the merge-base did
+//! not know: its own source there (`git show <base>:<this file>`) must not name
+//! the class, and its ledger there must hold no row, admit or seed for it. Both
+//! are read from the base commit, so no edit in the pull request can reset a
+//! class that exists, not even one whose rows are all gone. If that source
+//! cannot be read, or does not name the classes its own ledger has rows for,
+//! the seed is refused. A merged seed grants nothing; under a release ceiling a
+//! seed fails (fold it in; a class added after the baseline needs admits).
+//!
+//! The `unsafe:*` classes come from `unsafe_census`, over the shipped areas only
+//! (its `AREAS`).
+//!
 //! What it counts is listed by `CLASSES`; what it cannot see is `CANNOT_SEE`,
 //! printed on every run. It counts spellings, not how much each one narrows.
 
 use crate::gates::lex::{cfg_attr_items, count_token, lean_code, lean_unmodelled, rocq_code, rocq_sentences, rust_code, token_positions};
+use crate::gates::unsafe_census;
 use crate::verdict::Verdict;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 pub const NAME: &str = "trust-ledger";
 pub const LEDGER: &str = "tools/xtask/trust-ledger.ledger";
+/// This file: the merge-base's copy says which classes existed there.
+const GATE_SRC: &str = "tools/xtask/src/gates/trust_ledger.rs";
 
 /// The rule for growth above the ceiling (owner decision on T1, L11 round 4;
 /// round 3's finding 12 had found the old text promising an "owner-approved
@@ -127,6 +145,15 @@ pub const CLASSES: &[(&str, &str, &str)] = &[
     ("lean:native_decide", "lean", "`native_decide`, `decide +native`, and `ofReduceBool` / `ofReduceNat` written out (trust the compiler: axiom `Lean.ofReduceBool`)"),
     ("lean:implemented_by", "lean", "`implemented_by` and `extern` attributes (the compiled code is not the checked definition)"),
     ("lean:unsafe", "lean", "`unsafe` (unsafe declarations are not sent to the kernel)"),
+    // Shipped areas only (unsafe_census::AREAS); one class per construct, so
+    // swapping one for another changes two rows instead of none.
+    ("unsafe:block", "rs", "`unsafe { .. }` blocks"),
+    ("unsafe:fn", "rs", "`unsafe fn` and `unsafe extern \"C\" fn` items (not the fn-pointer types)"),
+    ("unsafe:impl", "rs", "`unsafe impl`"),
+    ("unsafe:trait", "rs", "`unsafe trait`"),
+    ("unsafe:extern-block", "rs", "`extern { .. }` blocks, with or without `unsafe`"),
+    ("unsafe:attr", "rs", "`#[unsafe(..)]` attributes (also inside `cfg_attr`)"),
+    ("unsafe:allow", "rs", "`allow(unsafe_code)` / `expect(unsafe_code)` attributes (also inside `cfg_attr`)"),
 ];
 
 pub const CANNOT_SEE: &[&str] = &[
@@ -144,6 +171,7 @@ pub const CANNOT_SEE: &[&str] = &[
     "Lean `stop`, `example` declarations (they leave no constant, so no compiled-object audit sees them either), `partial` definitions (not replayed through the kernel), and macros that expand to `native_decide`, `unsafe` or `implemented_by`",
     "`-impredicative-set` reaching a target through a variable, an aliased macro name, or a macro called from another .bzl",
     "files that are not tracked by git, and the excluded prefixes",
+    "unsafe: code a macro expands to (`wit_bindgen::generate!`, the `#[entry]` / `#[exception]` macros; a `macro_rules!` body counts once, not per use), `global_asm!`, `unsafe` in dependencies and in C files, `unsafe_code` lowered in a Cargo.toml `[lints]` table, and Rust outside the shipped areas. Unsafe in tests and Kani harnesses inside a shipped file IS counted. A count says nothing about whether a block is sound",
 ];
 
 fn lang_of(path: &str) -> Option<&'static str> {
@@ -312,6 +340,11 @@ pub fn count_file(path: &str, text: &str) -> FileCounts {
             put("verus:axiom_fn", token_positions(&t, "axiom").into_iter().filter(|&i| t[i + "axiom".len()..].starts_with(" fn ")).count(), &mut fc);
             put("verus:assume", bare_calls(&t, "assume"), &mut fc);
             put("verus:admit", bare_calls(&t, "admit"), &mut fc);
+            if matches!(unsafe_census::place(path), unsafe_census::Place::Area(_)) {
+                for (class, n) in unsafe_census::scan(text).counts {
+                    put(class, n, &mut fc);
+                }
+            }
         }
         Some("v") => {
             let t = rocq_code(text);
@@ -464,6 +497,13 @@ pub struct Census {
     /// Files the lexer cannot model (a Lean string with an unescaped `{`: a
     /// possible interpolation), as `path:line`. Any entry REFUSES the run.
     pub unmodelled: Vec<String>,
+    /// `.rs` files read per unsafe_census area.
+    pub unsafe_files: BTreeMap<&'static str, usize>,
+    /// `unsafe fn(..)` types in those files: no class.
+    pub unsafe_fn_pointers: usize,
+    /// `unsafe` the census cannot place: a token no rule covers (`path:line`),
+    /// or a file under no listed area. Any entry REFUSES the run.
+    pub unsafe_unplaced: Vec<String>,
 }
 
 pub fn census_of<'a, I: IntoIterator<Item = (&'a str, &'a str)>>(files: I) -> Census {
@@ -478,6 +518,18 @@ pub fn census_of<'a, I: IntoIterator<Item = (&'a str, &'a str)>>(files: I) -> Ce
         *c.scanned.entry(lang).or_default() += 1;
         if lang == "rs" {
             c.kani_proofs += kani_proofs(text);
+            let s = unsafe_census::scan(text);
+            match unsafe_census::place(path) {
+                unsafe_census::Place::Area(a) => {
+                    *c.unsafe_files.entry(a).or_default() += 1;
+                    c.unsafe_fn_pointers += s.fn_pointers;
+                    c.unsafe_unplaced.extend(s.unplaced.iter().map(|l| format!("{path}:{l}")));
+                }
+                unsafe_census::Place::Unknown if !s.counts.is_empty() || !s.unplaced.is_empty() => {
+                    c.unsafe_unplaced.push(format!("{path} (under no listed area)"))
+                }
+                _ => {}
+            }
         }
         if lang == "lean" {
             if let Some(line) = lean_unmodelled(text) {
@@ -517,6 +569,12 @@ pub fn check_scanned(c: &Census) -> Result<(), String> {
             c.unmodelled.join(", ")
         ));
     }
+    if !c.unsafe_unplaced.is_empty() {
+        return Err(format!(
+            "`unsafe` the census cannot place: {} -- add the syntax or the area to unsafe_census.rs; refusing rather than leave it uncounted",
+            c.unsafe_unplaced.join(", ")
+        ));
+    }
     for lang in ["rs", "v", "lean", "bazel"] {
         if c.scanned.get(lang).copied().unwrap_or(0) == 0 {
             return Err(format!("scanned 0 {lang} files -- an empty scan is not an empty ledger"));
@@ -548,6 +606,7 @@ pub fn census(repo: &Path) -> Result<Census, String> {
     }
     let c = census_of(texts.iter().map(|(p, t)| (p.as_str(), t.as_str())));
     check_scanned(&c)?;
+    unsafe_census::check_areas(&unsafe_census::areas(&c))?;
     Ok(c)
 }
 
@@ -582,12 +641,27 @@ pub struct Admit {
     pub reason: String,
 }
 
+/// A `seed` row: the first count of a class the merge-base gate did not know,
+/// as one exact total (see the module head).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Seed {
+    pub class: String,
+    pub n: usize,
+    pub base: String,
+    pub issue: String,
+    pub reason: String,
+}
+
 #[derive(Debug, PartialEq)]
 pub struct Ledger {
     pub mode: Mode,
     pub baseline: Option<String>,
     pub rows: Vec<Row>,
     pub admits: Vec<Admit>,
+    pub seeds: Vec<Seed>,
+    /// For a ledger read at a merge-base (`pr_base_with`): this gate's source
+    /// there. None means a seed cannot be judged, and is refused.
+    pub gate_src: Option<String>,
     /// For a ledger READ AT a baseline: that commit and the v* tags on it
     /// (set by `ceiling_with`; None for a ledger parsed from text).
     pub at: Option<(String, Vec<String>)>,
@@ -617,22 +691,41 @@ fn parse_admit(ln: usize, line: &str, known: &BTreeSet<&str>) -> Result<Admit, S
     if !known.contains(f[1]) {
         return Err(format!("line {ln}: admit names unknown class '{}'", f[1]));
     }
+    let (n, base) = parse_grant(ln, f[3], f[4], f[5])?;
+    Ok(Admit { class: f[1].into(), path: f[2].into(), n, base, issue: f[5].into(), reason: f[6..].join(" ") })
+}
+
+/// `seed <class> +<N> @<baseline> <issue> <reason ...>`.
+fn parse_seed(ln: usize, line: &str, known: &BTreeSet<&str>) -> Result<Seed, String> {
+    let f: Vec<&str> = line.split_whitespace().collect();
+    if f.len() < 6 {
+        return Err(format!("line {ln}: `seed <class> +<N> @<merge-base commit> <#NNN | owner/repo#NNN> <reason>` -- every field and the reason are required"));
+    }
+    if !known.contains(f[1]) {
+        return Err(format!("line {ln}: seed names unknown class '{}'", f[1]));
+    }
+    let (n, base) = parse_grant(ln, f[2], f[3], f[4])?;
+    Ok(Seed { class: f[1].into(), n, base, issue: f[4].into(), reason: f[5..].join(" ") })
+}
+
+/// The `+N @base #issue` fields an admit and a seed share.
+fn parse_grant(ln: usize, amount: &str, at: &str, issue: &str) -> Result<(usize, String), String> {
     // `+N`, digits only (`++2` and `+-1` are not amounts; Rust's parse accepts a sign).
-    let n: usize = f[3]
+    let n: usize = amount
         .strip_prefix('+')
         .filter(|x| !x.is_empty() && x.chars().all(|c| c.is_ascii_digit()) && !x.starts_with('0'))
         .and_then(|x| x.parse().ok())
-        .ok_or(format!("line {ln}: admit amount '{}' is not +N with N >= 1", f[3]))?;
+        .ok_or(format!("line {ln}: amount '{}' is not +N with N >= 1", amount))?;
     // The baseline the admit was written against (round 5, A1: an admit left in
     // place across a release fold re-admitted growth against the NEW baseline).
-    let base = f[4].strip_prefix('@').filter(|b| {
+    let base = at.strip_prefix('@').filter(|b| {
         (b.len() == 40 && b.chars().all(|c| c.is_ascii_hexdigit())) || release_version(b).is_some()
     });
-    let base = base.ok_or(format!("line {ln}: '{}' is not @<40-hex baseline sha> or @<vMAJOR.MINOR.PATCH tag>", f[4]))?;
-    if !is_issue_ref(f[5]) {
-        return Err(format!("line {ln}: '{}' is not a GitHub issue reference (#NNN or owner/repo#NNN)", f[5]));
+    let base = base.ok_or(format!("line {ln}: '{}' is not @<40-hex baseline sha> or @<vMAJOR.MINOR.PATCH tag>", at))?;
+    if !is_issue_ref(issue) {
+        return Err(format!("line {ln}: '{}' is not a GitHub issue reference (#NNN or owner/repo#NNN)", issue));
     }
-    Ok(Admit { class: f[1].into(), path: f[2].into(), n, base: base.into(), issue: f[5].into(), reason: f[6..].join(" ") })
+    Ok((n, base.to_string()))
 }
 
 fn fmt_bounds(b: &[Option<u64>]) -> String {
@@ -651,6 +744,7 @@ pub fn parse_ledger(text: &str) -> Result<Ledger, String> {
     let mut baseline: Option<Option<String>> = None;
     let mut rows = Vec::new();
     let mut admits: Vec<Admit> = Vec::new();
+    let mut seeds: Vec<Seed> = Vec::new();
     let known: BTreeSet<&str> = CLASSES.iter().map(|c| c.0).collect();
     for (n, raw) in text.lines().enumerate() {
         if raw.split_whitespace().next() == Some("admit") {
@@ -659,6 +753,14 @@ pub fn parse_ledger(text: &str) -> Result<Ledger, String> {
                 return Err(format!("line {}: a second admit row for {} {} -- one row per item, with its whole amount", n + 1, a.class, a.path));
             }
             admits.push(a);
+            continue;
+        }
+        if raw.split_whitespace().next() == Some("seed") {
+            let x = parse_seed(n + 1, raw.trim(), &known)?;
+            if seeds.iter().any(|y| y.class == x.class) {
+                return Err(format!("line {}: a second seed row for {}", n + 1, x.class));
+            }
+            seeds.push(x);
             continue;
         }
         let line = raw.split('#').next().unwrap_or("").trim();
@@ -731,7 +833,7 @@ pub fn parse_ledger(text: &str) -> Result<Ledger, String> {
             return Err(format!("duplicate row {} {}", r.class, r.path));
         }
     }
-    Ok(Ledger { mode, baseline, rows, admits, at: None })
+    Ok(Ledger { mode, baseline, rows, admits, seeds, gate_src: None, at: None })
 }
 
 /// `then` is a sub-multiset of `now`: every baseline bound is still there,
@@ -832,8 +934,21 @@ pub fn compare(ledger: &Ledger, c: &Census, ids: &BTreeSet<String>, baseline: Op
                     fails.push(format!("admit {} {} +{} ({}): no ledger row for that item -- a stale admit", a.class, a.path, a.n, a.issue));
                 }
             }
+            for x in &ledger.seeds {
+                if ledger.rows.iter().any(|r| r.class == x.class) {
+                    notes.push(format!("seed {} +{} @{} ({}): the class's first count (judged on its pull request); grants nothing here", x.class, x.n, x.base, x.issue));
+                } else {
+                    fails.push(format!("seed {} +{} ({}): no ledger row of that class -- a stale seed", x.class, x.n, x.issue));
+                }
+            }
         }
         Some(b) => {
+            for x in &ledger.seeds {
+                fails.push(format!(
+                    "seed {} +{} ({}): there is a release ceiling, and a seed does not raise it -- fold it into the baseline and delete it (a class added after the baseline needs admit rows)",
+                    x.class, x.n, x.issue
+                ));
+            }
             let base: BTreeMap<(String, String), &Row> = b.rows.iter().map(|r| ((r.class.clone(), r.path.clone()), r)).collect();
             for (k, r) in &rec {
                 let now: Figure = (r.count, r.bounds.clone());
@@ -958,6 +1073,40 @@ pub fn compare(ledger: &Ledger, c: &Census, ids: &BTreeSet<String>, baseline: Op
     }
 }
 
+/// Why the `seed` row `x` of `head` does not hold over the merge-base ledger
+/// `base`; empty when it seeds its class.
+fn seed_faults(x: &Seed, head: &Ledger, c: &Census, base: &Ledger, bound: &dyn Fn(&str) -> bool) -> Vec<String> {
+    let mut f = Vec::new();
+    if !bound(&x.base) {
+        f.push(format!("@{} is not a commit in the base branch's history", x.base));
+    }
+    if base.rows.iter().any(|r| r.class == x.class) || base.admits.iter().any(|a| a.class == x.class) {
+        f.push("the ledger at the merge-base already has rows for this class -- it is not new".into());
+    }
+    // Quoted, as CLASSES spells it.
+    let names = |src: &str, class: &str| src.contains(&format!("\"{class}\""));
+    match &base.gate_src {
+        None => f.push(format!("{GATE_SRC} cannot be read at the merge-base, so nothing shows the class is new")),
+        Some(src) => {
+            if names(src, &x.class) {
+                f.push(format!("the gate at the merge-base already knows this class ({GATE_SRC} names it) -- its rows grow by admits"));
+            }
+            if let Some(r) = base.rows.iter().find(|r| !names(src, &r.class)) {
+                f.push(format!("{GATE_SRC} at the merge-base does not name {}, which the ledger there has rows for -- that file is not where its classes were defined", r.class));
+            }
+        }
+    }
+    if let Some(a) = head.admits.iter().find(|a| a.class == x.class) {
+        f.push(format!("an admit for {} as well -- the seed is the whole class", a.path));
+    }
+    let led: usize = head.rows.iter().filter(|r| r.class == x.class).map(|r| r.count).sum();
+    let tree: usize = c.files.values().filter_map(|fc| fc.counts.get(x.class.as_str())).sum();
+    if led != x.n || tree != x.n {
+        f.push(format!("the class totals {led} in the ledger and {tree} in the tree; a seed names the total exactly"));
+    }
+    f
+}
+
 /// The pull-request comparison (`check trust-ledger --base <merge-base>`).
 /// `mode = equality` holds the tree to the ledger, so one change can grow a
 /// row and its code together and pass. On a pull request the gate also holds
@@ -1004,8 +1153,23 @@ pub fn compare_pr(
     let base_adm: BTreeMap<(String, String), &Admit> = base.admits.iter().map(|a| ((a.class.clone(), a.path.clone()), a)).collect();
     let keys: BTreeSet<(String, String)> = now_rows.keys().chain(tree.keys()).chain(head_adm.keys()).cloned().collect();
     let none: Figure = (0, Vec::new());
+    // Classes this change introduces. A seed the merge-base already carries is
+    // spent, whatever it now says.
+    let mut seeded: BTreeSet<&str> = BTreeSet::new();
+    for x in head.seeds.iter().filter(|x| !base.seeds.iter().any(|b| b.class == x.class)) {
+        let f = seed_faults(x, head, c, base, bound);
+        if f.is_empty() {
+            seeded.insert(x.class.as_str());
+            notes.push(format!("seed {} +{} ({}): a class the merge-base gate did not know, {} in total", x.class, x.n, x.issue, x.n));
+        } else {
+            fails.extend(f.into_iter().map(|m| format!("seed {} +{} ({}): {m}", x.class, x.n, x.issue)));
+        }
+    }
     for k in keys {
         let (class, path) = (&k.0, &k.1);
+        if seeded.contains(class.as_str()) {
+            continue;
+        }
         // The reference: the merge-base row, or the release ceiling's row when
         // that is larger -- growth back up to the ceiling needs no admit here
         // (`compare` holds the ceiling, and its admits keep their @baseline
@@ -1356,7 +1520,9 @@ pub fn pr_base_with(g: GitQuery, rev: &str) -> Result<(String, Ledger), String> 
     if !ok {
         return Err(format!("{LEDGER} does not exist at the merge-base {sha} -- nothing to compare against, refusing to call it no growth"));
     }
-    let l = parse_ledger(&text).map_err(|e| format!("the ledger at the merge-base {sha}: {e}"))?;
+    let mut l = parse_ledger(&text).map_err(|e| format!("the ledger at the merge-base {sha}: {e}"))?;
+    let (ok, src) = g(&["show", &format!("{sha}:{GATE_SRC}")])?;
+    l.gate_src = ok.then_some(src);
     Ok((sha.clone(), follow_renames(g, &sha, l)?))
 }
 
@@ -1392,6 +1558,19 @@ fn summary(c: &Census) -> Vec<String> {
     for (class, _, what) in CLASSES {
         let files: Vec<usize> = c.files.values().filter_map(|f| f.counts.get(class).copied()).collect();
         v.push(format!("  {class:<28} {:>4} in {:>2} file(s)   {what}", files.iter().sum::<usize>(), files.len()));
+    }
+    let areas = unsafe_census::areas(c);
+    let (lib, img, all) = unsafe_census::totals(&areas);
+    v.push(format!(
+        "unsafe classes per area (order: {}); {} `unsafe fn(..)` pointer type(s) are in no class:",
+        unsafe_census::COLUMNS.iter().map(|x| x.1).collect::<Vec<_>>().join(", "),
+        c.unsafe_fn_pointers
+    ));
+    for a in areas.iter().chain([&lib, &img, &all]) {
+        v.push(format!("  {:<18} {:>3} file(s)   {:?}", a.name, a.files, a.n));
+    }
+    for (p, why) in unsafe_census::NOT_COUNTED {
+        v.push(format!("  {p:<18} not counted: {why}"));
     }
     v.push("cannot see (a count of spellings, not of assumptions):".into());
     for s in CANNOT_SEE {
@@ -1538,11 +1717,11 @@ pub fn cmd(repo: &Path, args: &[String]) -> i32 {
         })
         .map(|l| format!("{l}\n"))
         .collect();
-    // `admit` rows are kept verbatim: --write regenerates counts, never admits.
+    // `admit` and `seed` rows are kept verbatim: --write regenerates counts only.
     let admits: String = old_text
         .lines()
         .skip(header.lines().count())
-        .filter(|l| l.split_whitespace().next() == Some("admit"))
+        .filter(|l| matches!(l.split_whitespace().next(), Some("admit" | "seed")))
         .map(|l| format!("{l}\n"))
         .collect();
     let new = format!("{header}{admits}{}", render_rows(&c, old.as_ref(), &id));
@@ -1555,6 +1734,7 @@ pub fn cmd(repo: &Path, args: &[String]) -> i32 {
 }
 
 // rivet: verifies VER-HONESTY-LEDGER-GATE-001
+// rivet: verifies REQ-HONESTY-UNSAFE-CENSUS-001
 /// The planted inputs of the plan, plus the ways the gate itself could be wrong:
 /// a miscount, a missing spelling, the mode switch ignored, an unknown ID.
 pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
@@ -1867,6 +2047,103 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
         compare_pr(&lowered_pr, &tree(&format!("{}#[kani::proof]\n#[kani::unwind(9)]\nfn h3() {{}}\n", base_rs.replace("unwind(8)", "unwind(3)")), base_v), &eq, None, &inb).is_err());
     ck("PLANTED PR: a lowered bound with no count change (8 -> 3) fails without an admit",
         pr(&grown_eq("", &base_rs.replace("unwind(8)", "unwind(3)")), &base_rs.replace("unwind(8)", "unwind(3)")).is_err());
+    // -- a new class: the `seed` row ------------------------------------------
+    // The merge-base: no unsafe rows, and a gate source that names the classes
+    // it had (with and without rows) but no unsafe class.
+    let names = |cs: &[&str]| cs.iter().map(|c| format!("    (\"{c}\", \"rs\", \"..\"),\n")).collect::<String>();
+    let old_src = names(&["kani::assume", "kani::unwind", "rocq:Admitted", "lean:sorry"]);
+    let utree = |ffi: &str, rs: &str, lean: &str| {
+        census_of([
+            ("a/src/lib.rs", rs),
+            ("ffi/src/lib.rs", ffi),
+            ("ports/p/src/lib.rs", "fn p() { unsafe { q() } }"),
+            ("proofs/p.v", base_v),
+            ("proofs/L.lean", lean),
+            ("proofs/BUILD.bazel", "x = 1\n"),
+        ])
+    };
+    let no_sorry = "theorem x : True := trivial\n";
+    let ublocks = "fn a() { unsafe { b() } unsafe { c() } }\n";
+    let ut = utree(ublocks, base_rs, no_sorry);
+    let led = |grants: &str, t: &Census, src: Option<&str>| {
+        let mut l = parse_ledger(&format!("mode = equality\nbaseline = none\n{grants}{}", render_rows(t, None, "VER-X-001"))).expect("parses");
+        l.gate_src = src.map(str::to_string);
+        l
+    };
+    let ubase = led("", &tree(base_rs, base_v), Some(&old_src));
+    let seed3 = format!("seed unsafe:block +3 @{sha} #467 first count\n");
+    let upr = |grants: &str, t: &Census, b: &Ledger| compare_pr(&led(grants, t, None), t, b, None, &inb);
+    let says = |r: Result<Vec<String>, Vec<String>>, what: &str| r.is_err_and(|f| f.iter().any(|x| x.contains(what)));
+    ck("SEED a new class over two files passes with one seed row naming its total (3)", upr(&seed3, &ut, &ubase).is_ok());
+    ck("SEED ... and passes the push-side equality check (the seed is a note)", compare(&led(&seed3, &ut, None), &ut, &ids, None).is_ok());
+    ck("PLANTED SEED the same change without the seed fails", upr("", &ut, &ubase).is_err());
+    for n in [2, 4] {
+        ck(&format!("PLANTED SEED a total that is off by one (+{n} for 3) fails"),
+            says(upr(&seed3.replace("+3", &format!("+{n}")), &ut, &ubase), "names the total exactly"));
+    }
+    let hidden = utree(&format!("{ublocks}fn d() {{ unsafe {{ e() }} }}\n"), base_rs, no_sorry);
+    ck("PLANTED SEED a tree above the ledger and the seed (4 against 3) fails",
+        says(compare_pr(&led(&seed3, &ut, None), &hidden, &ubase, None, &inb), "names the total exactly"));
+    let both = utree(ublocks, &added, no_sorry);
+    ck("PLANTED SEED a seed covers its own class only: kani::assume 2 -> 3 beside it fails", says(upr(&seed3, &both, &ubase), "kani::assume a/src/lib.rs"));
+    ck("PLANTED SEED an @ outside the base branch's history fails",
+        says(upr(&seed3.replace(sha, &"e".repeat(40)), &ut, &ubase), "base branch's history"));
+    ck("PLANTED SEED an admit beside the seed of its class fails",
+        says(upr(&format!("{seed3}admit unsafe:block ffi/src/lib.rs +2 @{sha} #467 twice\n"), &ut, &ubase), "the seed is the whole class"));
+    // The reset hole: a later change seeding a class that exists.
+    let new_src = format!("{old_src}{}", names(&["unsafe:block"]));
+    let merged_base = led(&seed3, &ut, Some(&new_src));
+    let seed4 = seed3.replace("+3", "+4");
+    ck("PLANTED SEED RESET the next change re-seeds the class (3 -> 4, seed row edited) fails", says(upr(&seed4, &hidden, &merged_base), "ffi/src/lib.rs"));
+    ck("PLANTED SEED RESET ... also when the seed had been deleted from the base ledger first",
+        says(upr(&seed4, &hidden, &led("", &ut, Some(&new_src))), "already knows this class"));
+    let gone = led("", &tree(base_rs, base_v), Some(&new_src));
+    ck("PLANTED SEED RESET a class whose base rows are all gone is still known (only the gate source says so) and fails",
+        says(upr(&seed3, &ut, &gone), "already knows this class"));
+    ck("PLANTED SEED RESET base rows alone refuse it (a base source that names no unsafe class)",
+        says(upr(&seed4, &hidden, &led("", &ut, Some(&old_src))), "already has rows"));
+    let sorry = utree(ublocks, base_rs, "theorem x : False := sorry\n");
+    ck("PLANTED SEED RESET an old class with no rows (lean:sorry 0 -> 1) cannot be seeded",
+        says(upr(&format!("{seed3}seed lean:sorry +1 @{sha} #467 r\n"), &sorry, &ubase), "seed lean:sorry +1 (#467): the gate at the merge-base already knows"));
+    ck("PLANTED SEED RESET a base whose gate source cannot be read fails", says(upr(&seed3, &ut, &led("", &tree(base_rs, base_v), None)), "cannot be read"));
+    ck("PLANTED SEED RESET a base source that does not name its own ledger's classes (the table moved) fails",
+        says(upr(&seed3, &ut, &led("", &tree(base_rs, base_v), Some("mod classes;"))), "not where its classes were defined"));
+    ck("SEED control: a merged seed with no growth passes, and growth takes an admit", upr(&seed3, &ut, &merged_base).is_ok()
+        && upr(&format!("{seed3}admit unsafe:block ffi/src/lib.rs +1 @{sha} #467 one more\n"), &hidden, &merged_base).is_ok());
+    ck("PLANTED SEED under a release ceiling a seed fails (it does not raise it)",
+        says(compare(&led(&seed3, &ut, None), &ut, &ids, Some(&eq_at)), "a seed does not raise it"));
+    ck("PLANTED SEED a seed of a class with no row is stale",
+        says(compare(&parse_ledger(&format!("{eq_text}{seed3}")).expect("parses"), &c0, &ids, None), "a stale seed"));
+    for (what, bad) in [
+        ("a second seed for one class", format!("{seed3}{seed3}")),
+        ("an unknown class", seed3.replace("unsafe:block", "unsafe:blocks")),
+        ("a zero total", seed3.replace("+3", "+0")),
+        ("no reason", format!("seed unsafe:block +3 @{sha} #467\n")),
+        ("no issue", seed3.replace("#467", "467")),
+        ("no base commit", seed3.replace(&format!("@{sha}"), "@main")),
+    ] {
+        ck(&format!("PLANTED SEED {what} is rejected"), parse_ledger(&format!("{eq_text}{bad}")).is_err());
+    }
+    // The ratchet itself, on the new class.
+    let ueq = led("", &ut, None);
+    ck("PLANTED an added `unsafe { }` fails (equality), and so does an unrecorded removal",
+        compare(&ueq, &ut, &ids, None).is_ok()
+            && compare(&ueq, &hidden, &ids, None).is_err()
+            && compare(&ueq, &utree("", base_rs, no_sorry), &ids, None).is_err());
+    let swapped = utree("fn a() { unsafe { b() } }\nunsafe impl Send for S {}\n", base_rs, no_sorry);
+    ck("PLANTED a block swapped for an `unsafe impl` (the same number of `unsafe`) fails", compare(&ueq, &swapped, &ids, None).is_err());
+    ck("STABLE an `unsafe` in a comment or a string passes",
+        compare(&ueq, &utree(&format!("// unsafe {{ }}\nconst S: &str = \"unsafe {{ }}\";\n{ublocks}"), base_rs, no_sorry), &ids, None).is_ok());
+    let ucount = |p: &str| count_file(p, ublocks).counts.get("unsafe:block").copied().unwrap_or(0);
+    ck("scope: the same block counts in plain/src and not in src/ (the Verus twin)", ucount("plain/src/a.rs") == 2 && ucount("src/a.rs") == 0);
+    let elsewhere = |p: &str, t: &str| check_scanned(&census_of([(p, t), ("proofs/p.v", base_v), ("proofs/L.lean", no_sorry), ("proofs/BUILD.bazel", "")]));
+    ck("PLANTED REFUSE an unsafe block under a directory no area lists", elsewhere("kernel/src/lib.rs", ublocks).is_err_and(|e| e.contains("kernel/src/lib.rs")));
+    ck("PLANTED REFUSE an `unsafe` token no rule places", elsewhere("ffi/src/lib.rs", "fn f() {}\nunsafe static X: u8 = 0;\n").is_err_and(|e| e.contains("ffi/src/lib.rs:2")));
+    ck("control: a file without unsafe under an unlisted directory is fine", elsewhere("kernel/src/lib.rs", "fn f() {}").is_ok());
+    ck("CLASSES lists every unsafe_census class", unsafe_census::COLUMNS.iter().all(|(u, _, _)| CLASSES.iter().any(|(k, _, _)| k == u)));
+    for (what, got) in unsafe_census::self_check() {
+        ck(&what, got);
+    }
     // The merge-base is resolved and checked before any comparison.
     let eq_git = eq_text.clone();
     let mb = "9".repeat(40);
@@ -1884,6 +2161,17 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
         }
     };
     ck("PR: a merge-base that resolves, is an ancestor and has the ledger is read", pr_base_with(&mb_git(true, true), "good").is_ok_and(|(s, l)| s == mb && l.rows == eq.rows));
+    ck("SEED the merge-base's gate source is read with its ledger, and None when it is not there", {
+        let with = |has_src: bool| {
+            let inner = mb_git(true, true);
+            move |args: &[&str]| match args {
+                ["show", spec] if spec.ends_with(GATE_SRC) => Ok((has_src, "src at base".to_string())),
+                _ => inner(args),
+            }
+        };
+        pr_base_with(&with(true), "good").is_ok_and(|(_, l)| l.gate_src.as_deref() == Some("src at base"))
+            && pr_base_with(&with(false), "good").is_ok_and(|(_, l)| l.gate_src.is_none())
+    });
     ck("PLANTED PR: a --base that is not a commit is refused", pr_base_with(&mb_git(true, true), "nope").is_err());
     ck("PLANTED PR: a --base that is not an ancestor of HEAD is refused", pr_base_with(&mb_git(false, true), "good").is_err());
     ck("PLANTED PR: a merge-base without the ledger is refused (never 'no growth')", pr_base_with(&mb_git(true, false), "good").is_err());
