@@ -390,8 +390,9 @@ artifacts:
       scope is plain/src, ffi, drivers, os, ports, crates and targets; src/ is
       left out because it is the Verus twin of plain/src, which cargo compiles; a
       file outside every listed directory that spells `unsafe` refuses the run, and
-      so does an `include!` or `#[path]` in a counted file whose target is no
-      tracked .rs file or spells `unsafe` outside the listed directories;
+      so does an `include!`, `#[path]` or Cargo.toml path in a counted package that
+      the gate cannot resolve or that reaches `unsafe` outside the listed
+      directories;
       (3) the classes obey the ledger's existing rules: equality with the tree,
       and on a pull request growth only through an `admit` row; (4) a class new
       to the gate enters through one `seed` row naming its exact total, refused

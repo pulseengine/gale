@@ -222,7 +222,9 @@ pub enum Target {
     Beside(String),
     /// `concat!(env!("CARGO_MANIFEST_DIR"), "..")`: relative to its package.
     Package(String),
-    /// Any other spelling (`OUT_DIR`, a macro variable, an escape).
+    /// Any other spelling (`OUT_DIR`, a macro variable, an escape), a `#[path]`
+    /// inside a block (an inline module shifts its base directory), and any use
+    /// of the name `include` other than `include!` (`use core::include as i`).
     Unresolved,
 }
 
@@ -264,7 +266,9 @@ pub fn includes(text: &str) -> Vec<(usize, Target)> {
     let mut out = Vec::new();
     for i in 0..t.len() {
         let line = t[i].1;
-        if id(i, "include") && p(i + 1, '!') {
+        if id(i, "include") && !p(i + 1, '!') {
+            out.push((line, Target::Unresolved));
+        } else if id(i, "include") {
             let arg = i + 3;
             let beside = lit(arg).filter(|(_, j)| t.get(comma(*j)).is_some_and(|x| matches!(x.0, Tok::P(')' | ']' | '}'))));
             let package = || {
@@ -277,8 +281,9 @@ pub fn includes(text: &str) -> Vec<(usize, Target)> {
                 Some((s, _)) => Target::Beside(s),
                 None => package().map_or(Target::Unresolved, Target::Package),
             }));
-        } else if id(i, "path") && p(i + 1, '=') && !p(i + 2, '=') && i > 0 && (p(i - 1, '[') || p(i - 1, ',')) && in_attribute(&t, i) {
-            out.push((line, lit(i + 2).map_or(Target::Unresolved, |(s, _)| Target::Beside(s))));
+        } else if id(i, "path") && p(i + 1, '=') && in_attribute(&t, i) {
+            let top = (0..i).filter(|&k| p(k, '{')).count() == (0..i).filter(|&k| p(k, '}')).count();
+            out.push((line, lit(i + 2).filter(|_| top).map_or(Target::Unresolved, |(s, _)| Target::Beside(s))));
         }
     }
     out
@@ -301,46 +306,134 @@ fn in_attribute(t: &[(Tok, usize, usize)], i: usize) -> bool {
     false
 }
 
-/// The `include!`s and `#[path]`s through which a counted file reaches code the
-/// census does not count: a target it cannot resolve to a tracked .rs file, or
-/// one outside every area that spells `unsafe` (or declares a module, whose
-/// file this does not follow). A clean target outside is followed in turn. Any
-/// entry REFUSES the run. `files` is every tracked file the gate reads, with
-/// the Cargo.toml files (they say where a package starts).
+fn dir(p: &str) -> String {
+    p.rsplit_once('/').map_or(String::new(), |x| x.0.to_string())
+}
+
+/// The file an `include!` / `#[path]` in `from` names; None when not resolved.
+fn resolve(files: &BTreeMap<&str, &str>, from: &str, target: &Target) -> Option<String> {
+    match target {
+        Target::Beside(s) if !s.starts_with('/') => join(&dir(from), s),
+        Target::Package(s) => {
+            let mut d = dir(from);
+            while !d.is_empty() && !files.contains_key(format!("{d}/Cargo.toml").as_str()) {
+                d = dir(&d);
+            }
+            join(&d, s.strip_prefix('/')?)
+        }
+        _ => None,
+    }
+}
+
+/// The paths a Cargo.toml names, with their lines: `build` and the `path` of a
+/// `[lib]` or `[[bin]]` (a file, true), and any other `path` (a dependency's
+/// directory, false). `None` is a value this cannot read. Test, bench and
+/// example targets are skipped: they ship nothing.
+fn manifest_paths(text: &str) -> Vec<(usize, bool, Option<String>)> {
+    let mut out = Vec::new();
+    let mut section = String::new();
+    for (n, line) in text.lines().enumerate() {
+        // Keys and punctuation as they are, a string as its contents behind `"`.
+        let (mut t, c, mut i) = (Vec::<String>::new(), line.chars().collect::<Vec<_>>(), 0);
+        while i < c.len() && c[i] != '#' {
+            let s = i;
+            if c[i] == '"' || c[i] == '\'' {
+                i += 1;
+                while i < c.len() && c[i] != c[s] {
+                    i += 1;
+                }
+                t.push(format!("\"{}", c[s + 1..i].iter().collect::<String>()));
+                i += 1;
+            } else if c[i].is_alphanumeric() || c[i] == '_' || c[i] == '-' {
+                while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_' || c[i] == '-') {
+                    i += 1;
+                }
+                t.push(c[s..i].iter().collect());
+            } else {
+                if !c[i].is_whitespace() {
+                    t.push(c[i].to_string());
+                }
+                i += 1;
+            }
+        }
+        let key = |k: usize| t.get(k).map_or("", |s| s.trim_start_matches('"'));
+        if key(0) == "[" && !t.iter().any(|x| x == "=") {
+            section = t.iter().map(|x| x.trim_start_matches('"')).filter(|x| *x != "[" && *x != "]").collect();
+            continue;
+        }
+        if ["test", "bench", "example"].contains(&section.as_str()) {
+            continue;
+        }
+        for k in (0..t.len()).filter(|&k| key(k + 1) == "=") {
+            // `lib.path = ..`, `lib = { path = .. }`, or `path = ..` under `[lib]`.
+            let owner = if k == 0 { section.as_str() } else { key(0) };
+            let build = key(k) == "build" && owner == "package";
+            if key(k) == "path" || build {
+                if build && ["true", "false"].contains(&key(k + 2)) {
+                    continue;
+                }
+                let value = t.get(k + 2).and_then(|v| v.strip_prefix('"')).filter(|v| !v.is_empty() && !v.contains('\\') && !v.starts_with('/'));
+                out.push((n + 1, build || ["lib", "bin"].contains(&owner), value.map(String::from)));
+            }
+        }
+    }
+    out
+}
+
+/// Every way found in which a counted file or package compiles code the census
+/// does not count: an `include!`, a `#[path]`, or a path in a Cargo.toml whose
+/// target is no tracked .rs file, or lies outside every area and spells
+/// `unsafe`, declares a module file, or (a dependency) is a whole package.
+/// Clean files outside are followed in turn. Any entry REFUSES the run. `files`
+/// is every tracked file the gate reads, with the Cargo.toml files.
 pub fn escapes(files: &BTreeMap<&str, &str>) -> Vec<String> {
+    let counted = |p: &str| matches!(place(p), Place::Area(_));
     let mut out = Vec::new();
     let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    let mut todo: Vec<String> =
-        files.keys().filter(|p| p.ends_with(".rs") && matches!(place(p), Place::Area(_))).map(|p| p.to_string()).collect();
-    while let Some(from) = todo.pop() {
-        let dir = |p: &str| p.rsplit_once('/').map_or(String::new(), |x| x.0.to_string());
-        for (line, target) in includes(files[from.as_str()]) {
-            let to = match &target {
-                Target::Beside(s) if !s.starts_with('/') => join(&dir(&from), s),
-                Target::Package(s) => {
-                    let mut d = dir(&from);
-                    while !d.is_empty() && !files.contains_key(format!("{d}/Cargo.toml").as_str()) {
-                        d = dir(&d);
-                    }
-                    s.strip_prefix('/').and_then(|s| join(&d, s))
-                }
-                _ => None,
-            };
-            let Some(to) = to.filter(|t| t.ends_with(".rs") && files.contains_key(t.as_str())) else {
-                out.push(format!("{from}:{line} (names no tracked .rs file the census can find)"));
-                continue;
-            };
-            if matches!(place(&to), Place::Area(_)) || !seen.insert(to.clone()) {
-                continue;
+    let mut todo: Vec<String> = files.keys().filter(|p| p.ends_with(".rs") && counted(p)).map(|p| p.to_string()).collect();
+    // (from, line, the file named)
+    let mut edges: Vec<(String, usize, Option<String>)> = Vec::new();
+    for (m, text) in files.iter().filter(|(p, _)| **p == "Cargo.toml" || (p.ends_with("/Cargo.toml") && counted(p))) {
+        for (line, file, value) in manifest_paths(text) {
+            let to = value.and_then(|v| join(&dir(m), &v));
+            if file {
+                edges.push((m.to_string(), line, to));
+            } else if !to.as_ref().is_some_and(|d| d.is_empty() || counted(&format!("{d}/"))) {
+                out.push(format!("{m}:{line} (depends on a package in no counted area: {})", to.unwrap_or("a path it cannot read".into())));
             }
-            let s = scan(files[to.as_str()]);
-            let t = tokens(&rust_code(files[to.as_str()]));
-            let module = t.windows(3).any(|w| matches!(w, [(Tok::Id(m), _), (Tok::Id(_), _), (Tok::P(';'), _)] if m == "mod"));
-            if !s.counts.is_empty() || !s.unplaced.is_empty() || s.fn_pointers > 0 || module {
-                out.push(format!("{from}:{line} (compiles {to}, which is in no counted area and {})", if module { "declares a module" } else { "spells `unsafe`" }));
-            }
-            todo.push(to);
         }
+    }
+    loop {
+        let Some((from, line, to)) = edges.pop() else {
+            let Some(from) = todo.pop() else { break };
+            for (line, target) in includes(files[from.as_str()]) {
+                edges.push((from.clone(), line, resolve(files, &from, &target)));
+            }
+            continue;
+        };
+        let Some(to) = to.filter(|t| t.ends_with(".rs") && files.contains_key(t.as_str())) else {
+            out.push(format!("{from}:{line} (names no tracked .rs file the census can find)"));
+            continue;
+        };
+        let text = files[to.as_str()];
+        // CARGO_MANIFEST_DIR is the package being compiled, not the one `to` is in.
+        if from.ends_with(".rs") && includes(text).iter().any(|(_, t)| matches!(t, Target::Package(_))) {
+            out.push(format!("{from}:{line} (compiles {to}, which includes through CARGO_MANIFEST_DIR)"));
+        }
+        if counted(&to) || !seen.insert(to.clone()) {
+            continue;
+        }
+        let s = scan(text);
+        let t = tokens(&rust_code(text));
+        // Anything but `mod name {` may name a file: `mod x;`, `mod r#x;`, `mod $m;`.
+        let module = (0..t.len()).any(|i| {
+            matches!(&t[i].0, Tok::Id(m) if m == "mod")
+                && !matches!((t.get(i + 1), t.get(i + 2)), (Some((Tok::Id(_), _)), Some((Tok::P('{'), _))))
+        });
+        if !s.counts.is_empty() || !s.unplaced.is_empty() || s.fn_pointers > 0 || module {
+            out.push(format!("{from}:{line} (compiles {to}, which is in no counted area and {})", if module { "declares a module" } else { "spells `unsafe`" }));
+        }
+        todo.push(to);
     }
     out.sort();
     out
@@ -545,11 +638,45 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
     }
     ck("PLANTED include: one reached through a clean file outside is refused", esc(pkg, "include!(\"u.rs\");").len() == 1);
     ck("PLANTED include: an outside file that declares a module is refused", esc(pkg, "mod u;").len() == 1);
+    for (what, bench) in [("mod r#u;", "mod r#u;"), ("mod $m;", "macro_rules! m { ($m:ident) => { mod $m; } }"), ("one inside an inline module", "mod a { mod u; }")] {
+        ck(&format!("PLANTED include: an outside file with {what} is refused"), esc(pkg, bench).len() == 1);
+    }
+    ck("include: an outside file with an inline module passes", esc(pkg, "mod a { fn f() {} }").is_empty());
+    ck("PLANTED include: an outside file that includes through CARGO_MANIFEST_DIR is refused (its package is not the compiled one)",
+        esc(pkg, "include!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/src/b.rs\"));").iter().any(|e| e.contains("through CARGO_MANIFEST_DIR")));
+    let man = |path: &str, toml: &str, bench: &str| {
+        escapes(&BTreeMap::from([(path, toml), ("drivers/a/src/lib.rs", ""), ("benches/t.rs", bench), ("benches/Cargo.toml", "[lib]\npath = \"gone.rs\"")])).len()
+    };
+    for (what, toml) in [
+        ("[lib] path", "[lib]\npath = \"../../benches/t.rs\""),
+        ("lib = { path }", "lib = { path = \"../../benches/t.rs\" }"),
+        ("lib.path", "lib.path = '../../benches/t.rs'"),
+        ("a quoted key", "[ \"lib\" ] # why\n\"path\" = \"../../benches/t.rs\""),
+        ("[[bin]] path", "[[bin]]\nname = \"x\"\npath = \"../../benches/t.rs\""),
+        ("build", "[package]\nbuild = \"../../benches/t.rs\""),
+    ] {
+        ck(&format!("manifest: {what} of a clean outside file passes"), man("drivers/a/Cargo.toml", toml, clean) == 0);
+        ck(&format!("PLANTED manifest: {what} of an outside file with unsafe is refused"), man("drivers/a/Cargo.toml", toml, dirty) == 1);
+    }
+    for (what, toml) in [
+        ("a dependency outside the areas", "[dependencies]\nx = { path = \"../../benches\" }"),
+        ("one in its own table", "[target.'cfg(unix)'.dependencies.x]\npath = \"../../benches\""),
+        ("a path with an escape", "[lib]\npath = \"..\\u002f..\\u002fbenches/t.rs\""),
+        ("an empty path (a multi-line string reads as one)", "[dependencies]\nx = { path = \"\"\"../../benches\"\"\" }"),
+        ("a target that is not tracked", "[lib]\npath = \"gone.rs\""),
+    ] {
+        ck(&format!("PLANTED manifest: {what} is refused"), man("drivers/a/Cargo.toml", toml, clean) == 1);
+    }
+    ck("manifest: dependencies on the root package and on a counted area, `build = false`, a bench target and a comment pass",
+        man("drivers/a/Cargo.toml", "# path = \"../../benches\"\n[package]\nbuild = false\n[dependencies]\ng = { path = \"../..\" }\nh = { path = \"../../ffi\" }\n[[bench]]\npath = \"../../benches/t.rs\"", dirty) == 0);
+    ck("PLANTED manifest: the root package is checked too", man("Cargo.toml", "[lib]\npath = \"benches/t.rs\"", dirty) == 1);
     ck("include: a file in a counted area passes, it has its own rows", esc("include!(\"b.rs\");", clean).is_empty());
     for (what, inc) in [
         ("a file that is not .rs", "include!(\"../../../benches/t.inc\");"),
         ("a file that is not tracked", "include!(\"gone.rs\");"),
         ("OUT_DIR", "include!(concat!(env!(\"OUT_DIR\"), \"/x.rs\"));"),
+        ("#[path] inside an inline module", "mod a { #[path = \"../../../benches/t.rs\"] mod t; }"),
+        ("include under another name", "use core::include as inc; inc!(\"../../../benches/t.rs\");"),
         ("a macro variable", "macro_rules! m { ($p:literal) => { include!($p); } }"),
         ("a path with an escape", "include!(\"b\\x2ers\");"),
         ("an absolute path", "include!(\"/benches/t.rs\");"),

@@ -171,7 +171,7 @@ pub const CANNOT_SEE: &[&str] = &[
     "Lean `stop`, `example` declarations (they leave no constant, so no compiled-object audit sees them either), `partial` definitions (not replayed through the kernel), and macros that expand to `native_decide`, `unsafe` or `implemented_by`",
     "`-impredicative-set` reaching a target through a variable, an aliased macro name, or a macro called from another .bzl",
     "files that are not tracked by git, and the excluded prefixes",
-    "unsafe: code a macro expands to (`wit_bindgen::generate!`, the `#[entry]` / `#[exception]` macros; a `macro_rules!` body counts once, not per use), `global_asm!`, `unsafe` in dependencies and in C files, `unsafe_code` lowered in a Cargo.toml `[lints]` table, and Rust outside the shipped areas. Unsafe in tests and Kani harnesses inside a shipped file IS counted. A count says nothing about whether a block is sound",
+    "unsafe: a file that a counted one compiles by a route other than its location, `include!`, `#[path]` or a Cargo.toml path (an `include!` a dependency's macro expands to, a compiler flag, a Cargo config); code a macro expands to (`wit_bindgen::generate!`, the `#[entry]` / `#[exception]` macros; a `macro_rules!` body counts once, not per use), `global_asm!`, `unsafe` in dependencies and in C files, `unsafe_code` lowered in a Cargo.toml `[lints]` table, and Rust outside the shipped areas. Unsafe in tests and Kani harnesses inside a shipped file IS counted. A count says nothing about whether a block is sound",
 ];
 
 fn lang_of(path: &str) -> Option<&'static str> {
@@ -504,8 +504,8 @@ pub struct Census {
     /// `unsafe` the census cannot place: a token no rule covers (`path:line`),
     /// or a file under no listed area. Any entry REFUSES the run.
     pub unsafe_unplaced: Vec<String>,
-    /// `include!` / `#[path]` through which a counted file reaches code outside
-    /// the count (`unsafe_census::escapes`). Any entry REFUSES the run.
+    /// `include!`s, `#[path]`s and Cargo.toml paths that reach code outside the
+    /// count (`unsafe_census::escapes`). Any entry REFUSES the run.
     pub unsafe_escapes: Vec<String>,
 }
 
