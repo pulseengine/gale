@@ -18,17 +18,22 @@
 //!     cargo xtask check published-trusted-base --file PATH --sha SHA   (one attempt, no fetch)
 //!     cargo xtask check published-trusted-base --self-test
 //!
-//! Exit 0: the published document is schema 2 for pulseengine/gale at SHA, and
-//!         its `platforms` are this checkout's port declarations.
+//! Exit 0: the published document is schema 3 for pulseengine/gale at SHA, and
+//!         its `platforms` and `unsafe` are this checkout's port declarations
+//!         and unsafe census.
 //! Exit 1: it is not, or could not be fetched, by the deadline.
 //! Exit 2: usage error. Exit 3: curl could not be started, or this checkout's
-//!         declarations do not read.
+//!         declarations or sources do not read.
+//!
+//! Schema 3 (REQ-HONESTY-UNSAFE-CENSUS-001) adds `unsafe`, which must equal
+//! what `cargo xtask trusted-base` renders from this checkout; missing or
+//! different, it FAILS.
 //!
 //! Schema 2 (step 4, L4b; REQ-ARCH-PLATFORM-DECL-001) publishes each host
 //! port's protection declaration as `platforms[]`. Beyond the schema-1 checks,
 //! the gate reads `ports/host/*/platform.toml` from the checkout (the deployed
 //! commit, in pages.yml) and FAILS on:
-//! - a schema-1 document (`schema is 1, expected 2`), or no `platforms` array;
+//! - a document of an older schema (`schema is 2, expected 3`), or no `platforms` array;
 //! - a platform with no matched-pair record (`protection.matched_pairs`
 //!   missing or empty), including a port declaring level `none`: the plan
 //!   measures `none` by its off-arm too;
@@ -50,11 +55,12 @@
 //!   curl, and a host without curl is REFUSED (exit 3) instead of retried.
 //!
 //! The oracle runs `check_doc` in the Python's mode (schema 1, no platform
-//! checks), which the schema-2 gate extends and does not replace.
+//! checks), which the gate extends and does not replace.
 
 use crate::gates::platform_decl::{load_decls, Decl};
 use crate::gates::target_reference::{parse_json, Json};
 use crate::gates::trusted_base::render_platform;
+use crate::gates::unsafe_census::{areas, render_json, Area};
 use crate::verdict::Verdict;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -163,14 +169,15 @@ fn eq_num(v: Option<&Json>, n: f64) -> bool {
 }
 
 /// The reasons the document does not describe `expected_sha` at the expected
-/// schema, with `platforms` equal to `decls`. Empty when it does.
-pub fn check(text: &str, expected_sha: &str, decls: &[Decl]) -> Vec<String> {
-    check_doc(text, expected_sha, EXPECTED_SCHEMA, Some(decls))
+/// schema, with `platforms` equal to `decls` and `unsafe` to the rendering
+/// `census`. Empty when it does.
+pub fn check(text: &str, expected_sha: &str, decls: &[Decl], census: &str) -> Vec<String> {
+    check_doc(text, expected_sha, EXPECTED_SCHEMA, Some((decls, census)))
 }
 
-/// `schema` and, when `decls` is given, the platform checks. With schema 1 and
-/// no declarations this is the Python's `check()`, which the oracle holds it to.
-pub fn check_doc(text: &str, expected_sha: &str, schema_want: u32, decls: Option<&[Decl]>) -> Vec<String> {
+/// `schema` and, when `checkout` is given, the platform and unsafe checks. With
+/// schema 1 and no checkout this is the Python's `check()`, which the oracle holds it to.
+pub fn check_doc(text: &str, expected_sha: &str, schema_want: u32, checkout: Option<(&[Decl], &str)>) -> Vec<String> {
     let doc = match parse_json(text) {
         Ok(d) => d,
         Err(e) => return vec![format!("not JSON: {e}")],
@@ -199,8 +206,14 @@ pub fn check_doc(text: &str, expected_sha: &str, schema_want: u32, decls: Option
     if !matches!(lookup(&doc, "generated_utc"), Some(Json::Str(_))) {
         errs.push("generated_utc missing".into());
     }
-    if let Some(decls) = decls {
+    if let Some((decls, census)) = checkout {
         errs.extend(check_platforms(lookup(&doc, "platforms"), decls));
+        match (lookup(&doc, "unsafe"), parse_json(census)) {
+            (None, _) => errs.push("unsafe is missing: schema 3 publishes the unsafe census".into()),
+            (Some(got), Ok(want)) if *got == want => {}
+            (Some(_), Ok(_)) => errs.push("unsafe differs from this checkout's census (as `cargo xtask trusted-base` renders it)".into()),
+            (Some(_), Err(e)) => errs.push(format!("this checkout's unsafe census is not JSON: {e}")),
+        }
     }
     errs
 }
@@ -208,7 +221,7 @@ pub fn check_doc(text: &str, expected_sha: &str, schema_want: u32, decls: Option
 /// `platforms[]` against the checkout's declarations.
 fn check_platforms(platforms: Option<&Json>, decls: &[Decl]) -> Vec<String> {
     let Some(Json::Arr(published)) = platforms else {
-        return vec!["platforms is missing or not an array: schema 2 publishes each host port's declaration".into()];
+        return vec!["platforms is missing or not an array: each host port's declaration is published there".into()];
     };
     let mut errs = Vec::new();
     let mut seen: Vec<String> = Vec::new();
@@ -328,12 +341,16 @@ pub fn run(repo: &Path, module: Option<&str>) -> Verdict {
         Ok(d) => d,
         Err(e) => return Verdict::Refused(format!("this checkout's declarations: {e}")),
     };
+    let census = match crate::gates::trust_ledger::census(repo) {
+        Ok(c) => render_json(&areas(&c)),
+        Err(e) => return Verdict::Refused(format!("this checkout's unsafe census: {e}")),
+    };
     if let Some(f) = &o.file {
         let text = match std::fs::read(f) {
             Ok(b) => String::from_utf8_lossy(&b).into_owned(),
             Err(e) => return Verdict::Refused(format!("cannot read {}: {e}", f.display())),
         };
-        let errs = check(&text, &o.sha, &decls);
+        let errs = check(&text, &o.sha, &decls, &census);
         return if errs.is_empty() {
             Verdict::Pass(vec![format!("{} is at {}", f.display(), o.sha)])
         } else {
@@ -348,7 +365,7 @@ pub fn run(repo: &Path, module: Option<&str>) -> Verdict {
             Err(Ok(e)) => Fetched::Failed(e),
             Err(Err(e)) => Fetched::CannotRun(e),
         },
-        &|t| check(t, &o.sha, &decls),
+        &|t| check(t, &o.sha, &decls, &census),
         &o.sha,
         o.deadline as f64,
         o.interval as f64,
@@ -365,8 +382,13 @@ pub fn run(repo: &Path, module: Option<&str>) -> Verdict {
     }
 }
 
+fn self_test_census() -> String {
+    let a = |name: &str, images, files, block| Area { name: name.into(), images, files, n: [block, 0, 0, 0, 0, 0, 0] };
+    render_json(&[a("os/gust/src/bin", true, 3, 40), a("ffi", false, 2, 7)])
+}
+
 /// The self-test's documents, shaped as the Python's `with_(**kw)`, at schema
-/// 2 with `platforms` holding `decl`.
+/// 3 with `platforms` holding `decl` and `unsafe` the self-test census.
 fn doc_with(sha: &str, decl: &Decl, edits: &[(&str, Option<&str>)]) -> String {
     let mut fields: Vec<(String, String)> = vec![
         ("schema".into(), format!("{EXPECTED_SCHEMA}")),
@@ -374,6 +396,7 @@ fn doc_with(sha: &str, decl: &Decl, edits: &[(&str, Option<&str>)]) -> String {
         ("commit".into(), format!("\"{sha}\"")),
         ("generated_utc".into(), "\"2026-11-18T00:00:00Z\"".into()),
         ("platforms".into(), format!("[{}]", render_platform(decl))),
+        ("unsafe".into(), self_test_census()),
     ];
     for (k, v) in edits {
         match v {
@@ -396,8 +419,8 @@ fn platforms_edited(decl: &Decl, from: &str, to: &str) -> String {
 
 // rivet: verifies VER-HONESTY-TCB-001
 // rivet: verifies REQ-ARCH-PLATFORM-DECL-001
-/// The Python's self-test, case for case (its "schema 2" plant is now the
-/// control, and a schema-1 document is the plant), then the schema-2 plants.
+/// The Python's self-test, case for case (its other-schema plant is now an
+/// older schema), then the platform and unsafe plants.
 pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     let sha = "a".repeat(40);
     let decl = match crate::gates::platform_decl::read_decl("posix", crate::gates::trusted_base::SELF_TEST_DECL) {
@@ -418,13 +441,18 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     let level_auth = platforms_edited(&decl, "\"level\": \"fault-containment\"", "\"level\": \"authority-containment\"");
     let mech = platforms_edited(&decl, "\"mechanism\": \"mprotect", "\"mechanism\": \"seccomp");
     let evidence = platforms_edited(&decl, "\"evidence\": \"run-in-ci\"", "\"evidence\": \"pending\"");
+    let census = self_test_census();
+    let moved = census.replacen("\"images\": { \"files\": 3, \"block\": 40", "\"images\": { \"files\": 3, \"block\": 39", 1);
     // (name, document, should pass, a reason that must be among the errors)
     let cases: Vec<(&str, String, bool, &str)> = vec![
         ("control: the deployed SHA", good.clone(), true, ""),
         ("planted: another commit's SHA", doc_with(&sha, &decl, &[("commit", Some(&b40))]), false, "deployed SHA is"),
         ("planted: short SHA prefix", doc_with(&sha, &decl, &[("commit", Some(&short))]), false, "not a 40-hex SHA"),
         ("planted: commit missing", doc_with(&sha, &decl, &[("commit", None)]), false, "commit None"),
-        ("planted: schema 1", doc_with(&sha, &decl, &[("schema", Some("1"))]), false, "schema is 1, expected 2"),
+        ("planted: schema 1", doc_with(&sha, &decl, &[("schema", Some("1"))]), false, "schema is 1, expected 3"),
+        ("planted: schema 2", doc_with(&sha, &decl, &[("schema", Some("2"))]), false, "schema is 2, expected 3"),
+        ("planted: unsafe missing (a schema-2 body)", doc_with(&sha, &decl, &[("unsafe", None)]), false, "unsafe is missing"),
+        ("planted: one unsafe figure edited", doc_with(&sha, &decl, &[("unsafe", Some(&moved))]), false, "unsafe differs from this checkout's census"),
         ("planted: another repo", doc_with(&sha, &decl, &[("repo", Some("\"pulseengine/other\""))]), false, "repo is"),
         ("planted: generated_utc missing", doc_with(&sha, &decl, &[("generated_utc", None)]), false, "generated_utc missing"),
         ("planted: an HTML 404 page", "<html>404</html>".into(), false, "not JSON"),
@@ -442,7 +470,7 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     let mut lines = Vec::new();
     let mut failed = 0;
     for (name, text, want_ok, why) in &cases {
-        let errs = check(text, &sha, decls);
+        let errs = check(text, &sha, decls, &census);
         let ok = errs.is_empty();
         let right = ok == *want_ok && (ok || errs.iter().any(|e| e.contains(why)));
         failed += usize::from(!right);
@@ -459,16 +487,16 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     n += 1;
     let live = load_decls(repo, None).and_then(|d| {
         let inv = crate::gates::trusted_base::inventory(repo)?;
-        Ok((crate::gates::trusted_base::to_json(&inv, &d, &sha, "2026-12-01T00:00:00Z"), d))
+        Ok((crate::gates::trusted_base::to_json(&inv, &d, &sha, "2026-12-01T00:00:00Z"), d, render_json(&inv.unsafe_areas)))
     });
-    let ok = matches!(&live, Ok((j, d)) if check(j, &sha, d).is_empty());
+    let ok = matches!(&live, Ok((j, d, u)) if check(j, &sha, d, u).is_empty());
     failed += usize::from(!ok);
     lines.push(format!(
         "{:5} control: this checkout's rendered document: {}",
         if ok { "ok" } else { "WRONG" },
         match &live {
-            Ok((j, d)) => {
-                let e = check(j, &sha, d);
+            Ok((j, d, u)) => {
+                let e = check(j, &sha, d, u);
                 if e.is_empty() { "passes".to_string() } else { format!("caught ({})", e.join("; ")) }
             }
             Err(e) => format!("not rendered ({e})"),
@@ -477,7 +505,7 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
 
     // The retry: a stale copy that turns current passes; one that never does
     // fails at the deadline instead of passing.
-    let judge = |t: &str| check(t, &sha, decls);
+    let judge = |t: &str| check(t, &sha, decls, &census);
     let stale = doc_with(&sha, &decl, &[("commit", Some(&b40))]);
     let clock = std::cell::Cell::new(0.0f64);
     let mut seq = vec![stale.clone(), good.clone()].into_iter();

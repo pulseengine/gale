@@ -374,3 +374,72 @@ artifacts:
     links:
       - type: verifies
         target: REQ-HONESTY-SPEC-COVER-001
+
+  - id: REQ-HONESTY-UNSAFE-CENSUS-001
+    type: sw-req
+    title: Every unsafe spelling in the shipped Rust is counted per file, can grow only by a recorded admit, and is published per area
+    status: proposed
+    description: >
+      Until 2026-12-18 no gate counted `unsafe`, so the trusted-base figures were
+      silent about the code the compiler does not check. SHALL: (1) the
+      trust ledger counts, in code only (not comments, strings or raw strings)
+      and per tracked .rs file, seven classes: unsafe blocks, `unsafe fn` items,
+      `unsafe impl`, `unsafe trait`, `extern` blocks, `#[unsafe(..)]` attributes
+      and `allow(unsafe_code)`; every `unsafe` token falls in exactly one class,
+      or is a function-pointer type (counted apart), or REFUSES the run; (2) the
+      scope is plain/src, ffi, drivers, os, ports, crates and targets; src/ is
+      left out because it is the Verus twin of plain/src, which cargo compiles; a
+      file outside every listed directory that spells `unsafe` refuses the run, and
+      so does an `include!`, `#[path]` or Cargo.toml path in a counted package that
+      the gate cannot resolve or that reaches `unsafe` outside the listed
+      directories;
+      (3) the classes obey the ledger's existing rules: equality with the tree,
+      and on a pull request growth only through an `admit` row; (4) a class new
+      to the gate enters through one `seed` row naming its exact total, refused
+      when the gate source or the ledger at the merge-base already has the class;
+      (5) the totals per class and area are published as `unsafe` in
+      trusted-base.json (schema 3) and in the honesty doc, with os/gust/src/bin
+      (probe and bench images) apart from the rest. CANNOT SEE: unsafe that a
+      macro expands to (`wit_bindgen::generate!`, the entry and exception
+      macros), `global_asm!`, dependencies, C files, an `include!` that a macro expands to,
+      `unsafe_code` lowered in a Cargo.toml `[lints]` table. A count says nothing about whether a block is
+      sound. KILL CRITERION: if after one release the ratchet has fired only on
+      os/gust/src/bin images or on the driver allocator boilerplate (the
+      `GlobalAlloc` stubs), narrow it to the library crates or drop it.
+    tags: [honesty, tcb, unsafe, ledger, gate]
+    fields:
+      priority: should
+      req-type: constraint
+      verification-criteria: "`cargo xtask check trust-ledger --self-test` passes (each construct placed in its one class, fn-pointer types, comments and strings, an unplaceable token, an unlisted directory, an include of `unsafe` from outside the listed directories, an added block, an unrecorded removal, a block swapped for an `unsafe impl`, a missing or off-by-one seed, and every attempt to seed a class that exists are planted); `cargo xtask check trust-ledger` and `cargo xtask check trusted-base` pass on the tree; `cargo xtask check published-trusted-base --self-test` catches a document with no `unsafe` member and one with an edited figure."
+    links:
+      - type: derives-from
+        target: SYSREQ-COV-001
+      - type: related-to
+        target: REQ-HONESTY-LEDGER-001
+      - type: related-to
+        target: REQ-HONESTY-TCB-001
+
+  - id: VER-HONESTY-UNSAFE-CENSUS-001
+    type: sw-verification
+    title: The trust-ledger, trusted-base and published-trusted-base self-tests with planted unsafe, and the gates on the tree
+    status: proposed
+    description: >
+      Oracle: `cargo xtask check trust-ledger --self-test` (a planted input per
+      scanner rule, per scope rule and per seed rule, among them seven attempts to
+      reset an existing class through a seed), `cargo xtask check trusted-base
+      --self-test` (a hand-edited unsafe figure, a new block under an unchanged
+      doc) and `cargo xtask check published-trusted-base --self-test`, then the
+      first two gates on the tree. FIRST COUNT: at 1f4177fd, over 182 tracked .rs files: 636 unsafe blocks
+      (156 in 129 library files, 480 in the 53 of os/gust/src/bin), 97 unsafe fns,
+      37 unsafe impls, 0 unsafe traits, 50 extern blocks, 230 `#[unsafe(..)]`
+      attributes, 11 `allow(unsafe_code)`; 217 ledger rows.
+      NOT SHOWN: soundness of any block; what the requirement lists as unseen;
+      whether an admit or the seed was reviewed. The scanner reads tokens, not
+      Rust's grammar. Under a release ceiling a seed is refused, so a class added
+      after the baseline needs one admit per file.
+    tags: [honesty, tcb, unsafe, ledger, gate]
+    fields:
+      method: automated-test
+    links:
+      - type: verifies
+        target: REQ-HONESTY-UNSAFE-CENSUS-001

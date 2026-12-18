@@ -52,6 +52,18 @@
 # grants nothing on push and is listed; the commit that sets the baseline
 # deletes them with the fold. The `mode` and `baseline` lines are not involved.
 #
+# Seeds: `seed <class> +<N> @<merge-base commit> <#issue> <reason>` -- the first
+# count of a class the gate at the merge-base did not know, as one exact total
+# instead of an admit per file. The gate reads its own source and ledger AT the
+# merge-base: a class either of them names cannot be seeded, so an existing
+# class cannot be reset. A merged seed grants nothing; the commit that sets the
+# baseline deletes it with the admits.
+#
+# unsafe:* rows (2026-12-18, REQ-HONESTY-UNSAFE-CENSUS-001) count spellings in
+# the shipped areas only: plain/src, ffi, drivers, os, ports, crates, targets.
+# src/ is the Verus twin of plain/src and has no unsafe rows; the gate prints
+# the per-area totals, os/gust/src/bin (probe and bench images) apart.
+#
 # Rows: `<class> <path> <count> <ARTIFACT-ID>`; kani::unwind rows carry the
 # sorted bounds before the ID, so a lowered bound is a change.
 # Regenerate: `cargo xtask trust-ledger --write --id <ARTIFACT-ID>` (rows whose
@@ -70,6 +82,12 @@
 mode = equality
 baseline = none
 
+seed unsafe:block +636 @1f4177fd561d5a7dc4fa92364ef5c44e0e361227 #467 first unsafe census of the shipped crates (REQ-HONESTY-UNSAFE-CENSUS-001)
+seed unsafe:fn +97 @1f4177fd561d5a7dc4fa92364ef5c44e0e361227 #467 first unsafe census of the shipped crates (REQ-HONESTY-UNSAFE-CENSUS-001)
+seed unsafe:impl +37 @1f4177fd561d5a7dc4fa92364ef5c44e0e361227 #467 first unsafe census of the shipped crates (REQ-HONESTY-UNSAFE-CENSUS-001)
+seed unsafe:extern-block +50 @1f4177fd561d5a7dc4fa92364ef5c44e0e361227 #467 first unsafe census of the shipped crates (REQ-HONESTY-UNSAFE-CENSUS-001)
+seed unsafe:attr +230 @1f4177fd561d5a7dc4fa92364ef5c44e0e361227 #467 first unsafe census of the shipped crates (REQ-HONESTY-UNSAFE-CENSUS-001)
+seed unsafe:allow +11 @1f4177fd561d5a7dc4fa92364ef5c44e0e361227 #467 first unsafe census of the shipped crates (REQ-HONESTY-UNSAFE-CENSUS-001)
 admit kani::assume plain/src/partition_check.rs +4 @2181a288d52d9d662d25692b95de3b3058148470 #574 new partition checker: harness table sizes bounded (channels<=1, devices<=2, schedule<=3) and P4's unpriv field held to its valid domain; owner-approved 2026-12-09
 admit kani::assume src/partition_check.rs +4 @2181a288d52d9d662d25692b95de3b3058148470 #574 Verus twin of plain/src/partition_check.rs, same 4 assumes; owner-approved 2026-12-09
 admit kani::unwind plain/src/partition_check.rs +8 @2181a288d52d9d662d25692b95de3b3058148470 #574 new partition checker: 8 harnesses, unwind 9/33/33/49x5 cover the bounded table sizes; owner-approved 2026-12-09
@@ -141,3 +159,220 @@ rocq:Admitted proofs/thread_lifecycle_proofs.v 29 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set bzl/private/verus_to_rocq.bzl 1 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set plain/BUILD.bazel 11 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set proofs/BUILD.bazel 11 VER-HONESTY-LEDGER-GATE-001
+unsafe:block drivers/adc-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block drivers/can-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block drivers/dac-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block drivers/exec-provider/src/lib.rs 8 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block drivers/i2c-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block drivers/mpu-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block drivers/pwm-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block drivers/switch-thin/src/lib.rs 6 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ffi/src/coarse.rs 8 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ffi/src/lib.rs 71 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/browser/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/esp32c3/src/main.rs 4 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gale_decider_diff.rs 8 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_adc.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_adc_probe.rs 15 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_adc_silicon.rs 8 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_breadth.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_breadth_probe.rs 17 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_can.rs 19 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_can_probe.rs 20 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_codegen_bench.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_control.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_dac.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_dac_probe.rs 35 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_dma.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_dma_probe.rs 10 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_estimator_part.rs 11 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_exec_probe.rs 10 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_f100_failsafe.rs 24 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_floor_bench.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_fused.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_gpio.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_i2c.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_i2c_probe.rs 24 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_iso.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_iso_contain_ctl.rs 11 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_iso_contain_probe.rs 16 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_iso_fault_probe.rs 9 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_iso_probe.rs 4 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_iso_unpriv_probe.rs 10 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_os_probe.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_os_tl_probe.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_os_ts_probe.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_osfused_probe.rs 5 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_priv_region_probe.rs 9 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_pwm.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_pwm_probe.rs 19 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_spi.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_spi_probe.rs 13 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_stack.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_switch_probe.rs 21 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_switch_renode.rs 19 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_timer.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_two_tenant.rs 23 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_uart.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_wcet_evt.rs 21 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_wdg.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_wdg_probe.rs 29 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_wdg_silicon.rs 8 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/mpu_spike.rs 9 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/mpu_spike_renode.rs 10 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/silicon_bench.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block plain/src/executor.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block plain/src/mpu_switch.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block plain/src/partition_switch.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ports/arch/armv7m/mpu/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ports/arch/armv7m/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ports/host/baremetal/src/console.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ports/host/posix/src/arena.rs 6 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ports/host/posix/src/fault.rs 11 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ports/host/posix/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ports/host/posix/src/protect.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ports/host/posix/src/report.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ports/host/posix/src/time.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block ports/host/posix/tests/posix.rs 13 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/adc-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/app-time/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/app-timer/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/app-tl/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/app-ts/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/can-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/dac-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/dma-own/src/lib.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/exec-provider/src/lib.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/gpio-comp/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/gpio-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/hm-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/i2c-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/i2c-v2-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/log-provider/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/lpspi-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/lpuart-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/mcdc/ctx-stub/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/mcdc/regs-stub/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/mpu-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/pwm-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/sen66-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/spawn-provider/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/spi-comp/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/spi-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/switch-thin/src/lib.rs 5 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/time-provider/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/timer-comp/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/timer-provider/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/timer-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/uart-comp/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/uart-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn drivers/wdg-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/fixtures/meld-domains/consumer/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/fixtures/meld-domains/middle/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/fixtures/meld-domains/provider/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/bench.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/gust_estimator_part.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/gust_iso_contain_ctl.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/gust_iso_contain_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/gust_iso_fault_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/gust_iso_unpriv_probe.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/gust_switch_probe.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/gust_switch_renode.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/gust_two_tenant.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/mpu_spike.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/mpu_spike_renode.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/main.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/adc-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/app-time/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/app-timer/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/app-tl/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/app-ts/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/can-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/dac-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/exec-provider/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/gpio-comp/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/gpio-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/hm-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/i2c-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/i2c-v2-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/log-provider/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/lpspi-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/lpuart-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/mcdc/ctx-stub/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/mcdc/regs-stub/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/mpu-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/pwm-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/sen66-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/spawn-provider/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/spi-comp/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/spi-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/switch-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/time-provider/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/timer-comp/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/timer-provider/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/timer-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/uart-comp/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/uart-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/wdg-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl os/gust/fixtures/meld-domains/consumer/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl os/gust/fixtures/meld-domains/middle/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl os/gust/fixtures/meld-domains/provider/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl os/gust/src/bin/bench.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl os/gust/src/main.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block drivers/dma-own/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/esp32c3/src/main.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gale_decider_diff.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_adc.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_adc_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_adc_silicon.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_breadth.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_breadth_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_can.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_can_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_codegen_bench.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_control.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_dac.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_dac_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_dma.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_dma_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_exec_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_f100_failsafe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_floor_bench.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_fused.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_gpio.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_i2c.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_i2c_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_iso.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_iso_contain_ctl.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_iso_contain_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_iso_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_os_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_os_tl_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_os_ts_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_osfused_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_priv_region_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_pwm.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_pwm_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_spi.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_spi_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_stack.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_timer.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_two_tenant.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_uart.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_wcet_evt.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_wdg.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_wdg_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/gust_wdg_silicon.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block os/gust/src/bin/silicon_bench.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block plain/src/executor.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block plain/src/mpu_switch.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:extern-block plain/src/partition_switch.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:attr ffi/src/coarse.rs 8 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:attr ffi/src/lib.rs 215 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:attr os/gust/src/bin/gust_priv_region_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:attr os/gust/src/bin/gust_two_tenant.rs 5 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:attr ports/host/posix/src/protect.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:allow drivers/switch-thin/src/lib.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:allow plain/src/executor.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:allow plain/src/mpu_switch.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:allow plain/src/partition_switch.rs 4 VER-HONESTY-UNSAFE-CENSUS-001
