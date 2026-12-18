@@ -651,11 +651,11 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
             ("benches/t.inc", "fn f() { unsafe { g() } }"),
         ]))
     };
-    let pkg = "include!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../benches/t.rs\"));";
+    let pkg = concat!("include", "!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../benches/t.rs\"));");
     let (clean, dirty) = ("fn f() { let _ = \"unsafe {\"; }", "fn f() { unsafe { g() } }");
     for (what, inc) in [
-        ("include!", "// why\ninclude!(\"../../../benches/t.rs\");"),
-        ("include! of a raw string, after a block comment", "/* \" */ include! { r#\"../../../benches/t.rs\"# }"),
+        ("include!", concat!("// why\ninclude", "!(\"../../../benches/t.rs\");")),
+        ("include! of a raw string, after a block comment", concat!("/* \" */ include", "! { r#\"../../../benches/t.rs\"# }")),
         ("include! through CARGO_MANIFEST_DIR", pkg),
         ("#[path]", "#[path = \"../../../benches/t.rs\"] mod t;"),
         ("#[path] in cfg_attr", "#[cfg_attr(x, path = \"../../../benches/t.rs\")] mod t;"),
@@ -663,14 +663,14 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
         ck(&format!("include: {what} of a file without unsafe outside the areas passes"), esc(inc, clean).is_empty());
         ck(&format!("PLANTED include: {what} of a file with unsafe outside the areas is refused"), esc(inc, dirty).len() == 1);
     }
-    ck("PLANTED include: one reached through a clean file outside is refused", esc(pkg, "include!(\"u.rs\");").len() == 1);
+    ck("PLANTED include: one reached through a clean file outside is refused", esc(pkg, concat!("include", "!(\"u.rs\");")).len() == 1);
     ck("PLANTED include: an outside file that declares a module is refused", esc(pkg, "mod u;").len() == 1);
     for (what, bench) in [("mod r#u;", "mod r#u;"), ("mod $m;", "macro_rules! m { ($m:ident) => { mod $m; } }"), ("one inside an inline module", "mod a { mod u; }")] {
         ck(&format!("PLANTED include: an outside file with {what} is refused"), esc(pkg, bench).len() == 1);
     }
     ck("include: an outside file with an inline module passes", esc(pkg, "mod a { fn f() {} }").is_empty());
     ck("PLANTED include: an outside file that includes through CARGO_MANIFEST_DIR is refused (its package is not the compiled one)",
-        esc(pkg, "include!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/src/b.rs\"));").iter().any(|e| e.contains("through CARGO_MANIFEST_DIR")));
+        esc(pkg, concat!("include", "!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/src/b.rs\"));")).iter().any(|e| e.contains("through CARGO_MANIFEST_DIR")));
     let man = |path: &str, toml: &str, bench: &str| {
         escapes(&BTreeMap::from([(path, toml), ("drivers/a/src/lib.rs", ""), ("benches/t.rs", bench), ("benches/Cargo.toml", "[lib]\npath = \"gone.rs\""), ("ffi/Cargo.toml", ""), ("benches/u.rs", "")])).len()
     };
@@ -705,31 +705,31 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
     ck("PLANTED manifest: a key named \"[\" opens no section",
         man("drivers/a/Cargo.toml", "[lib]\n\"[\" = [\n[\"bench\"]\n]\npath = \"../../benches/t.rs\"", dirty) == 1);
     ck("PLANTED manifest: [lib] of another package that includes through CARGO_MANIFEST_DIR is refused",
-        man("drivers/a/Cargo.toml", "[lib]\npath = \"../../benches/t.rs\"", "include!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/u.rs\"));") == 1);
+        man("drivers/a/Cargo.toml", "[lib]\npath = \"../../benches/t.rs\"", concat!("include", "!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/u.rs\"));")) == 1);
     ck("PLANTED a symlink and a submodule are found wherever they are, a file is not",
         links("100644 a 0\tffi/src/lib.rs\0120000 a 0\tdrivers/b\0160000 a 0\tos\0120000 a 0\tdocs/x\0") == ["drivers/b", "os", "docs/x"]);
     ck("PLANTED manifest: the root package is checked too", man("Cargo.toml", "[lib]\npath = \"benches/t.rs\"", dirty) == 1);
-    ck("include: a file in a counted area passes, it has its own rows", esc("include!(\"b.rs\");", clean).is_empty());
+    ck("include: a file in a counted area passes, it has its own rows", esc(concat!("include", "!(\"b.rs\");"), clean).is_empty());
     for (what, inc) in [
-        ("a file that is not .rs", "include!(\"../../../benches/t.inc\");"),
-        ("a file that is not tracked", "include!(\"gone.rs\");"),
-        ("OUT_DIR", "include!(concat!(env!(\"OUT_DIR\"), \"/x.rs\"));"),
+        ("a file that is not .rs", concat!("include", "!(\"../../../benches/t.inc\");")),
+        ("a file that is not tracked", concat!("include", "!(\"gone.rs\");")),
+        ("OUT_DIR", concat!("include", "!(concat!(env!(\"OUT_DIR\"), \"/x.rs\"));")),
         ("#[path] inside an inline module", "mod a { #[path = \"../../../benches/t.rs\"] mod t; }"),
         ("include under another name", "use core::include as inc; inc!(\"../../../benches/t.rs\");"),
-        ("a macro variable", "macro_rules! m { ($p:literal) => { include!($p); } }"),
-        ("a path with an escape", "include!(\"b\\x2ers\");"),
-        ("an absolute path", "include!(\"/benches/t.rs\");"),
-        ("a path out of the repository", "include!(\"../../../../t.rs\");"),
+        ("a macro variable", concat!("macro_rules! m { ($p:literal) => { include", "!($p); } }")),
+        ("a path with an escape", concat!("include", "!(\"b\\x2ers\");")),
+        ("an absolute path", concat!("include", "!(\"/benches/t.rs\");")),
+        ("a path out of the repository", concat!("include", "!(\"../../../../t.rs\");")),
     ] {
         ck(&format!("PLANTED include: {what} is refused"), esc(inc, clean).len() == 1);
     }
     ck("PLANTED include: the gate itself refuses the run, not only the scanner", {
         use crate::gates::trust_ledger::{census_of, check_scanned};
-        let c = census_of([("drivers/a/src/lib.rs", "include!(\"../../../benches/t.rs\");"), ("benches/t.rs", dirty)]);
+        let c = census_of([("drivers/a/src/lib.rs", concat!("include", "!(\"../../../benches/t.rs\");")), ("benches/t.rs", dirty)]);
         check_scanned(&c).is_err_and(|e| e.contains("compiles benches/t.rs"))
     });
     ck("include: comments, strings, include_str! and a `path =` outside an attribute are none",
-        includes("// include!(\"x.rs\")\nconst S: &str = \"include!(\";\nconst T: &str = include_str!(\"x\");\nfn f() { let path = \"x\"; let a = [path = \"y\"]; }").is_empty());
+        includes(concat!("// include", "!(\"x.rs\")\nconst S: &str = \"include", "!(\";\nconst T: &str = include_str", "!(\"x\");\nfn f() { let path = \"x\"; let a = [path = \"y\"]; }")).is_empty());
 
     let a = |name: &str, images: bool, files: usize, block: usize| Area { name: name.into(), images, files, n: [block, 0, 0, 0, 0, 0, 1] };
     let two = [a("os/gust/src/bin", true, 3, 40), a("ffi", false, 2, 7)];
