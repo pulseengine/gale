@@ -62,7 +62,7 @@ jobs:
       - name: Proofs never skip
         run: echo "Proofs never skip. Every proof job runs in full on every change (owner, 2026-11-20; sieve.toml never_skip_jobs)."
   verus:
-    name: Verus SMT (39 modules)
+    name: Verus SMT
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -81,7 +81,7 @@ jobs:
         timeout-minutes: 30
 
   kani:
-    name: Kani BMC (185 harnesses)
+    name: Kani BMC (root + ffi)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

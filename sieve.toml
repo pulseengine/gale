@@ -113,8 +113,8 @@ required_contexts = ".github/required-contexts.txt"
 # in the merge queue, with no classifier `if:` and no skippable `needs:`.
 never_skip_jobs = [
   "proofs needed?",
-  "Verus SMT (39 modules)",
-  "Kani BMC (185 harnesses)",
+  "Verus SMT",
+  "Kani BMC (root + ffi)",
   "Rocq Proofs",
   "Lean Proofs",
   # A required context and a proof job: it never skips either.

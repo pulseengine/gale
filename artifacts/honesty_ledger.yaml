@@ -286,11 +286,12 @@ artifacts:
       verification-figures` on the tree, which is red on 6d117064's README.md and
       AGENTS.md (5 stale figures, 27 unmeasured figures, among them the Verus
       "805 verified", the "67 harnesses" in no CI and AGENTS.md's 755 artifacts)
-      and green after the text was measured. The two job names "Verus SMT (39
-      modules)" and "Kani BMC (185 harnesses)" disagree with the tree and are
-      required contexts; they are listed in verification-figures.toml until the
-      owner renames them. NOT YET RUN IN CI: wiring the gate into
-      kill-criteria.yml is a workflow change. NOT SHOWN: figures that need a tool
+      and green after the text was measured. The two required job names "Verus
+      SMT (39 modules)" and "Kani BMC (185 harnesses)" disagreed with the tree;
+      they were renamed to "Verus SMT" and "Kani BMC (root + ffi)", which carry
+      no figure, and verification-figures.toml is now empty. CI: the
+      verification-figures job in kill-criteria.yml runs the self-test and the
+      gate on every pull request. NOT SHOWN: figures that need a tool
       run (the count Verus prints, rivet's counts); the gate keeps the texts from
       stating them rather than measuring them.
     tags: [honesty, claims, gate, gale#586]
