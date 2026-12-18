@@ -70,7 +70,8 @@ job sieve could not compare on a pair that compared others.
 | 0 | no miss, at least one skipped job compared, and no failed call. Uncompared pairs for a benign reason (no PR, no record, an expired record, no push run yet, a run in progress, nothing skipped) are warnings |
 | 1 | at least one miss (takes precedence over a refusal) |
 | 2 | usage error |
-| 3 | refused, not a pass: no skipped job was compared at all, a GitHub call, a download or sieve failed for any pair, or sieve or `sieve.toml` is missing |
+| 4 | nothing to judge, not a pass: sieve answered for every pair and no pull request had skipped a job; the workflow shows a warning. Refused (3) instead if the last 14 days hold merges but no compared skip |
+| 3 | refused, not a pass: no skipped job was compared for any other reason, a GitHub call, a download or sieve failed for any pair, or sieve or `sieve.toml` is missing |
 
 ## What it cannot see
 
@@ -132,7 +133,8 @@ real binary. Each case comes with a positive control:
 | (g) | the push run, or one of its jobs, still in progress | uncompared, not judged | completed: compared, 1 miss |
 | (h) | the skipped gated job concluded `cancelled`, `skipped`, `startup_failure`, `neutral`, `stale` or null on main (6 cases) | uncompared; alone, refused (exit 3); beside a compared pair, exit 0 | the job failed on main: 1 miss |
 | (i) | the only commit with a skip has its jobs call fail; the other PR skipped nothing | refused (exit 3), not "0 miss, exit 0" | (j+) |
-| (k) | every compared PR ran everything | refused (exit 3) | (a+) |
+| (k) | every PR ran everything | nothing to judge (exit 4) | (a+) |
+| (k2)-(k5) | the same beside a commit without a PR, an expired record, or a skipped job cancelled on main; no commit at all | refused (exit 3) | (k) |
 | (j) | each GitHub call fails in turn: pulls, PR runs, push runs, artifacts, push jobs, record download (6 cases) | uncompared and refused (exit 3) | no call fails: 2 compared, exit 0 |
 | (m) | sieve output without `compared_skipped_jobs`, with it as a string or non-integer, without `misses`, with `misses` not an array, without `uncompared_skipped_jobs` (6 cases) | refused (exit 3) | well-formed output: compared, exit 0 |
 | (n) | a GitHub run without `status`, with a null `id`; a PR without its head SHA; a job without `name`; an artifact without `expired` | a failed call, not a default | each well-formed record parses |

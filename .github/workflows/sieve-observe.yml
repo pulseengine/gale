@@ -8,9 +8,10 @@
 # a job that failed on main although all its classes were false on the PR is a
 # miss.
 #
-# Exit: 0 no miss, >= 1 skipped job compared and no failed call; 1 a miss; 3
-# refused, not a pass (no skipped job compared, or a GitHub call, download or
-# sieve failed). Benign uncompared pairs (no PR, no record, an expired record, no
+# Exit: 0 no miss, >= 1 skipped job compared and no failed call; 1 a miss; 4
+# nothing to judge (sieve answered for every pair and no PR had skipped a job): a
+# warning here, not a red run; 3 refused, not a pass (no skipped job compared for
+# any other reason, or a GitHub call, download or sieve failed). Benign uncompared pairs (no PR, no record, an expired record, no
 # push run yet, a run in progress, nothing skipped) are listed with their reason.
 # Only the last COMMITS first-parent commits are judged per run; see the doc.
 #
@@ -85,7 +86,8 @@ jobs:
           case "$rc" in
             0) ;;
             1) echo "::error::sieve observe: a job failed on main that sieve skipped on its pull request (a miss)" ;;
-            3) echo "::error::sieve observe refused: no skipped job was compared, or a GitHub call, download or sieve failed; that is not a pass" ;;
+            3) echo "::error::sieve observe refused: a skipped job could not be compared, or a GitHub call, download or sieve failed; that is not a pass" ;;
+            4) echo "::warning::sieve observe had nothing to judge: no pull request in the last $COMMITS commits skipped a job"; exit 0 ;;
             *) echo "::error::cargo xtask observe exited $rc (usage error or crash)" ;;
           esac
           exit "$rc"

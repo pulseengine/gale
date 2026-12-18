@@ -17,9 +17,11 @@
 //! record, no push run yet, a run still in progress, a skipped job sieve could
 //! not compare (it concluded cancelled, skipped, null, ... on main), a PR that
 //! skipped nothing, a failed GitHub call or download, sieve refusing or giving
-//! malformed output. Exit 1 any miss; exit 3 (refused, not a pass) when no
-//! skipped job was compared at all, or when any pair is uncompared because a
-//! GitHub call, a download or sieve failed; else exit 0.
+//! malformed output. Exit 1 any miss; exit 4 (nothing to judge, not a pass) when
+//! sieve answered for EVERY pair and no pull request had skipped a job; exit 3
+//! (refused, not a pass) when no skipped job was compared for any other reason,
+//! or when any pair is uncompared because a GitHub call, a download or sieve
+//! failed; else exit 0.
 //!
 //! What it cannot see: a job that passed on main reveals nothing, and a job
 //! sieve skipped that would have passed is invisible by design. A miss needs a
@@ -34,6 +36,26 @@ use crate::verdict::{escape, EXIT_FAIL, EXIT_PASS, EXIT_REFUSED, EXIT_USAGE};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// Every pair was answered and no pull request skipped a job: there was nothing to
+/// judge. Not a pass, and not a fault either.
+pub const EXIT_IDLE: i32 = 4;
+
+/// After this many days without one compared skip, "nothing to judge" is refused:
+/// a counter that never compares is no evidence that sieve misses nothing.
+pub const IDLE_LIMIT_DAYS: u64 = 14;
+
+/// The exit code of an idle run, given the report over the last IDLE_LIMIT_DAYS.
+/// It stays idle if that window compared a skip, or if nothing was merged in it.
+pub fn idle_exit(wide: &Report) -> i32 {
+    if wide.misses() > 0 {
+        EXIT_FAIL
+    } else if wide.hard() > 0 || (wide.commits > 0 && wide.skipped() == 0) {
+        EXIT_REFUSED
+    } else {
+        EXIT_IDLE
+    }
+}
 
 const RECORD_PREFIX: &str = "sieve-verdict-";
 const RECORD_FILE: &str = "sieve-verdict.json";
@@ -120,6 +142,8 @@ pub struct Pair {
     /// failed (not for a benign reason such as a run still in progress). Any
     /// such pair makes the whole run a refusal.
     pub hard: bool,
+    /// sieve answered for this pair: the PR's verdict skipped no gated job.
+    pub idle: bool,
     pub misses: Vec<String>,
     pub skipped: u64,
     /// Skipped jobs sieve could not compare, on a pair that compared others.
@@ -150,11 +174,19 @@ impl Report {
     pub fn hard(&self) -> usize {
         self.pairs.iter().filter(|p| p.hard).count()
     }
-    /// 1 any miss; 3 no skipped job compared at all, or any pair uncompared
-    /// because a call failed (not a pass); else 0.
+    /// Every pair is shown to have had nothing to judge. One pair that is
+    /// uncompared for any other reason makes this false: it may hide a skip.
+    pub fn idle(&self) -> bool {
+        !self.pairs.is_empty() && self.pairs.iter().all(|p| p.idle)
+    }
+    /// 1 any miss; 4 nothing was skipped anywhere (see `idle`); 3 no skipped job
+    /// compared for any other reason, or any pair uncompared because a call failed;
+    /// else 0. 3 and 4 are not a pass.
     pub fn exit(&self) -> i32 {
         if self.misses() > 0 {
             EXIT_FAIL
+        } else if self.idle() {
+            EXIT_IDLE
         } else if self.skipped() == 0 || self.hard() > 0 {
             EXIT_REFUSED
         } else {
@@ -165,6 +197,7 @@ impl Report {
         match self.exit() {
             EXIT_FAIL => "miss",
             EXIT_REFUSED => "refused",
+            EXIT_IDLE => "nothing-to-judge",
             _ => "pass",
         }
     }
@@ -209,6 +242,7 @@ impl Report {
         }
         s.push_str(match self.exit() {
             EXIT_FAIL => "verdict: MISS -- a job failed on main that sieve skipped on its PR (exit 1)\n",
+            EXIT_IDLE => "verdict: NOTHING TO JUDGE -- no pull request in the window skipped a job, so there was nothing to compare; that is not a pass, and sieve saved nothing (exit 4)\n",
             EXIT_REFUSED if self.skipped() == 0 => "verdict: REFUSED -- no skipped job was compared, so this run judged nothing; that is not a pass (exit 3)\n",
             EXIT_REFUSED => "verdict: REFUSED -- a GitHub call, a download or sieve failed for at least one pair; that is not a pass (exit 3)\n",
             _ => "verdict: no miss among the compared pairs (exit 0); uncompared pairs say nothing\n",
@@ -333,6 +367,7 @@ pub fn observe_commits(forge: &dyn Forge, sieve: &dyn Observer, commits: &[Commi
             push_run: None,
             uncompared: None,
             hard: false,
+            idle: false,
             misses: Vec::new(),
             skipped: 0,
             uncompared_skipped: Vec::new(),
@@ -436,7 +471,7 @@ pub fn observe_commits(forge: &dyn Forge, sieve: &dyn Observer, commits: &[Commi
                         } else {
                             format!("sieve compared no skipped job: {} skipped job(s) not comparable on main: {}", uncompared.len(), uncompared.join(", "))
                         };
-                        rep.pairs.push(un(&p, why, false));
+                        rep.pairs.push(Pair { idle: uncompared.is_empty(), ..un(&p, why, false) });
                     }
                     Observed::Compared { misses, skipped, uncompared } => rep.pairs.push(Pair { misses, skipped, uncompared_skipped: uncompared, ..p }),
                     Observed::Refused(r) => rep.pairs.push(un(&p, format!("sieve observe refused: {r}"), true)),
@@ -712,7 +747,8 @@ const USAGE: &str = "usage: cargo xtask observe [--since-days N | --commits N] [
                      \x20                        [--ref REF (origin/main)] [--repo OWNER/NAME] [--sieve PATH (sieve)]\n\
                      \x20      cargo xtask observe --self-test [--sieve PATH]\n\
                      exit: 0 no miss, >= 1 skipped job compared and no failed call; 1 a miss; 2 usage;\n\
-                     \x20     3 refused, not a pass (no skipped job compared, a GitHub call, download or sieve failed, or a tool is missing)";
+                     \x20     4 nothing to judge: no PR in the window skipped a job (refused once 14 days hold no compared skip);\n\
+                     \x20     3 refused, not a pass (no skipped job compared for another reason, a GitHub call, download or sieve failed, or a tool is missing)";
 
 fn work_dir() -> Result<PathBuf, String> {
     let base = std::env::var_os("RUNNER_TEMP").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
@@ -831,7 +867,29 @@ pub fn cmd(root: &Path, args: &[String]) -> i32 {
     } else {
         print!("{}", rep.text());
     }
-    rep.exit()
+    if rep.exit() != EXIT_IDLE {
+        return rep.exit();
+    }
+    let wide = match main_commits(root, &git_ref, &Select::SinceDays(IDLE_LIMIT_DAYS)) {
+        Ok(c) => observe_commits(&forge, &observer, &c, &workflows),
+        Err(e) => {
+            eprintln!("xtask observe: refused: {e}");
+            return EXIT_REFUSED;
+        }
+    };
+    let code = idle_exit(&wide);
+    let why = match code {
+        EXIT_FAIL => format!("a miss in the last {IDLE_LIMIT_DAYS} days, outside the judged window\n{}", wide.text()),
+        EXIT_REFUSED if wide.hard() > 0 => format!("refused, a call failed while reading the last {IDLE_LIMIT_DAYS} days"),
+        EXIT_REFUSED => format!("refused, no skipped job was compared in the last {IDLE_LIMIT_DAYS} days ({} commits): the counter shows nothing about sieve", wide.commits),
+        _ => format!("{} skipped job(s) compared in the last {IDLE_LIMIT_DAYS} days ({} commits)", wide.skipped(), wide.commits),
+    };
+    if json {
+        eprintln!("idle check: {why} (exit {code})");
+    } else {
+        println!("idle check: {why} (exit {code})");
+    }
+    code
 }
 
 // ------------------------------------------------- fixtures + planted cases
@@ -1049,10 +1107,22 @@ pub fn planted() -> Vec<Planted> {
     f.fail.push("jobs:208:1".into());
     let c2 = plant_commit(&mut f, 2, true, "success");
     v.push(case("(i) jobs call failed + a pair with nothing skipped -> refused", f, vec![c, c2], (0, 0, 2, EXIT_REFUSED)));
-    // (k) every PR ran everything: no skipped job was compared -> refused.
+    // (k) every PR ran everything: nothing to judge, its own exit code.
     let mut f = FakeForge::default();
     let c = plant_commit(&mut f, 2, true, "success");
-    v.push(case("(k) no compared pair skipped anything -> refused", f, vec![c], (0, 0, 1, EXIT_REFUSED)));
+    v.push(case("(k) no PR skipped anything -> nothing to judge (exit 4)", f.clone(), vec![c.clone()], (0, 0, 1, EXIT_IDLE)));
+    // (k2)-(k4) beside it one pair whose skips are unknown: never exit 4.
+    let lone = Commit { sha: "m9".into(), subject: "direct push".into() };
+    v.push(case("(k2) nothing skipped + a commit without a PR -> refused", f.clone(), vec![c.clone(), lone], (0, 0, 2, EXIT_REFUSED)));
+    let mut fx = f.clone();
+    let cx = plant_commit(&mut fx, 4, true, "success");
+    fx.artifacts.get_mut(&104).unwrap()[0].expired = true;
+    v.push(case("(k3) nothing skipped + an expired record -> refused", fx, vec![c.clone(), cx], (0, 0, 2, EXIT_REFUSED)));
+    let mut fc = f;
+    let cc = plant_commit(&mut fc, 7, false, "cancelled");
+    v.push(case("(k4) nothing skipped + a skipped job cancelled on main -> refused", fc, vec![c, cc], (0, 0, 2, EXIT_REFUSED)));
+    // (k5) no pair at all: nothing was read, so nothing is known.
+    v.push(case("(k5) no commit -> refused", FakeForge::default(), vec![], (0, 0, 0, EXIT_REFUSED)));
     // (k+) control is (a+): one skipped job compared -> exit 0.
 
     // (j) each GitHub call failing on one commit, beside a clean compared commit:
@@ -1309,6 +1379,25 @@ mod tests {
         assert!(rep.json().contains("\"verdict\":\"refused\""));
     }
     #[test]
+    fn k_nothing_skipped_has_its_own_result() {
+        let rep = check("(k)");
+        assert!(rep.json().contains("\"verdict\":\"nothing-to-judge\""));
+        assert!(rep.text().contains("NOTHING TO JUDGE"));
+        for k in ["(k2)", "(k3)", "(k4)", "(k5)"] {
+            assert!(check(k).text().contains("REFUSED"), "{k}");
+        }
+    }
+    #[test]
+    fn an_idle_counter_refuses_after_the_limit() {
+        // Merges, but no compared skip: refused. A compared skip, or no merge: idle.
+        assert_eq!(idle_exit(&check("(k)")), EXIT_REFUSED);
+        assert_eq!(idle_exit(&check("(c)")), EXIT_IDLE);
+        assert_eq!(idle_exit(&check("(k5)")), EXIT_IDLE);
+        // A miss or a failed call in the wider window is never idle.
+        assert_eq!(idle_exit(&check("(a)")), EXIT_FAIL);
+        assert_eq!(idle_exit(&check("(j)")), EXIT_REFUSED);
+    }
+    #[test]
     fn f_control_one_compared_passes() {
         check("(f+)");
     }
@@ -1330,7 +1419,7 @@ mod tests {
     fn every_planted_case_holds() {
         let (lines, ok) = check_planted(&FakeSieve);
         assert!(ok, "{}", lines.join("\n"));
-        assert_eq!(lines.len(), 49);
+        assert_eq!(lines.len(), 53);
     }
 
     #[test]

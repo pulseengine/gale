@@ -1,0 +1,60 @@
+# The two-tenant kill-criterion on arm64 macOS: the same steps as the Linux legs in
+# gust-hosted.yml. macOS is the only host here with 16 KiB pages and SIGBUS.
+#
+# Apart from the Linux legs because hosted macOS runners are scarce: on 2026-12-17
+# and -18 three pushes to main went red only because this job never got a runner.
+# It is advisory, so it runs daily, on demand, and on a pull request that changes
+# the port, the hosted runner or its judge. A change to gale's core crate (src/) is
+# seen here by the next daily run only. A run without a runner still ends cancelled, never green.
+name: gust hosted (macOS)
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "ports/host/**"
+      - "os/gust-hosted/**"
+      - "os/gust-verdict/**"
+      - "tools/xtask/src/hosted.rs"
+      - "tools/xtask/src/gates/platform_decl.rs"
+      - ".github/workflows/gust-hosted-macos.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  macos-arm64:
+    name: "hosted two-tenant (macOS arm64)"
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        timeout-minutes: 5
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
+        timeout-minutes: 5
+        with:
+          toolchain: 1.100.0
+      - name: Negative control -- bad REPORT files must be red, good ones green
+        timeout-minutes: 10
+        run: cargo xtask hosted two-tenant --self-test
+      - name: The port's and the hosted crate's tests
+        timeout-minutes: 10
+        run: cargo xtask hosted port-tests
+      - name: Two tenants, three arms (on CONTAINED, no-regions LANDED, grant-hole RED)
+        timeout-minutes: 10
+        run: cargo xtask hosted two-tenant --result os/gust-hosted/target/two-tenant-result.json
+      # REQ-ARCH-PLATFORM-DECL-001: the level ports/host/posix/platform.toml declares
+      # must be the level this host's run shows. Runs only when the arms ran.
+      - name: Negative control -- planted declarations and results must be red
+        timeout-minutes: 5
+        run: cargo xtask check platform-decl --self-test
+      - name: The declared protection level equals what this run shows
+        timeout-minutes: 5
+        run: cargo xtask check platform-decl --result os/gust-hosted/target/two-tenant-result.json
