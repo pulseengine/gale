@@ -310,16 +310,32 @@ fn dir(p: &str) -> String {
     p.rsplit_once('/').map_or(String::new(), |x| x.0.to_string())
 }
 
+/// The directory of the nearest Cargo.toml above `p`.
+fn package_dir(files: &BTreeMap<&str, &str>, p: &str) -> String {
+    let mut d = dir(p);
+    while !d.is_empty() && !files.contains_key(format!("{d}/Cargo.toml").as_str()) {
+        d = dir(&d);
+    }
+    d
+}
+
+/// The symlinks and submodules of a `git ls-files -s` listing in a counted
+/// area: their path does not say where the code they bring is.
+pub fn links(listing: &str) -> Vec<&str> {
+    listing
+        .split('\0')
+        .filter(|l| l.starts_with("120000") || l.starts_with("160000"))
+        .filter_map(|l| l.split_once('\t').map(|x| x.1))
+        .filter(|p| matches!(place(p), Place::Area(_)) || matches!(place(&format!("{p}/")), Place::Area(_)))
+        .collect()
+}
+
 /// The file an `include!` / `#[path]` in `from` names; None when not resolved.
 fn resolve(files: &BTreeMap<&str, &str>, from: &str, target: &Target) -> Option<String> {
     match target {
         Target::Beside(s) if !s.starts_with('/') => join(&dir(from), s),
         Target::Package(s) => {
-            let mut d = dir(from);
-            while !d.is_empty() && !files.contains_key(format!("{d}/Cargo.toml").as_str()) {
-                d = dir(&d);
-            }
-            join(&d, s.strip_prefix('/')?)
+            join(&package_dir(files, from), s.strip_prefix('/')?)
         }
         _ => None,
     }
@@ -329,9 +345,15 @@ fn resolve(files: &BTreeMap<&str, &str>, from: &str, target: &Target) -> Option<
 /// `[lib]` or `[[bin]]` (a file, true), and any other `path` (a dependency's
 /// directory, false). `None` is a value this cannot read. Test, bench and
 /// example targets are skipped: they ship nothing.
+/// A multi-line string anywhere, or an escape in a key or a header, is not read
+/// either: one entry.
 fn manifest_paths(text: &str) -> Vec<(usize, bool, Option<String>)> {
     let mut out = Vec::new();
-    let mut section = String::new();
+    if let Some(n) = text.lines().position(|l| ["\"\"\"", "'''"].iter().any(|x| l.contains(x))) {
+        return vec![(n + 1, true, None)];
+    }
+    // Open brackets: a `[` at the start of a line inside an array is no header.
+    let (mut section, mut depth) = (String::new(), 0i32);
     for (n, line) in text.lines().enumerate() {
         // Keys and punctuation as they are, a string as its contents behind `"`.
         let (mut t, c, mut i) = (Vec::<String>::new(), line.chars().collect::<Vec<_>>(), 0);
@@ -340,8 +362,9 @@ fn manifest_paths(text: &str) -> Vec<(usize, bool, Option<String>)> {
             if c[i] == '"' || c[i] == '\'' {
                 i += 1;
                 while i < c.len() && c[i] != c[s] {
-                    i += 1;
+                    i += 1 + usize::from(c[s] == '"' && c[i] == '\\');
                 }
+                i = i.min(c.len());
                 t.push(format!("\"{}", c[s + 1..i].iter().collect::<String>()));
                 i += 1;
             } else if c[i].is_alphanumeric() || c[i] == '_' || c[i] == '-' {
@@ -357,10 +380,15 @@ fn manifest_paths(text: &str) -> Vec<(usize, bool, Option<String>)> {
             }
         }
         let key = |k: usize| t.get(k).map_or("", |s| s.trim_start_matches('"'));
-        if key(0) == "[" && !t.iter().any(|x| x == "=") {
+        let header = key(0) == "[" && depth == 0;
+        if (0..t.len()).any(|k| t[k].starts_with('"') && t[k].contains('\\') && (header || ["=", "."].contains(&key(k + 1)))) {
+            out.push((n + 1, true, None));
+        }
+        if header {
             section = t.iter().map(|x| x.trim_start_matches('"')).filter(|x| *x != "[" && *x != "]").collect();
             continue;
         }
+        depth += t.iter().map(|x| i32::from(matches!(x.as_str(), "[" | "{")) - i32::from(matches!(x.as_str(), "]" | "}"))).sum::<i32>();
         if ["test", "bench", "example"].contains(&section.as_str()) {
             continue;
         }
@@ -398,8 +426,8 @@ pub fn escapes(files: &BTreeMap<&str, &str>) -> Vec<String> {
             let to = value.and_then(|v| join(&dir(m), &v));
             if file {
                 edges.push((m.to_string(), line, to));
-            } else if !to.as_ref().is_some_and(|d| d.is_empty() || counted(&format!("{d}/"))) {
-                out.push(format!("{m}:{line} (depends on a package in no counted area: {})", to.unwrap_or("a path it cannot read".into())));
+            } else if !to.as_ref().is_some_and(|d| d.is_empty() || (counted(&format!("{d}/")) && files.contains_key(format!("{d}/Cargo.toml").as_str()))) {
+                out.push(format!("{m}:{line} (depends on what is no tracked package in a counted area: {})", to.unwrap_or("a path it cannot read".into())));
             }
         }
     }
@@ -417,7 +445,7 @@ pub fn escapes(files: &BTreeMap<&str, &str>) -> Vec<String> {
         };
         let text = files[to.as_str()];
         // CARGO_MANIFEST_DIR is the package being compiled, not the one `to` is in.
-        if from.ends_with(".rs") && includes(text).iter().any(|(_, t)| matches!(t, Target::Package(_))) {
+        if (from.ends_with(".rs") || package_dir(files, &to) != dir(&from)) && includes(text).iter().any(|(_, t)| matches!(t, Target::Package(_))) {
             out.push(format!("{from}:{line} (compiles {to}, which includes through CARGO_MANIFEST_DIR)"));
         }
         if counted(&to) || !seen.insert(to.clone()) {
@@ -645,7 +673,7 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
     ck("PLANTED include: an outside file that includes through CARGO_MANIFEST_DIR is refused (its package is not the compiled one)",
         esc(pkg, "include!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/src/b.rs\"));").iter().any(|e| e.contains("through CARGO_MANIFEST_DIR")));
     let man = |path: &str, toml: &str, bench: &str| {
-        escapes(&BTreeMap::from([(path, toml), ("drivers/a/src/lib.rs", ""), ("benches/t.rs", bench), ("benches/Cargo.toml", "[lib]\npath = \"gone.rs\"")])).len()
+        escapes(&BTreeMap::from([(path, toml), ("drivers/a/src/lib.rs", ""), ("benches/t.rs", bench), ("benches/Cargo.toml", "[lib]\npath = \"gone.rs\""), ("ffi/Cargo.toml", ""), ("benches/u.rs", "")])).len()
     };
     for (what, toml) in [
         ("[lib] path", "[lib]\npath = \"../../benches/t.rs\""),
@@ -663,12 +691,22 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
         ("one in its own table", "[target.'cfg(unix)'.dependencies.x]\npath = \"../../benches\""),
         ("a path with an escape", "[lib]\npath = \"..\\u002f..\\u002fbenches/t.rs\""),
         ("an empty path (a multi-line string reads as one)", "[dependencies]\nx = { path = \"\"\"../../benches\"\"\" }"),
+        ("an escaped key", "[lib]\n\"p\\u0061th\" = \"../../benches/t.rs\""),
+        ("a counted directory that is no package", "[dependencies]\nx = { path = \"../b\" }"),
         ("a target that is not tracked", "[lib]\npath = \"gone.rs\""),
     ] {
         ck(&format!("PLANTED manifest: {what} is refused"), man("drivers/a/Cargo.toml", toml, clean) == 1);
     }
+    ck("PLANTED manifest: an escaped quote in a value does not hide the line after it",
+        man("drivers/a/Cargo.toml", "[package]\ndescription = \"a \\\" b # c\"\n[lib]\npath = \"../../benches/t.rs\"", dirty) == 1);
     ck("manifest: dependencies on the root package and on a counted area, `build = false`, a bench target and a comment pass",
         man("drivers/a/Cargo.toml", "# path = \"../../benches\"\n[package]\nbuild = false\n[dependencies]\ng = { path = \"../..\" }\nh = { path = \"../../ffi\" }\n[[bench]]\npath = \"../../benches/t.rs\"", dirty) == 0);
+    ck("PLANTED manifest: a `[` line inside an array is no section header",
+        man("drivers/a/Cargo.toml", "[lib]\nx = [\n[\"bench\"]\n]\npath = \"../../benches/t.rs\"", dirty) == 1);
+    ck("PLANTED manifest: [lib] of another package that includes through CARGO_MANIFEST_DIR is refused",
+        man("drivers/a/Cargo.toml", "[lib]\npath = \"../../benches/t.rs\"", "include!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/u.rs\"));") == 1);
+    ck("PLANTED a symlink and a submodule in a counted area are found, others are not",
+        links("100644 a 0\tffi/src/lib.rs\0120000 a 0\tdrivers/b\0160000 a 0\tos\0120000 a 0\tdocs/x\0") == ["drivers/b", "os"]);
     ck("PLANTED manifest: the root package is checked too", man("Cargo.toml", "[lib]\npath = \"benches/t.rs\"", dirty) == 1);
     ck("include: a file in a counted area passes, it has its own rows", esc("include!(\"b.rs\");", clean).is_empty());
     for (what, inc) in [
