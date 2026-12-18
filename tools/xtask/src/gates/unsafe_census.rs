@@ -319,14 +319,13 @@ fn package_dir(files: &BTreeMap<&str, &str>, p: &str) -> String {
     d
 }
 
-/// The symlinks and submodules of a `git ls-files -s` listing in a counted
-/// area: their path does not say where the code they bring is.
+/// The symlinks and submodules of a `git ls-files -s -z` listing: a path through
+/// one does not say where the code is. The repository has none.
 pub fn links(listing: &str) -> Vec<&str> {
     listing
         .split('\0')
         .filter(|l| l.starts_with("120000") || l.starts_with("160000"))
         .filter_map(|l| l.split_once('\t').map(|x| x.1))
-        .filter(|p| matches!(place(p), Place::Area(_)) || matches!(place(&format!("{p}/")), Place::Area(_)))
         .collect()
 }
 
@@ -380,7 +379,7 @@ fn manifest_paths(text: &str) -> Vec<(usize, bool, Option<String>)> {
             }
         }
         let key = |k: usize| t.get(k).map_or("", |s| s.trim_start_matches('"'));
-        let header = key(0) == "[" && depth == 0;
+        let header = depth == 0 && t.first().is_some_and(|x| x == "[");
         if (0..t.len()).any(|k| t[k].starts_with('"') && t[k].contains('\\') && (header || ["=", "."].contains(&key(k + 1)))) {
             out.push((n + 1, true, None));
         }
@@ -703,10 +702,12 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
         man("drivers/a/Cargo.toml", "# path = \"../../benches\"\n[package]\nbuild = false\n[dependencies]\ng = { path = \"../..\" }\nh = { path = \"../../ffi\" }\n[[bench]]\npath = \"../../benches/t.rs\"", dirty) == 0);
     ck("PLANTED manifest: a `[` line inside an array is no section header",
         man("drivers/a/Cargo.toml", "[lib]\nx = [\n[\"bench\"]\n]\npath = \"../../benches/t.rs\"", dirty) == 1);
+    ck("PLANTED manifest: a key named \"[\" opens no section",
+        man("drivers/a/Cargo.toml", "[lib]\n\"[\" = [\n[\"bench\"]\n]\npath = \"../../benches/t.rs\"", dirty) == 1);
     ck("PLANTED manifest: [lib] of another package that includes through CARGO_MANIFEST_DIR is refused",
         man("drivers/a/Cargo.toml", "[lib]\npath = \"../../benches/t.rs\"", "include!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/u.rs\"));") == 1);
-    ck("PLANTED a symlink and a submodule in a counted area are found, others are not",
-        links("100644 a 0\tffi/src/lib.rs\0120000 a 0\tdrivers/b\0160000 a 0\tos\0120000 a 0\tdocs/x\0") == ["drivers/b", "os"]);
+    ck("PLANTED a symlink and a submodule are found wherever they are, a file is not",
+        links("100644 a 0\tffi/src/lib.rs\0120000 a 0\tdrivers/b\0160000 a 0\tos\0120000 a 0\tdocs/x\0") == ["drivers/b", "os", "docs/x"]);
     ck("PLANTED manifest: the root package is checked too", man("Cargo.toml", "[lib]\npath = \"benches/t.rs\"", dirty) == 1);
     ck("include: a file in a counted area passes, it has its own rows", esc("include!(\"b.rs\");", clean).is_empty());
     for (what, inc) in [

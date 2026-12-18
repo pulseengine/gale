@@ -171,7 +171,7 @@ pub const CANNOT_SEE: &[&str] = &[
     "Lean `stop`, `example` declarations (they leave no constant, so no compiled-object audit sees them either), `partial` definitions (not replayed through the kernel), and macros that expand to `native_decide`, `unsafe` or `implemented_by`",
     "`-impredicative-set` reaching a target through a variable, an aliased macro name, or a macro called from another .bzl",
     "files that are not tracked by git, and the excluded prefixes",
-    "unsafe: a file that a counted one compiles by a route other than its location, `include!`, `#[path]` or a Cargo.toml path (an `include!` a dependency's macro expands to, a `#[path]` passed to a macro as `$a:meta`, a compiler flag, a Cargo config); code a macro expands to (`wit_bindgen::generate!`, the `#[entry]` / `#[exception]` macros; a `macro_rules!` body counts once, not per use), `global_asm!`, `unsafe` in dependencies and in C files, `unsafe_code` lowered in a Cargo.toml `[lints]` table, and Rust outside the shipped areas. Unsafe in tests and Kani harnesses inside a shipped file IS counted. A count says nothing about whether a block is sound",
+    "unsafe: a file that a counted one compiles by a route other than its location, `include!`, `#[path]` or a Cargo.toml path (an `include!` a dependency's macro expands to, a `#[path]` passed to a macro as `$a:meta`, a CARGO_MANIFEST_DIR include in a module of a file that another package compiles, a compiler flag, a Cargo config); code a macro expands to (`wit_bindgen::generate!`, the `#[entry]` / `#[exception]` macros; a `macro_rules!` body counts once, not per use), `global_asm!`, `unsafe` in dependencies and in C files, `unsafe_code` lowered in a Cargo.toml `[lints]` table, and Rust outside the shipped areas. Unsafe in tests and Kani harnesses inside a shipped file IS counted. A count says nothing about whether a block is sound",
 ];
 
 fn lang_of(path: &str) -> Option<&'static str> {
@@ -616,7 +616,7 @@ pub fn census(repo: &Path) -> Result<Census, String> {
     let modes = String::from_utf8_lossy(if modes.status.success() { &modes.stdout } else { return Err("git ls-files -s failed".into()) }).to_string();
     let links = unsafe_census::links(&modes);
     if !links.is_empty() {
-        return Err(format!("a symlink or submodule in a counted area: {} -- the unsafe census cannot say where its code is; refusing", links.join(", ")));
+        return Err(format!("a tracked symlink or submodule: {} -- the unsafe census cannot say where code behind it is; refusing", links.join(", ")));
     }
     let mut texts = Vec::new();
     for p in list.split('\0').filter(|p| !p.is_empty()) {
