@@ -389,7 +389,9 @@ artifacts:
       or is a function-pointer type (counted apart), or REFUSES the run; (2) the
       scope is plain/src, ffi, drivers, os, ports, crates and targets; src/ is
       left out because it is the Verus twin of plain/src, which cargo compiles; a
-      file outside every listed directory that spells `unsafe` refuses the run;
+      file outside every listed directory that spells `unsafe` refuses the run, and
+      so does an `include!` or `#[path]` in a counted file whose target is no
+      tracked .rs file or spells `unsafe` outside the listed directories;
       (3) the classes obey the ledger's existing rules: equality with the tree,
       and on a pull request growth only through an `admit` row; (4) a class new
       to the gate enters through one `seed` row naming its exact total, refused
@@ -398,8 +400,8 @@ artifacts:
       trusted-base.json (schema 3) and in the honesty doc, with os/gust/src/bin
       (probe and bench images) apart from the rest. CANNOT SEE: unsafe that a
       macro expands to (`wit_bindgen::generate!`, the entry and exception
-      macros), `global_asm!`, dependencies, C files, `unsafe_code` lowered in a
-      Cargo.toml `[lints]` table. A count says nothing about whether a block is
+      macros), `global_asm!`, dependencies, C files, an `include!` that a macro expands to,
+      `unsafe_code` lowered in a Cargo.toml `[lints]` table. A count says nothing about whether a block is
       sound. KILL CRITERION: if after one release the ratchet has fired only on
       os/gust/src/bin images or on the driver allocator boilerplate (the
       `GlobalAlloc` stubs), narrow it to the library crates or drop it.
@@ -407,7 +409,7 @@ artifacts:
     fields:
       priority: should
       req-type: constraint
-      verification-criteria: "`cargo xtask check trust-ledger --self-test` passes (each construct placed in its one class, fn-pointer types, comments and strings, an unplaceable token, an unlisted directory, an added block, an unrecorded removal, a block swapped for an `unsafe impl`, a missing or off-by-one seed, and every attempt to seed a class that exists are planted); `cargo xtask check trust-ledger` and `cargo xtask check trusted-base` pass on the tree; `cargo xtask check published-trusted-base --self-test` catches a document with no `unsafe` member and one with an edited figure."
+      verification-criteria: "`cargo xtask check trust-ledger --self-test` passes (each construct placed in its one class, fn-pointer types, comments and strings, an unplaceable token, an unlisted directory, an include of `unsafe` from outside the listed directories, an added block, an unrecorded removal, a block swapped for an `unsafe impl`, a missing or off-by-one seed, and every attempt to seed a class that exists are planted); `cargo xtask check trust-ledger` and `cargo xtask check trusted-base` pass on the tree; `cargo xtask check published-trusted-base --self-test` catches a document with no `unsafe` member and one with an edited figure."
     links:
       - type: derives-from
         target: SYSREQ-COV-001

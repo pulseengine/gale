@@ -103,6 +103,11 @@ enum Tok {
 /// punctuation characters, each with its line.
 fn tokens(code: &str) -> Vec<(Tok, usize)> {
     let c: Vec<char> = code.chars().collect();
+    spans(&c).into_iter().map(|(t, line, _)| (t, line)).collect()
+}
+
+/// The same tokens, each with the offset of its first character.
+fn spans(c: &[char]) -> Vec<(Tok, usize, usize)> {
     let (mut out, mut i, mut line) = (Vec::new(), 0, 1);
     while i < c.len() {
         let ch = c[i];
@@ -112,7 +117,7 @@ fn tokens(code: &str) -> Vec<(Tok, usize)> {
         } else if ch.is_whitespace() {
             i += 1;
         } else if ch == '"' {
-            out.push((Tok::Str, line));
+            out.push((Tok::Str, line, i));
             i += 1;
             while i < c.len() && c[i] != '"' {
                 line += usize::from(c[i] == '\n');
@@ -124,9 +129,9 @@ fn tokens(code: &str) -> Vec<(Tok, usize)> {
             while i < c.len() && (c[i].is_alphanumeric() || c[i] == '_') {
                 i += 1;
             }
-            out.push((Tok::Id(c[s..i].iter().collect()), line));
+            out.push((Tok::Id(c[s..i].iter().collect()), line, s));
         } else {
-            out.push((Tok::P(ch), line));
+            out.push((Tok::P(ch), line, i));
             i += 1;
         }
     }
@@ -208,6 +213,152 @@ pub fn scan(text: &str) -> Scan {
         }
     }
     s
+}
+
+/// Where an `include!` or `#[path = ..]` points.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Target {
+    /// Relative to the directory of the file that names it.
+    Beside(String),
+    /// `concat!(env!("CARGO_MANIFEST_DIR"), "..")`: relative to its package.
+    Package(String),
+    /// Any other spelling (`OUT_DIR`, a macro variable, an escape).
+    Unresolved,
+}
+
+/// Every `include!` and `#[path = ..]` in `text`, with its line. Either pulls a
+/// file into the crate whatever directory it is in, so the area prefixes alone
+/// do not say what a shipped crate compiles.
+pub fn includes(text: &str) -> Vec<(usize, Target)> {
+    // `rust_code` keeps lines and the columns of all it keeps, and drops only
+    // the end of a line (a `//` comment): cutting each source line to the code
+    // line's length gives the literals' contents at the code's offsets.
+    let code = rust_code(text);
+    let (mut src, mut blanked) = (Vec::new(), Vec::new());
+    for (s, b) in text.split('\n').zip(code.split('\n')) {
+        let b: Vec<char> = b.chars().collect();
+        src.extend(s.chars().take(b.len()));
+        blanked.extend(b);
+        src.push('\n');
+        blanked.push('\n');
+    }
+    if src.len() != blanked.len() {
+        return vec![(1, Target::Unresolved)];
+    }
+    let t = spans(&blanked);
+    let id = |i: usize, w: &str| matches!(t.get(i), Some((Tok::Id(x), ..)) if x == w);
+    let p = |i: usize, ch: char| matches!(t.get(i), Some((Tok::P(x), ..)) if *x == ch);
+    // The string literal at `i` (raw or not) and the index past it; None for an
+    // escape, which this does not decode.
+    let lit = |i: usize| -> Option<(String, usize)> {
+        let raw = id(i, "r");
+        let mut j = i + usize::from(raw);
+        let hashes = (j..).take_while(|&k| raw && p(k, '#')).count();
+        j += hashes;
+        let (Tok::Str, _, at) = t.get(j)? else { return None };
+        let end = (at + 1..blanked.len()).find(|&k| blanked[k] == '"')?;
+        let s: String = src[at + 1..end].iter().collect();
+        (raw || !s.contains('\\')).then_some((s, j + 1 + hashes))
+    };
+    let comma = |i: usize| i + usize::from(p(i, ','));
+    let mut out = Vec::new();
+    for i in 0..t.len() {
+        let line = t[i].1;
+        if id(i, "include") && p(i + 1, '!') {
+            let arg = i + 3;
+            let beside = lit(arg).filter(|(_, j)| t.get(comma(*j)).is_some_and(|x| matches!(x.0, Tok::P(')' | ']' | '}'))));
+            let package = || {
+                let head = id(arg, "concat") && p(arg + 1, '!') && id(arg + 3, "env") && p(arg + 4, '!');
+                let (var, j) = lit(arg + 6).filter(|_| head)?;
+                let (s, k) = lit(j + 2).filter(|_| var == "CARGO_MANIFEST_DIR" && p(j + 1, ','))?;
+                p(comma(k), ')').then_some(s)
+            };
+            out.push((line, match beside {
+                Some((s, _)) => Target::Beside(s),
+                None => package().map_or(Target::Unresolved, Target::Package),
+            }));
+        } else if id(i, "path") && p(i + 1, '=') && !p(i + 2, '=') && i > 0 && (p(i - 1, '[') || p(i - 1, ',')) && in_attribute(&t, i) {
+            out.push((line, lit(i + 2).map_or(Target::Unresolved, |(s, _)| Target::Beside(s))));
+        }
+    }
+    out
+}
+
+/// Is token `i` inside a `#[..]` / `#![..]`?
+fn in_attribute(t: &[(Tok, usize, usize)], i: usize) -> bool {
+    let is = |k: usize, ch: char| matches!(t[k].0, Tok::P(x) if x == ch);
+    let mut depth = 0i32;
+    for k in (0..i).rev() {
+        if is(k, ']') {
+            depth += 1;
+        } else if is(k, '[') {
+            if depth == 0 {
+                return k > 0 && (is(k - 1, '#') || (is(k - 1, '!') && k > 1 && is(k - 2, '#')));
+            }
+            depth -= 1;
+        }
+    }
+    false
+}
+
+/// The `include!`s and `#[path]`s through which a counted file reaches code the
+/// census does not count: a target it cannot resolve to a tracked .rs file, or
+/// one outside every area that spells `unsafe` (or declares a module, whose
+/// file this does not follow). A clean target outside is followed in turn. Any
+/// entry REFUSES the run. `files` is every tracked file the gate reads, with
+/// the Cargo.toml files (they say where a package starts).
+pub fn escapes(files: &BTreeMap<&str, &str>) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let mut todo: Vec<String> =
+        files.keys().filter(|p| p.ends_with(".rs") && matches!(place(p), Place::Area(_))).map(|p| p.to_string()).collect();
+    while let Some(from) = todo.pop() {
+        let dir = |p: &str| p.rsplit_once('/').map_or(String::new(), |x| x.0.to_string());
+        for (line, target) in includes(files[from.as_str()]) {
+            let to = match &target {
+                Target::Beside(s) if !s.starts_with('/') => join(&dir(&from), s),
+                Target::Package(s) => {
+                    let mut d = dir(&from);
+                    while !d.is_empty() && !files.contains_key(format!("{d}/Cargo.toml").as_str()) {
+                        d = dir(&d);
+                    }
+                    s.strip_prefix('/').and_then(|s| join(&d, s))
+                }
+                _ => None,
+            };
+            let Some(to) = to.filter(|t| t.ends_with(".rs") && files.contains_key(t.as_str())) else {
+                out.push(format!("{from}:{line} (names no tracked .rs file the census can find)"));
+                continue;
+            };
+            if matches!(place(&to), Place::Area(_)) || !seen.insert(to.clone()) {
+                continue;
+            }
+            let s = scan(files[to.as_str()]);
+            let t = tokens(&rust_code(files[to.as_str()]));
+            let module = t.windows(3).any(|w| matches!(w, [(Tok::Id(m), _), (Tok::Id(_), _), (Tok::P(';'), _)] if m == "mod"));
+            if !s.counts.is_empty() || !s.unplaced.is_empty() || s.fn_pointers > 0 || module {
+                out.push(format!("{from}:{line} (compiles {to}, which is in no counted area and {})", if module { "declares a module" } else { "spells `unsafe`" }));
+            }
+            todo.push(to);
+        }
+    }
+    out.sort();
+    out
+}
+
+/// `dir`/`rel` with `.` and `..` resolved; None when it leaves the repository.
+fn join(dir: &str, rel: &str) -> Option<String> {
+    let mut v: Vec<&str> = dir.split('/').filter(|s| !s.is_empty()).collect();
+    for s in rel.split('/') {
+        match s {
+            "" | "." => {}
+            ".." => {
+                v.pop()?;
+            }
+            s => v.push(s),
+        }
+    }
+    Some(v.join("/"))
 }
 
 /// One area's totals, in `COLUMNS` order.
@@ -368,6 +519,51 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
     ck("scope: the probe images are their own area, the rest of os/ is not",
         place("os/gust/src/bin/bench.rs") == Place::Area("os/gust/src/bin") && place("os/gust/src/main.rs") == Place::Area("os"));
     ck("scope: a new top-level directory is unknown", place("kernel/src/lib.rs") == Place::Unknown);
+
+    // Code a counted file pulls in from elsewhere.
+    let esc = |driver: &str, bench: &str| {
+        escapes(&BTreeMap::from([
+            ("drivers/a/Cargo.toml", ""),
+            ("drivers/a/src/lib.rs", driver),
+            ("drivers/a/src/b.rs", "unsafe fn counted_on_its_own() {}"),
+            ("benches/t.rs", bench),
+            ("benches/u.rs", "fn f() { unsafe { g() } }"),
+            ("benches/t.inc", "fn f() { unsafe { g() } }"),
+        ]))
+    };
+    let pkg = "include!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/../../benches/t.rs\"));";
+    let (clean, dirty) = ("fn f() { let _ = \"unsafe {\"; }", "fn f() { unsafe { g() } }");
+    for (what, inc) in [
+        ("include!", "// why\ninclude!(\"../../../benches/t.rs\");"),
+        ("include! of a raw string, after a block comment", "/* \" */ include! { r#\"../../../benches/t.rs\"# }"),
+        ("include! through CARGO_MANIFEST_DIR", pkg),
+        ("#[path]", "#[path = \"../../../benches/t.rs\"] mod t;"),
+        ("#[path] in cfg_attr", "#[cfg_attr(x, path = \"../../../benches/t.rs\")] mod t;"),
+    ] {
+        ck(&format!("include: {what} of a file without unsafe outside the areas passes"), esc(inc, clean).is_empty());
+        ck(&format!("PLANTED include: {what} of a file with unsafe outside the areas is refused"), esc(inc, dirty).len() == 1);
+    }
+    ck("PLANTED include: one reached through a clean file outside is refused", esc(pkg, "include!(\"u.rs\");").len() == 1);
+    ck("PLANTED include: an outside file that declares a module is refused", esc(pkg, "mod u;").len() == 1);
+    ck("include: a file in a counted area passes, it has its own rows", esc("include!(\"b.rs\");", clean).is_empty());
+    for (what, inc) in [
+        ("a file that is not .rs", "include!(\"../../../benches/t.inc\");"),
+        ("a file that is not tracked", "include!(\"gone.rs\");"),
+        ("OUT_DIR", "include!(concat!(env!(\"OUT_DIR\"), \"/x.rs\"));"),
+        ("a macro variable", "macro_rules! m { ($p:literal) => { include!($p); } }"),
+        ("a path with an escape", "include!(\"b\\x2ers\");"),
+        ("an absolute path", "include!(\"/benches/t.rs\");"),
+        ("a path out of the repository", "include!(\"../../../../t.rs\");"),
+    ] {
+        ck(&format!("PLANTED include: {what} is refused"), esc(inc, clean).len() == 1);
+    }
+    ck("PLANTED include: the gate itself refuses the run, not only the scanner", {
+        use crate::gates::trust_ledger::{census_of, check_scanned};
+        let c = census_of([("drivers/a/src/lib.rs", "include!(\"../../../benches/t.rs\");"), ("benches/t.rs", dirty)]);
+        check_scanned(&c).is_err_and(|e| e.contains("compiles benches/t.rs"))
+    });
+    ck("include: comments, strings, include_str! and a `path =` outside an attribute are none",
+        includes("// include!(\"x.rs\")\nconst S: &str = \"include!(\";\nconst T: &str = include_str!(\"x\");\nfn f() { let path = \"x\"; let a = [path = \"y\"]; }").is_empty());
 
     let a = |name: &str, images: bool, files: usize, block: usize| Area { name: name.into(), images, files, n: [block, 0, 0, 0, 0, 0, 1] };
     let two = [a("os/gust/src/bin", true, 3, 40), a("ffi", false, 2, 7)];

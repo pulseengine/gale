@@ -504,12 +504,17 @@ pub struct Census {
     /// `unsafe` the census cannot place: a token no rule covers (`path:line`),
     /// or a file under no listed area. Any entry REFUSES the run.
     pub unsafe_unplaced: Vec<String>,
+    /// `include!` / `#[path]` through which a counted file reaches code outside
+    /// the count (`unsafe_census::escapes`). Any entry REFUSES the run.
+    pub unsafe_escapes: Vec<String>,
 }
 
 pub fn census_of<'a, I: IntoIterator<Item = (&'a str, &'a str)>>(files: I) -> Census {
     let mut c = Census::default();
     let mut macros: Vec<String> = Vec::new();
     let mut bazel: Vec<(&str, &str)> = Vec::new();
+    let files: BTreeMap<&str, &str> = files.into_iter().collect();
+    c.unsafe_escapes = unsafe_census::escapes(&files);
     for (path, text) in files {
         if EXCLUDED_PREFIXES.iter().any(|p| path.starts_with(p)) {
             continue;
@@ -575,6 +580,12 @@ pub fn check_scanned(c: &Census) -> Result<(), String> {
             c.unsafe_unplaced.join(", ")
         ));
     }
+    if !c.unsafe_escapes.is_empty() {
+        return Err(format!(
+            "a counted file compiles code the unsafe census does not count: {} -- move that file into a counted area; refusing rather than leave its `unsafe` uncounted",
+            c.unsafe_escapes.join(", ")
+        ));
+    }
     for lang in ["rs", "v", "lean", "bazel"] {
         if c.scanned.get(lang).copied().unwrap_or(0) == 0 {
             return Err(format!("scanned 0 {lang} files -- an empty scan is not an empty ledger"));
@@ -583,12 +594,13 @@ pub fn check_scanned(c: &Census) -> Result<(), String> {
     Ok(())
 }
 
-/// Read every tracked `.rs`/`.v`/`.lean`/Bazel file.
+/// Read every tracked `.rs`/`.v`/`.lean`/Bazel file (and Cargo.toml, for where
+/// packages start).
 pub fn census(repo: &Path) -> Result<Census, String> {
     let out = std::process::Command::new("git")
         .arg("-C")
         .arg(repo)
-        .args(["ls-files", "-z", "--", "*.rs", "*.v", "*.lean", "*.bazel", "*.bzl", "BUILD", "*/BUILD"])
+        .args(["ls-files", "-z", "--", "*.rs", "*.v", "*.lean", "*.bazel", "*.bzl", "BUILD", "*/BUILD", "Cargo.toml", "*/Cargo.toml"])
         .output()
         .map_err(|e| format!("git ls-files: {e}"))?;
     if !out.status.success() {
