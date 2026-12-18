@@ -5959,6 +5959,42 @@ artifacts:
       model: claude-opus-5-5
       timestamp: 2026-11-22T22:00:00Z
 
+  - id: REQ-CI-SIEVE-004
+    type: sw-req
+    title: The Zephyr CI jobs run on every pull request that changes something a Zephyr build reads, and on no other
+    status: implemented
+    description: "Raised 2026-12-18: on the last 30 merged PRs (#559 to #604) the sieve-controlled jobs used 295 hours and 3 of 1,860 jobs skipped, because every heavy job read one class, `code`. SHALL: (1) sieve.toml has a class `zephyr` whose inputs sieve derives from the ffi crate's Cargo graph and the Zephyr module, plus the one repo script those workflows run (tools/coverage-delta.py); (2) the jobs of zephyr-tests.yml and llvm-lto.yml and the Zephyr legs of coverage.yml read only `zephyr`; (3) `code`, `cross_arch` and `v_closure` select no less than before on any tracked file; (4) every path no class claims, every toolchain, Bazel and sieve file, the fork pin, and every event but pull_request still run everything, so each merge to main runs all Zephyr jobs. Limit: src/ alone does not select `zephyr`; those builds read plain/, and the required job Verus-Strip Gate, which never skips, fails if the two differ."
+    tags: [ci, sieve, gate, zephyr]
+    fields:
+      priority: should
+      req-type: constraint
+      verification-criteria: "check-workflows and check-graph exit 0; a file-by-file comparison of the old and new sieve.toml over every tracked file, and over the last 400 first-parent commits, shows no class but the Zephyr jobs' narrower; planted edits to a Zephyr C source, Kconfig, CMakeLists, module.yml, the ffi crate, plain/, the fork pin, zephyr-tests.yml and coverage-delta.py each select `zephyr`, and edits to gust, a driver, tools/xtask and artifacts do not"
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+      - type: traces-to
+        target: REQ-CI-SIEVE-001
+    provenance:
+      created-by: ai-assisted
+      model: claude-opus-5-5
+      timestamp: 2026-12-19T00:00:00Z
+
+  - id: VER-CI-SIEVE-004
+    type: sw-verification
+    title: "The zephyr class narrows only the Zephyr jobs, and each planted Zephyr input still selects them"
+    status: implemented
+    description: "Measured 2026-12-19 with the released sieve 0.4.5. Old against new sieve.toml: 1,459 tracked files one at a time and 400 first-parent commits, 0 narrower in `code`, `cross_arch` and `v_closure` (6, 8 and 8 commits wider). Replay of 30 merged PRs (#559 to #604) in git mode: 17 still start the Zephyr jobs, and 7,609 of 17,382 measured Zephyr job minutes (44 %) would not have been spent. check-graph was also run on a draft of the class against the compiler's dependency file of a thumbv7m ffi build (2609/2609 controls). Replay of 322 failed runs back to 2026-06: of 29 pull-request runs that failed in a build or test step, 7 would not have selected `zephyr`: 3 changed zephyr-tests.yml itself, which today runs everything, and 4 were CI-only edits without a plausible link to the failure; their logs have expired, so the causes are not proven. Not covered: the C inputs come from the module directory, not from a build trace, and the planted edits test selection only; no faulty Zephyr build was run in CI."
+    tags: [ci, sieve, gate, zephyr, verification]
+    fields:
+      method: automated-test
+    links:
+      - type: verifies
+        target: REQ-CI-SIEVE-004
+    provenance:
+      created-by: ai-assisted
+      model: claude-opus-5-5
+      timestamp: 2026-12-19T00:00:00Z
+
   - id: REQ-CI-SIEVE-OBSERVE-001
     type: sw-req
     title: Each sieve skip in the judged window (the last N first-parent commits of main) is checked against main after the merge, and what cannot be compared is reported as uncompared

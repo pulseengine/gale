@@ -53,8 +53,8 @@ env:
 jobs:
   changes:
     # sieve (sieve.toml, pinned by .github/actions/setup-sieve) decides which
-    # heavy jobs this change needs. The jobs below read its `code` output (false
-    # only on a docs-only change) through the classifier `if:` form, so a skipped
+    # heavy jobs this change needs. The jobs below read its `zephyr` output (false
+    # when no Zephyr build reads a changed file) through the classifier `if:` form, so a skipped
     # job still REPORTS its required context; a workflow `paths:` would not
     # (gale#294). Any event but pull_request (push, merge_group, schedule) and a
     # failed, cancelled or silent classifier run them all.
@@ -66,7 +66,7 @@ jobs:
     env:
       HOME: /home/runner
     outputs:
-      code: ${{ steps.sieve.outputs.code }}
+      zephyr: ${{ steps.sieve.outputs.zephyr }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,7 +100,7 @@ jobs:
 
   zephyr-test:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.zephyr != 'false') }}
     name: "${{ matrix.primitive }} (qemu_cortex_m3)"
     runs-on: ubuntu-22.04
     timeout-minutes: 90
@@ -322,7 +322,7 @@ jobs:
   # =========================================================================
   zephyr-mpu-test:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.zephyr != 'false') }}
     name: "${{ matrix.primitive }} (mps2/an385)"
     runs-on: ubuntu-22.04
     timeout-minutes: 90
@@ -473,7 +473,7 @@ jobs:
   # =========================================================================
   zephyr-smp-test:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.zephyr != 'false') }}
     # Known issue: x86_64 SMP tests hang at boot (Gale shim interaction
     # with x86_64 SMP init). ARM Cortex-M tests pass. Tracked for investigation.
     continue-on-error: true
@@ -613,7 +613,7 @@ jobs:
   # =========================================================================
   size-comparison:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.zephyr != 'false') }}
     name: "Binary size comparison"
     runs-on: ubuntu-22.04
     timeout-minutes: 15

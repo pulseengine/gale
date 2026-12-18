@@ -7,6 +7,7 @@
       ],
       "outputs": [
         "code",
+        "zephyr",
         "cross_arch",
         "v_closure"
       ],
@@ -36,6 +37,20 @@
         "tools/ci/sieve-gate-probe.sh"
       ],
       "outputs": [
+        "zephyr"
+      ],
+      "controls": [
+        "zephyr/gale_sem.c"
+      ],
+      "negative_controls": [
+        "os/gust/src/main.rs"
+      ]
+    },
+    {
+      "command": [
+        "tools/ci/sieve-gate-probe.sh"
+      ],
+      "outputs": [
         "cross_arch"
       ],
       "controls": [
@@ -56,7 +71,7 @@
         "artifacts/requirements.yaml"
       ],
       "negative_controls": [
-        "drivers/uart-thin/src/lib.rs"
+        "src/sem.rs"
       ]
     }
   ]

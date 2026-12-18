@@ -18,18 +18,15 @@
 # [workflows] below), Cargo.lock or a toolchain or build-system file.
 schema = "sieve.config.v1"
 
-[run_all]
-# Added to sieve's built-in list. tools/ holds the gates and xtask every
-# workflow runs; bzl/ holds the Bazel rules (the same two prefixes the
-# reference classifier ran everything on).
-prefixes = ["tools/", "bzl/"]
-# Every Cargo.lock, nested ones too, runs everything, as in the reference and
-# the detectors this replaces. Without this line sieve scopes a nested
-# workspace's lock to the classes that build in it (sieve REQ-027); on gale's
-# last 400 commits that would skip the driver seam gate on 2 commits that
-# changed os/gust/Cargo.lock, which the reference ran it on. Turning the
-# scoping on is an owner decision, not part of the switch.
-basenames = ["Cargo.lock"]
+# No [run_all] list of our own. sieve's built-in list stays: sieve.toml,
+# .github/ (except the scoped edits under [workflows]), the Bazel build files,
+# the root Cargo.lock, a nested Cargo.lock no class builds with, and the
+# toolchain files. tools/, bzl/ and every Cargo.lock used to be listed here,
+# which started every Zephyr build for a change no Zephyr build reads. They are
+# now claimed by every class EXCEPT `zephyr` (the block marked "everything but
+# Zephyr" in each class below).
+# A path no class claims, a new top-level directory included, still runs
+# everything.
 
 # No [inert] list: the docs-only detector this replaces ran the heavy jobs on
 # artifacts/, schemas/ and rivet.yaml too, so they stay claimed (artifacts/)
@@ -47,9 +44,8 @@ cmake_root_vars = ["GALE_DIR"]
 # On a path no class claims sieve already runs everything, so `code` only has
 # to claim what the narrower classes below claim, plus the build graph of the
 # jobs that read it, so a change confined to that graph still selects `code`
-# without running everything. Read by: Rust Coverage, Zephyr C Coverage,
-# gust dissolved on Renode, LLVM LTO build + size comparison, Binary size
-# comparison (and their advisory siblings).
+# without running everything. Read by: Rust Coverage and gust dissolved on
+# Renode.
 [class.code]
 # drivers/dma-own is its own workspace: no class root reaches it (it is not a
 # *-thin driver, and os/gust/build.rs links only its committed dma-own-cm3.o),
@@ -70,6 +66,35 @@ hand = [
   # Named by the cross-arch gate's scripts and workflow (its policy record), so
   # not docs-only under the rule this class reproduces; no build reads it.
   "drivers/CROSS-ARCH.md",
+  # everything but Zephyr: what ran all classes before `zephyr` existed
+  "tools/",
+  "bzl/",
+  "benches/",
+  "crates/",
+  "drivers/",
+  "fuzz/",
+  "os/",
+  "ports/",
+  "safety/",
+  "schemas/",
+  "scripts/",
+  "targets/",
+  "tests/",
+  "upstream-reqif/",
+  "wit/",
+  "docs/architecture/",
+  "docs/ci/",
+  "docs/design/",
+  "docs/releases/",
+  "docs/toolchain-pin.md",
+  "AGENTS.md",
+  "README.md",
+  "binaries.toml",
+  "deny.toml",
+  "rivet.yaml",
+  "spec-cover.toml",
+  "verification-figures.toml",
+  ".gitignore",
 ]
 true_inputs = [
   "ffi/src/lib.rs",
@@ -84,6 +109,25 @@ true_inputs = [
   "artifacts/requirements.yaml",
 ]
 
+# `zephyr`: the jobs that build gale INTO Zephyr (zephyr-tests.yml, llvm-lto.yml
+# and the Zephyr legs of coverage.yml). They read the ffi crate with everything
+# it compiles in (plain/ through the root crate) and the Zephyr module; sieve
+# derives both. src/ alone does not select it: no Zephyr build reads src/, and
+# the required job Verus-Strip Gate, which never skips, fails if plain/ and the
+# stripped src/ differ.
+[class.zephyr]
+cargo = ["ffi/Cargo.toml"]
+zephyr = ["zephyr/module.yml"]
+# HAND-MAINTAINED: the one repo script those workflows run.
+hand = ["tools/coverage-delta.py"]
+true_inputs = [
+  "ffi/src/lib.rs",
+  "plain/src/sem.rs",
+  "zephyr/gale_sem.c",
+  "zephyr/module.yml",
+  "tools/coverage-delta.py",
+]
+
 # `cross_arch`: the driver seam gate (drv-cross-arch.yml). Same inputs as its
 # old step guard (^drivers/*-thin/, ^wit/hal/, the two scripts), derived from
 # each thin driver's Cargo graph (sources, build.rs, wit_bindgen::generate!
@@ -91,7 +135,40 @@ true_inputs = [
 [class.cross_arch]
 cargo_glob = ["drivers/*-thin/Cargo.toml"]
 # HAND-MAINTAINED: the gate's own scripts (shell + python, no build graph).
-hand = ["drivers/build-cross-arch.sh", "drivers/check-cross-arch.py"]
+hand = [
+  "drivers/build-cross-arch.sh",
+  "drivers/check-cross-arch.py",
+  # everything but Zephyr: what ran all classes before `zephyr` existed
+  "ffi/Cargo.lock",
+  "tools/",
+  "bzl/",
+  "benches/",
+  "crates/",
+  "drivers/",
+  "fuzz/",
+  "os/",
+  "ports/",
+  "safety/",
+  "schemas/",
+  "scripts/",
+  "targets/",
+  "tests/",
+  "upstream-reqif/",
+  "wit/",
+  "docs/architecture/",
+  "docs/ci/",
+  "docs/design/",
+  "docs/releases/",
+  "docs/toolchain-pin.md",
+  "AGENTS.md",
+  "README.md",
+  "binaries.toml",
+  "deny.toml",
+  "rivet.yaml",
+  "spec-cover.toml",
+  "verification-figures.toml",
+  ".gitignore",
+]
 true_inputs = ["drivers/uart-thin/src/lib.rs", "drivers/build-cross-arch.sh"]
 
 # `v_closure`: "no requirement lags its closed V" (rivet-v-closure.yml). Its
@@ -104,7 +181,39 @@ true_inputs = ["drivers/uart-thin/src/lib.rs", "drivers/build-cross-arch.sh"]
 # The checker is built from tools/xtask, so the class claims everything that
 # build reads (cross-class rule [d]); the store itself is artifacts/.
 cargo = ["tools/xtask/Cargo.toml"]
-hand = ["artifacts/"]
+hand = [
+  "artifacts/",
+  # everything but Zephyr: what ran all classes before `zephyr` existed
+  "ffi/Cargo.lock",
+  "tools/",
+  "bzl/",
+  "benches/",
+  "crates/",
+  "drivers/",
+  "fuzz/",
+  "os/",
+  "ports/",
+  "safety/",
+  "schemas/",
+  "scripts/",
+  "targets/",
+  "tests/",
+  "upstream-reqif/",
+  "wit/",
+  "docs/architecture/",
+  "docs/ci/",
+  "docs/design/",
+  "docs/releases/",
+  "docs/toolchain-pin.md",
+  "AGENTS.md",
+  "README.md",
+  "binaries.toml",
+  "deny.toml",
+  "rivet.yaml",
+  "spec-cover.toml",
+  "verification-figures.toml",
+  ".gitignore",
+]
 true_inputs = ["artifacts/requirements.yaml"]
 
 [workflows]
@@ -150,9 +259,9 @@ scope_leaf_edits = true
 [workflows.job_outputs]
 # HAND-MAINTAINED: required job -> the classifier outputs its `if:` may read.
 "Rust Coverage" = ["code"]
-"Zephyr C Coverage" = ["code"]
+"Zephyr C Coverage" = ["zephyr"]
 "gust dissolved on Renode (M3: kernel 8K / control 64K / F100)" = ["code"]
-"LLVM LTO build + size comparison" = ["code"]
-"Binary size comparison" = ["code"]
+"LLVM LTO build + size comparison" = ["zephyr"]
+"Binary size comparison" = ["zephyr"]
 "seam survives lowering on ARM and RISC-V (all thin drivers)" = ["cross_arch"]
 "no requirement lags its closed V" = ["v_closure"]
