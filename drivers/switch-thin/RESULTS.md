@@ -1,5 +1,7 @@
 # switch-thin — the last isolation-core module, and the whole core fused
 
+> The words "full" and "proved" in these results come from witness, which can give them wrongly (see the warning on its release pages). Treat them as unchecked.
+
 **Date:** 2026-08-11 · **T2 / REQ-OS-OBJVERIFY-001 stage 2, final module** ·
 meld 0.41.3 (per-module) / **0.48.0** (the fused core), loom 1.2.0,
 synth **0.57.0** (the fused core and its execution; per-module figures below

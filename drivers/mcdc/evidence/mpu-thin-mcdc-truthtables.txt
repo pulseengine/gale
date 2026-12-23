@@ -1,3 +1,5 @@
+The words "full" and "proved" in these results come from witness, which can give them wrongly (see the warning on its release pages). Treat them as unchecked.
+
 module: /tmp/w43-mpu/core.inst.wasm
 decisions: 2/18 full MC/DC; conditions: 12 proved, 6 gap, 43 dead
 
