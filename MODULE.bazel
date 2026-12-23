@@ -1,7 +1,6 @@
-"""Gale — formally verified Zephyr kernel primitives for ASIL-D safety-critical systems.
+"""Gale — a Rust reimplementation of Zephyr kernel primitives, aimed at ASIL-D (not certified).
 
-Zephyr's wind, hardened through formal verification.
-Verus (SMT/Z3) + Rocq (theorem proving).
+Verus (SMT/Z3) contracts on the source, Rocq proofs over abstract models.
 """
 
 module(

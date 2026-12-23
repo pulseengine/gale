@@ -7,8 +7,8 @@ project:
   - stpa
   - safety-case
   - gale
-  description: 'Formally verified Rust port of Zephyr RTOS kernel primitives. ASIL-D
-    targeted. Dual-track verification: Verus (SMT/Z3) + Rocq (theorem proving).
+  description: 'Rust port of Zephyr RTOS kernel primitives. ASIL-D targeted, not
+    certified. Verus (SMT/Z3) contracts on the source, Rocq over abstract models.
 
     '
 sources:

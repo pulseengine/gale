@@ -1,13 +1,13 @@
-//! Gale — formally verified Zephyr kernel primitives.
+//! Gale — a Rust reimplementation of Zephyr kernel primitives.
 //!
-//! Zephyr's wind, hardened through formal verification.
-//! ASIL-D safety-critical, ISO 26262 certified kernel objects.
+//! Aimed at ASIL-D safety-critical use. Not certified to any standard.
+//! What the proofs cover and what not: docs/safety/verification-honesty.md.
 //!
 //! Verification tracks:
-//! - **Verus (this crate)**: SMT-backed proofs of functional correctness,
-//!   memory safety, and absence of arithmetic overflow.
-//! - **Rocq-of-Rust (plain/ directory)**: Theorem-prover-backed proofs of
-//!   deeper properties (refinement, noninterference, deadlock freedom).
+//! - **Verus (this crate)**: SMT-checked contracts on the Rust source;
+//!   `external_body` functions are trusted, not checked.
+//! - **Rocq (proofs/ directory)**: invariants of hand-written abstract
+//!   models, not connected to this code by a proof.
 //!
 //! ## Modules
 //!

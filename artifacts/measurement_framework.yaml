@@ -99,7 +99,7 @@ artifacts:
     status: draft
     description: >
       Any benchmark, timing, or performance number published by Gale and
-      used for ASIL-D certification, customer procurement, or regression
+      used for the safety case, customer procurement, or regression
       detection must be produced by a measurement framework whose
       statistical properties are declared, reproducible, and suitable for
       independent assessor review.
@@ -144,7 +144,7 @@ artifacts:
 
       The framework shall be the sole path by which Gale publishes timing
       or performance numbers in:
-        - the safety case / ASIL-D certification dossier,
+        - the safety case,
         - customer-facing procurement material,
         - CI regression dashboards and release notes.
 
