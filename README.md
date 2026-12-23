@@ -25,6 +25,11 @@ base, the native code you must trust.</sub>
 > can mark it as never executable in your own `mpu_write` function.
 > (3) If you link `iso-core-fused-cm3.o`, register r11 must be 0 in every call into it. Otherwise the
 > memory protection table may not be set up. There is no fixed release yet.
+>
+> gust:os (gale-nano 0.6.0 to 0.10.0, and the sources since v0.4.0): after 1,024 bytes of log text
+> in total, or one longer text, the whole component stops, including its clock and tasks. There is
+> no fixed version yet; until there is, don't use its log function in a program that has to keep
+> running.
 
 **Build & test**
 [![Rust CI](https://github.com/pulseengine/gale/actions/workflows/bazel-tests.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/bazel-tests.yml)
