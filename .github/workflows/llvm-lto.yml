@@ -48,8 +48,8 @@ env:
 jobs:
   changes:
     # sieve (sieve.toml, pinned by .github/actions/setup-sieve) decides which
-    # heavy jobs this change needs. The jobs below read its `code` output (false
-    # only on a docs-only change) through the classifier `if:` form, so a skipped
+    # heavy jobs this change needs. The jobs below read its `zephyr` output (false
+    # when no Zephyr build reads a changed file) through the classifier `if:` form, so a skipped
     # job still REPORTS its required context; a workflow `paths:` would not
     # (gale#294). Any event but pull_request (push, merge_group, schedule) and a
     # failed, cancelled or silent classifier run them all.
@@ -61,7 +61,7 @@ jobs:
     env:
       HOME: /home/runner
     outputs:
-      code: ${{ steps.sieve.outputs.code }}
+      zephyr: ${{ steps.sieve.outputs.zephyr }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,7 +95,7 @@ jobs:
 
   llvm-lto-build:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.zephyr != 'false') }}
     name: "LLVM LTO build + size comparison"
     runs-on: ubuntu-22.04
     # MEASURED BOUND (gale#382). Job durations over 12 runs:
@@ -448,7 +448,7 @@ jobs:
 
   llvm-lto-test:
     needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code != 'false') }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.zephyr != 'false') }}
     name: "llvm-lto-test"
     runs-on: ubuntu-22.04
     # MEASURED BOUND (gale#382). Job durations over 12 runs:

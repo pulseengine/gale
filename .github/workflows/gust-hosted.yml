@@ -10,12 +10,13 @@
 # (`cargo xtask check platform-decl --result`, REQ-ARCH-PLATFORM-DECL-001).
 #
 # Three hosts, because the port's behaviour differs between them (page size,
-# SIGSEGV vs SIGBUS): x86-64 Linux, aarch64 Linux, arm64 macOS. Every step is a
+# SIGSEGV vs SIGBUS): x86-64 and aarch64 Linux here, arm64 macOS in
+# gust-hosted-macos.yml (daily, and on changes to the port). Every step is a
 # `cargo xtask` command; no verdict logic lives in this file.
 #
 # The two Linux legs are required contexts (owner decision 135d76, 2026-12-05),
 # so this workflow has no path filter and runs on merge_group too: a required
-# context must report on every PR and in the queue. macOS stays advisory.
+# context must report on every PR and in the queue. macOS is advisory and runs apart from them.
 
 name: gust hosted
 
@@ -66,35 +67,6 @@ jobs:
   linux-aarch64:
     name: "hosted two-tenant (Linux aarch64)"
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        timeout-minutes: 5
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
-        timeout-minutes: 5
-        with:
-          toolchain: 1.100.0
-      - name: Negative control -- bad REPORT files must be red, good ones green
-        timeout-minutes: 10
-        run: cargo xtask hosted two-tenant --self-test
-      - name: The port's and the hosted crate's tests
-        timeout-minutes: 10
-        run: cargo xtask hosted port-tests
-      - name: Two tenants, three arms (on CONTAINED, no-regions LANDED, grant-hole RED)
-        timeout-minutes: 10
-        run: cargo xtask hosted two-tenant --result os/gust-hosted/target/two-tenant-result.json
-      # REQ-ARCH-PLATFORM-DECL-001: the level ports/host/posix/platform.toml declares
-      # must be the level this host's run shows. Runs only when the arms ran.
-      - name: Negative control -- planted declarations and results must be red
-        timeout-minutes: 5
-        run: cargo xtask check platform-decl --self-test
-      - name: The declared protection level equals what this run shows
-        timeout-minutes: 5
-        run: cargo xtask check platform-decl --result os/gust-hosted/target/two-tenant-result.json
-
-  macos-arm64:
-    name: "hosted two-tenant (macOS arm64)"
-    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
