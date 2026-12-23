@@ -16,6 +16,16 @@ dissolve pipeline (fuse components → inline → AOT-compile to the MCU) ·
 only a small mmio capability (<code>gust:hal</code>) · <i>TCB</i> = trusted computing
 base, the native code you must trust.</sub>
 
+> **Known faults in gust's partition switch and memory protection** in v0.4.0 to v0.10.0 and
+> on `main`; (3) since v0.7.0:
+> (1) If your region-swap function reports that the memory protection couldn't be set, the switch
+> ignores this and starts the next partition anyway, usually with the previous one's memory rights.
+> In that case, don't return from your function: bring your outputs to a safe state and stop there.
+> (2) Memory that a partition may write can also be executed as code (see `src/mpu_switch.rs`). You
+> can mark it as never executable in your own `mpu_write` function.
+> (3) If you link `iso-core-fused-cm3.o`, register r11 must be 0 in every call into it. Otherwise the
+> memory protection table may not be set up. There is no fixed release yet.
+
 **Build & test**
 [![Rust CI](https://github.com/pulseengine/gale/actions/workflows/bazel-tests.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/bazel-tests.yml)
 [![Zephyr Tests](https://github.com/pulseengine/gale/actions/workflows/zephyr-tests.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/zephyr-tests.yml)
