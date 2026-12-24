@@ -15,7 +15,6 @@
     clippy::cast_possible_truncation
 )]
 
-use gale::error::*;
 
 // =====================================================================
 // Reference model: POSIX/FreeRTOS counting semaphore
