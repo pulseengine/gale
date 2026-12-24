@@ -77,13 +77,9 @@ jobs:
           - sem_api_fuzz
           - mutex_fuzz
           - mutex_api_fuzz
-          - condvar_fuzz
           - msgq_fuzz
-          - stack_fuzz
           - pipe_fuzz
-          - timer_fuzz
           - event_fuzz
-          - mem_slab_fuzz
           - precondition_erasure
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

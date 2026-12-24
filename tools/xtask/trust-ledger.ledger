@@ -101,8 +101,8 @@ kani::assume src/health_monitor.rs 9 VER-HONESTY-LEDGER-GATE-001
 kani::assume src/mpu_switch.rs 11 VER-HONESTY-LEDGER-GATE-001
 kani::assume src/partition_check.rs 4 VER-OS-PTCHECK-001
 kani::assume src/partition_switch.rs 12 VER-HONESTY-LEDGER-GATE-001
-kani::assume tests/kani_equivalence.rs 36 VER-HONESTY-LEDGER-GATE-001
-kani::assume tests/kani_harnesses.rs 78 VER-HONESTY-LEDGER-GATE-001
+kani::assume tests/kani_equivalence.rs 18 VER-HONESTY-LEDGER-GATE-001
+kani::assume tests/kani_harnesses.rs 48 VER-HONESTY-LEDGER-GATE-001
 kani::unwind drivers/i2c-v2-thin/src/lib.rs 1 257 VER-HONESTY-LEDGER-GATE-001
 kani::unwind drivers/lpspi-thin/src/lib.rs 3 15,15,31 VER-DRV-LPSPI-001
 kani::unwind drivers/lpuart-thin/src/lib.rs 8 6,26,27,27,27,27,27,27 VER-DRV-LPUART-001
@@ -118,24 +118,14 @@ kani::unwind src/health_monitor.rs 4 7,8,8,8 VER-HONESTY-LEDGER-GATE-001
 kani::unwind src/mpu_switch.rs 9 33,33,33,33,33,33,33,33,33 VER-HONESTY-LEDGER-GATE-001
 kani::unwind src/partition_check.rs 8 9,33,33,49,49,49,49,49 VER-OS-PTCHECK-001
 kani::unwind src/partition_switch.rs 1 5 VER-HONESTY-LEDGER-GATE-001
-kani::unwind tests/kani_equivalence.rs 9 5,5,9,17,17,17,17,17,17 VER-HONESTY-LEDGER-GATE-001
-kani::unwind tests/kani_harnesses.rs 24 5,6,6,6,6,6,6,6,6,6,6,9,9,9,9,9,11,11,17,17,17,17,17,17 VER-HONESTY-LEDGER-GATE-001
+kani::unwind tests/kani_equivalence.rs 1 9 VER-HONESTY-LEDGER-GATE-001
+kani::unwind tests/kani_harnesses.rs 12 6,6,6,6,6,6,6,9,9,9,9,9 VER-HONESTY-LEDGER-GATE-001
 verus:external_body src/executor.rs 1 VER-HONESTY-LEDGER-GATE-001
-verus:external_body src/ipc.rs 22 VER-HONESTY-LEDGER-GATE-001
-verus:external_body src/mmu.rs 20 VER-HONESTY-LEDGER-GATE-001
 verus:external_body src/mpu.rs 1 VER-HONESTY-LEDGER-GATE-001
 verus:external_body src/mpu_switch.rs 1 VER-HONESTY-LEDGER-GATE-001
-verus:external_body src/net_buf.rs 36 VER-HONESTY-LEDGER-GATE-001
 verus:external_body src/partition_switch.rs 3 VER-HONESTY-LEDGER-GATE-001
-verus:external_body src/pm.rs 22 VER-HONESTY-LEDGER-GATE-001
 verus:external_body src/poll.rs 2 VER-HONESTY-LEDGER-GATE-001
-verus:external_body src/sched.rs 4 VER-HONESTY-LEDGER-GATE-001
-verus:external_body src/thread_lifecycle.rs 5 VER-HONESTY-LEDGER-GATE-001
-verus:external_body src/usage.rs 18 VER-HONESTY-LEDGER-GATE-001
-verus:assume_specification src/sched.rs 2 VER-HONESTY-LEDGER-GATE-001
 rocq:Admitted proofs/poll_proofs.v 22 VER-HONESTY-LEDGER-GATE-001
-rocq:Admitted proofs/sched_proofs.v 13 VER-HONESTY-LEDGER-GATE-001
-rocq:Admitted proofs/thread_lifecycle_proofs.v 29 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set bzl/private/verus_to_rocq.bzl 1 VER-HONESTY-LEDGER-GATE-001
-rocq:impredicative-set plain/BUILD.bazel 11 VER-HONESTY-LEDGER-GATE-001
-rocq:impredicative-set proofs/BUILD.bazel 11 VER-HONESTY-LEDGER-GATE-001
+rocq:impredicative-set plain/BUILD.bazel 5 VER-HONESTY-LEDGER-GATE-001
+rocq:impredicative-set proofs/BUILD.bazel 6 VER-HONESTY-LEDGER-GATE-001

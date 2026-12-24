@@ -1,6 +1,6 @@
-//! Differential equivalence tests — Semaphore (FFI vs Model).
+//! Differential equivalence tests — Semaphore (second implementation vs gale).
 //!
-//! Verifies that the FFI semaphore functions produce the same results as
+//! Verifies that a separately written semaphore implementation gives the same results as
 //! the Verus-verified model functions in gale::sem.
 
 #![allow(
@@ -25,10 +25,10 @@ use gale::error::*;
 use gale::sem::{self, GiveDecision, TakeDecision};
 
 // =====================================================================
-// FFI replicas — pure Rust reimplementations of the FFI logic
+// The second implementation, written out separately from src/
 // =====================================================================
 
-/// Replica of gale_sem_count_init (ffi/src/lib.rs).
+/// Second implementation of gale_sem_count_init.
 fn ffi_sem_count_init(initial_count: u32, limit: u32) -> i32 {
     if limit == 0 || initial_count > limit {
         EINVAL
@@ -37,7 +37,7 @@ fn ffi_sem_count_init(initial_count: u32, limit: u32) -> i32 {
     }
 }
 
-/// Replica of gale_sem_count_give (ffi/src/lib.rs).
+/// Second implementation of gale_sem_count_give.
 fn ffi_sem_count_give(count: u32, limit: u32) -> u32 {
     // Mirrors: count += (count != limit) ? 1 : 0
     if count != limit {
@@ -59,7 +59,7 @@ struct FfiSemGiveDecision {
 const FFI_SEM_ACTION_INCREMENT: u8 = 0;
 const FFI_SEM_ACTION_WAKE: u8 = 1;
 
-/// Replica of gale_k_sem_give_decide (ffi/src/lib.rs).
+/// Second implementation of gale_k_sem_give_decide.
 fn ffi_sem_give_decide(count: u32, limit: u32, has_waiter: bool) -> FfiSemGiveDecision {
     if has_waiter {
         FfiSemGiveDecision {
@@ -93,7 +93,7 @@ struct FfiSemTakeDecision {
 const FFI_SEM_TAKE_RETURN: u8 = 0;
 const FFI_SEM_TAKE_PEND: u8 = 1;
 
-/// Replica of gale_k_sem_take_decide (ffi/src/lib.rs).
+/// Second implementation of gale_k_sem_take_decide.
 fn ffi_sem_take_decide(count: u32, is_no_wait: bool) -> FfiSemTakeDecision {
     if count > 0 {
         #[allow(clippy::arithmetic_side_effects)]

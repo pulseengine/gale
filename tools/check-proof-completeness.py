@@ -41,15 +41,11 @@ QED = re.compile(r"\bQed\.")
 THEOREM = re.compile(r"^\s*(Theorem|Lemma|Corollary)\b", re.M)
 SORRY = re.compile(r"\bsorry\b")
 
-# LEDGER of incomplete proofs. Each entry is the EXACT admit count. These three
-# files state their theorems and prove none of them; two carry an honest reason
-# in-file ("Z.lor_le may not exist in Coq 9.0", "needs Coq 9.0 tactic
-# debugging"). Recorded rather than hidden, so the FV posture is legible from
+# LEDGER of incomplete proofs. Each entry is the EXACT admit count. This
+# file states its theorems and proves none of them. Recorded rather than hidden, so the FV posture is legible from
 # the gate rather than only from reading 800 lines of Rocq.
 ADMITTED_LEDGER = {
     "poll_proofs.v": 22,
-    "sched_proofs.v": 13,
-    "thread_lifecycle_proofs.v": 29,
 }
 
 # Empty proof files that are nonetheless named CI targets. An empty file passes

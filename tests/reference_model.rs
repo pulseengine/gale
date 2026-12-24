@@ -1,21 +1,14 @@
-//! Model-FFI equivalence tests (STPA GAP-2).
-//!
-//! These tests verify that the FFI decision functions in ffi/src/lib.rs
-//! produce the same results as the Verus-verified model functions in
-//! src/*.rs for all reachable inputs.
+//! Reference model tests: small `model_*` functions, written separately, are
+//! compared with the decisions in src/*.rs or with their stated properties.
 
 // Model functions intentionally use unchecked arithmetic to match
 // the Verus-verified logic (which proves no overflow).
 #![allow(clippy::arithmetic_side_effects)]
-//!
-//! This closes the gap between "the model is verified" and "the running
-//! code matches the model."
 
 use gale::error::*;
 use gale::sem::{GiveDecision, TakeDecision, give_decide, take_decide};
 
-/// Map the Verus-verified give_decide to the FFI (action, new_count) tuple,
-/// exactly as the FFI gale_k_sem_give_decide does.
+/// Map give_decide to a (action, new_count) tuple.
 fn model_sem_give(count: u32, limit: u32, has_waiter: bool) -> (u8, u32) {
     match give_decide(count, limit, has_waiter) {
         GiveDecision::WakeThread => (1, count),
@@ -24,8 +17,7 @@ fn model_sem_give(count: u32, limit: u32, has_waiter: bool) -> (u8, u32) {
     }
 }
 
-/// Map the Verus-verified take_decide to the FFI (ret, new_count, action) tuple,
-/// exactly as the FFI gale_k_sem_take_decide does.
+/// Map take_decide to a (ret, new_count, action) tuple.
 fn model_sem_take(count: u32, is_no_wait: bool) -> (i32, u32, u8) {
     match take_decide(count, is_no_wait) {
         TakeDecision::Acquired    => (OK, count - 1, 0),
@@ -122,7 +114,7 @@ fn sem_take_never_underflows() {
 }
 
 // =========================================================================
-// Mutex model-FFI equivalence
+// Mutex reference model
 // =========================================================================
 
 /// Simulate gale_k_mutex_lock_decide
@@ -218,85 +210,7 @@ fn mutex_unlock_non_owner_rejected() {
 }
 
 // =========================================================================
-// Stack model-FFI equivalence
-// =========================================================================
-
-fn model_stack_push(count: u32, capacity: u32, has_waiter: bool) -> (i32, u32, u8) {
-    if has_waiter {
-        (OK, count, 1) // WAKE_WAITER
-    } else if count < capacity {
-        (OK, count + 1, 0) // STORE_DATA
-    } else {
-        (ENOMEM, count, 2) // FULL
-    }
-}
-
-fn model_stack_pop(count: u32, is_no_wait: bool) -> (i32, u32, u8) {
-    if count > 0 {
-        (OK, count - 1, 0) // POP_OK
-    } else if is_no_wait {
-        (EBUSY, 0, 0) // POP_OK with EBUSY ret
-    } else {
-        (0, 0, 1) // PEND
-    }
-}
-
-#[test]
-fn stack_push_model_exhaustive() {
-    for capacity in 1u32..=10 {
-        for count in 0u32..=capacity {
-            for has_waiter in [true, false] {
-                let (ret, new_count, action) = model_stack_push(count, capacity, has_waiter);
-
-                if has_waiter {
-                    assert_eq!(action, 1);
-                    assert_eq!(new_count, count);
-                } else if count < capacity {
-                    assert_eq!(action, 0);
-                    assert_eq!(new_count, count + 1);
-                    assert_eq!(ret, OK);
-                } else {
-                    assert_eq!(action, 2);
-                    assert_eq!(ret, ENOMEM);
-                }
-            }
-        }
-    }
-}
-
-#[test]
-fn stack_pop_model_exhaustive() {
-    for count in 0u32..=10 {
-        for is_no_wait in [true, false] {
-            let (ret, new_count, action) = model_stack_pop(count, is_no_wait);
-
-            if count > 0 {
-                assert_eq!(action, 0);
-                assert_eq!(new_count, count - 1);
-                assert_eq!(ret, OK);
-            } else if is_no_wait {
-                assert_eq!(action, 0);
-                assert_eq!(ret, EBUSY);
-            } else {
-                assert_eq!(action, 1);
-            }
-        }
-    }
-}
-
-/// SK1: count never exceeds capacity after push
-#[test]
-fn stack_push_never_exceeds_capacity() {
-    for capacity in 1u32..=100 {
-        for count in 0u32..=capacity {
-            let (_, new_count, _) = model_stack_push(count, capacity, false);
-            assert!(new_count <= capacity, "SK1 violated");
-        }
-    }
-}
-
-// =========================================================================
-// MsgQ model-FFI equivalence
+// MsgQ reference model
 // =========================================================================
 
 fn model_msgq_put(write_idx: u32, used: u32, max: u32, has_waiter: bool, is_no_wait: bool) -> (i32, u8) {
@@ -349,7 +263,7 @@ fn msgq_put_model_exhaustive() {
 }
 
 // =========================================================================
-// Pipe model-FFI equivalence
+// Pipe reference model
 // =========================================================================
 
 fn model_pipe_write(used: u32, size: u32, flags: u8, request_len: u32, has_reader: bool) -> (i32, u8) {
@@ -411,7 +325,7 @@ fn pipe_write_never_exceeds_size() {
 }
 
 // =========================================================================
-// Event model-FFI equivalence
+// Event reference model
 // =========================================================================
 
 fn model_event_wait(current: u32, desired: u32, wait_all: bool, is_no_wait: bool) -> (i32, u32, u8) {

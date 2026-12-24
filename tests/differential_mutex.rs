@@ -1,6 +1,6 @@
-//! Differential equivalence tests — Mutex (FFI vs Model).
+//! Differential equivalence tests — Mutex (second implementation vs gale).
 //!
-//! Verifies that the FFI mutex functions produce the same results as
+//! Verifies that a separately written mutex implementation gives the same results as
 //! the Verus-verified model functions in gale::mutex.
 
 #![allow(
@@ -25,7 +25,7 @@ use gale::error::*;
 use gale::mutex::{self, LockDecision, UnlockDecisionKind};
 
 // =====================================================================
-// FFI replicas — pure Rust reimplementations of the FFI logic
+// The second implementation, written out separately from src/
 // =====================================================================
 
 /// Decision struct matching GaleMutexLockDecision.
@@ -40,7 +40,7 @@ const FFI_MUTEX_ACTION_ACQUIRED: u8 = 0;
 const FFI_MUTEX_ACTION_PEND: u8 = 1;
 const FFI_MUTEX_ACTION_BUSY: u8 = 2;
 
-/// Replica of gale_k_mutex_lock_decide (ffi/src/lib.rs).
+/// Second implementation of gale_k_mutex_lock_decide.
 fn ffi_mutex_lock_decide(
     lock_count: u32,
     owner_is_null: bool,
@@ -89,7 +89,7 @@ fn ffi_mutex_lock_decide(
     }
 }
 
-/// Replica of gale_mutex_lock_validate (ffi/src/lib.rs).
+/// Second implementation of gale_mutex_lock_validate.
 /// Returns (ret, new_lock_count).
 fn ffi_mutex_lock_validate(
     lock_count: u32,
@@ -116,7 +116,7 @@ const FFI_MUTEX_UNLOCK_RELEASED: u8 = 0;
 const FFI_MUTEX_UNLOCK_UNLOCKED: u8 = 1;
 const FFI_MUTEX_UNLOCK_ERROR: u8 = 2;
 
-/// Replica of gale_k_mutex_unlock_decide (ffi/src/lib.rs).
+/// Second implementation of gale_k_mutex_unlock_decide.
 fn ffi_mutex_unlock_decide(
     lock_count: u32,
     owner_is_null: bool,
@@ -151,7 +151,7 @@ fn ffi_mutex_unlock_decide(
     }
 }
 
-/// Replica of gale_mutex_unlock_validate (ffi/src/lib.rs).
+/// Second implementation of gale_mutex_unlock_validate.
 /// Returns (ret, new_lock_count).
 /// GALE_MUTEX_RELEASED=1, GALE_MUTEX_UNLOCKED=0.
 fn ffi_mutex_unlock_validate(

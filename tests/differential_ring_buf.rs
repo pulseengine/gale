@@ -1,6 +1,6 @@
-//! Differential equivalence tests — RingBuf (FFI vs Model).
+//! Differential equivalence tests — RingBuf (second implementation vs gale).
 //!
-//! Verifies that the FFI ring buffer functions produce the same results
+//! Verifies that a separately written ring buffer implementation gives the same results
 //! as the Verus-verified model functions in gale::ring_buf.
 
 #![allow(
@@ -25,7 +25,7 @@ use gale::error::*;
 use gale::ring_buf::RingBuf;
 
 // =====================================================================
-// FFI replicas — pure Rust reimplementations of the FFI logic
+// The second implementation, written out separately from src/
 // =====================================================================
 
 /// Replica of gale_ring_buf_claim_decide.

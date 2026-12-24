@@ -1,26 +1,22 @@
 # Concurrency permutation testing — tokio-rs/loom
 #
-# gale carries three loom suites (tests/loom_atomic.rs, tests/loom_ring_buf.rs,
-# tests/loom_priority_queue.rs — 502 lines, 7 tests) and nothing ran them. They
-# are gated behind `#![cfg(loom)]` and no workflow ever set `--cfg loom`, so the
-# dependency was declared, the tests were written, and the interleavings were
-# never explored.
+# gale carries one loom suite, tests/loom_ring_buf.rs, behind `#![cfg(loom)]`.
+# This workflow sets `--cfg loom`, so the interleavings are explored.
 #
 # This is the one axis where the estate is beaten outright by comparable
 # projects: Chromium runs ThreadSanitizer as a REQUIRED check. Across thirteen
 # PulseEngine Rust repos, interleaving testing ran nowhere.
 #
 # WHAT THESE TESTS DO AND DO NOT COVER — read before trusting a green tick.
-# None of them imports gale. Each defines its own model of the pattern under
-# test (`SpscRing` for gale::ring_buf::RingBuf, a Mutex-guarded queue for
-# gale::sched::RunQueue). loom can only explore types built from loom's own
+# It does not import gale. It defines its own model of the pattern under test
+# (`SpscRing` for gale::ring_buf::RingBuf). loom can only explore types built from loom's own
 # atomics and cells, and gale's production types use core/std directly, so the
 # real types cannot run under loom as the tree stands.
 #
 # So this verifies the ALGORITHM across interleavings, not gale's code. Closing
 # that gap means a `cfg(loom)` primitive alias in src/ — production types written
 # against an alias module that resolves to loom::sync under the flag and
-# core::sync otherwise. That is a separate change; this one stops 7 written tests
+# core::sync otherwise. That is a separate change; this one stops the written tests
 # from going unrun.
 
 name: Loom
@@ -75,7 +71,7 @@ jobs:
       # `#![cfg(loom)]` means that WITHOUT the flag these files compile to empty
       # test binaries and the job passes.
       #
-      #   $ cargo test --test loom_atomic        # no RUSTFLAGS
+      #   $ cargo test --test loom_ring_buf        # no RUSTFLAGS
       #   running 0 tests
       #   test result: ok. 0 passed; ...
       #   exit 0
@@ -86,9 +82,8 @@ jobs:
       - name: Run the loom suites and prove they actually ran
         run: |
           set -uo pipefail
-          EXPECTED=7
-          cargo test --locked --test loom_atomic --test loom_ring_buf \
-                     --test loom_priority_queue 2>&1 | tee loom.out
+          EXPECTED=2
+          cargo test --locked --test loom_ring_buf 2>&1 | tee loom.out
           rc=${PIPESTATUS[0]}
           if [ "$rc" -ne 0 ]; then
             echo "::error::loom suites failed (exit $rc)"

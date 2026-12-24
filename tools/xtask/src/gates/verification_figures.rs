@@ -42,11 +42,11 @@
 //!
 //! # Why job names go through a ledger
 //!
-//! "Verus SMT (39 modules)" and "Kani BMC (185 harnesses)" are required
-//! contexts: branch protection matches them by name, so renaming them is an
-//! org-admin change made together with the branch-protection list. Until then
-//! the disagreement is printed on every run and listed, with its reason, in
-//! `verification-figures.toml`; deleting the entry makes the gate fail.
+//! A required context is matched by branch protection by name, so renaming one
+//! is an org-admin change made together with the branch-protection list. Until
+//! then the disagreement is printed on every run and listed, with its reason, in
+//! `verification-figures.toml`; deleting the entry makes the gate fail. The two
+//! first entries were removed when the jobs became "Verus SMT" and "Kani BMC".
 //!
 //! # What it cannot see
 //!
@@ -128,33 +128,25 @@ const fn c(file: &'static str, template: &'static str, figs: &'static [Fig]) -> 
 
 const R: &str = "README.md";
 const POLL: &str = "src/poll.rs";
-const SCHED: &str = "src/sched.rs";
 
 /// Every figure README.md states. Editing a figure's sentence means editing
 /// its line here (`anchor-missing` fails otherwise). AGENTS.md states none.
 pub const CLAIMS: &[Claim] = &[
-    c(R, "Verus (SMT/Z3) contracts on {N} modules", &[Fig::VerusModules]),
-    c(R, "{N} fully proven Rocq files", &[Fig::RocqProven]),
     c(R, "Verus SMT on {N} modules", &[Fig::VerusModules]),
     c(R, "{N} named `external_body` trust units", &[Fig::ExternalBody]),
-    c(R, "{N} modules -- ipc, net_buf, pm, mmu,\n> usage -- are wholly `external_body`", &[Fig::WhollyExternalBody]),
     c(R, "{N} Rocq abstract-model invariant proofs", &[Fig::RocqProven]),
     c(R, "{N} Rust modules in the Verus target", &[Fig::VerusModules]),
-    c(R, "{N} modules (ipc, net_buf, pm, mmu, usage) are wholly `external_body`", &[Fig::WhollyExternalBody]),
     c(R, "That count includes {N} vacuous proof fns", &[Fig::Vacuous]),
+    c(R, "{N} array helpers in `poll` are `external_body`", &[Fig::ExternalBodyIn(POLL)]),
     c(R, "Trusted-base inventory ({N} `#[verifier::external_body]`", &[Fig::ExternalBody]),
-    c(R, "shims + {N} `assume_specification` calls)", &[Fig::AssumeSpec]),
-    c(R, "Partial: {N} array helpers are `external_body`", &[Fig::ExternalBodyIn(POLL)]),
-    c(R, "Partial: {N} functions are `external_body` (`RunQueue::add`", &[Fig::ExternalBodyIn(SCHED)]),
     c(R, "Verus-annotated Rust ({N} modules,", &[Fig::VerusModules]),
-    c(R, "Verus verification ({N} modules, SMT/Z3; {N} wholly external_body)", &[Fig::VerusModules, Fig::WhollyExternalBody]),
+    c(R, "Verus verification ({N} modules, SMT/Z3)", &[Fig::VerusModules]),
     c(R, "Rocq proofs ({N} primitive files)", &[Fig::RocqPrimitive]),
     c(R, "Lean 4 proofs ({N} files)", &[Fig::LeanFiles]),
     c(R, "checks the contracts on {N} modules", &[Fig::VerusModules]),
     c(R, "That count includes {N} vacuous proof fns, and {N} functions are `external_body`", &[Fig::Vacuous, Fig::ExternalBody]),
     c(R, "**Rocq:** {N} files under `proofs/`", &[Fig::RocqFiles]),
     c(R, "; {N} of them with no `Admitted.`: {N} over Z-valued math", &[Fig::RocqProven, Fig::RocqPrimitive]),
-    c(R, "The other {N} (poll, sched, thread_lifecycle)", &[Fig::RocqAdmitted]),
     c(R, "**Lean 4:** {N} files, each a `lean_proof_test`", &[Fig::LeanFiles]),
     c(R, "up to {N} harnesses in the root package", &[Fig::KaniMain]),
     c(R, "the {N} harnesses in the {N} crates under `drivers/`", &[Fig::KaniDrivers, Fig::KaniDriverCrates]),
