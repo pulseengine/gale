@@ -18,9 +18,7 @@ git_override(
 
 renode = use_extension("@rules_renode//renode:extensions.bzl", "renode")
 use_repo(renode, "renode_toolchains")
-# Renode 1.17.0, the same asset (url AND sha256) that .github/actions/setup-renode
-# installs for the container workflows; `cargo xtask check renode-pin` fails if the
-# two drift. 1.17 dropped the "-dotnet" infix; the tarball still unpacks to one
+# Renode 1.17.0, pinned by url and sha256. This is the only Renode CI runs. 1.17 dropped the "-dotnet" infix; the tarball still unpacks to one
 # renode_<ver>-portable/ dir, which is what rules_renode's "renode_*/" glob expects.
 renode.download_portable(
     name = "renode_toolchain",
