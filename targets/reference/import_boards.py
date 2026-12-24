@@ -11,7 +11,7 @@ usage: import_boards.py <dir with <board>.dts>   (run with python3 -I)
 import hashlib, pathlib, re, sys
 
 REPO = "pulseengine/zephyr"
-COMMIT = "9550d256a582f4a19bc5bee650310b29a606c64b"  # .github/zephyr-fork-pin
+COMMIT = "9550d256a582f4a19bc5bee650310b29a606c64b"
 BOARDS = {  # gale target model -> board directory (each file's sha256 is recorded in its output)
     "stm32f100": "stm32vl_disco",
     "stm32g031": "nucleo_g031k8",

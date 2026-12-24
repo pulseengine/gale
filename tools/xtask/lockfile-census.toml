@@ -48,11 +48,6 @@ issue = "#534"
 reason = "Built only by the local regeneration scripts os/gust/build-fused.sh, crates/gale-app-demo/dissolve.sh and crates/gale-kiln/run.sh, none of which CI runs. Its output ships pre-built as os/gust/wasm-kernel/fused.wasm and fused.o (fused.o is recorded in binaries.toml)."
 
 [[lockfree]]
-manifest = "benches/engine_control/wasm-component/Cargo.toml"
-issue = "#534"
-reason = "Built only by its local benches/engine_control/wasm-component/run.sh, which CI does not run. os/gust/browser include!s one source file (src/tables.rs) from it; that is a source include, not a build of this crate."
-
-[[lockfree]]
 manifest = "os/gust/renode-test/MODULE.bazel"
 issue = "#534"
 reason = "Deliberately lock-free (.gitignore): Linux CI must not be pinned to a module graph resolved on macOS. Its Bazel invocations in gust-renode.yml therefore do not pass --lockfile_mode=error."

@@ -19,7 +19,7 @@
 //! | `rocq-files`, `rocq-proven`, `rocq-primitive`, `rocq-admitted` | top-level `proofs/*.v` that a `rocq_proof_test` in `proofs/BUILD.bazel` names (refused unless that is every `proofs/*.v`); proven = no line-initial `Admitted.`/`admit.` (`proof_completeness::count_admits`); primitive = proven minus `executor_proofs.v` |
 //! | `lean-files` | `proofs/lean/*.lean` that a `lean_proof_test` in `proofs/lean/BUILD.bazel` names (refused unless that is every one) |
 //! | `src-files`, `verus-strip-gate-files` | `src/**/*.rs` (trusted_base's scan), and the `FILES` list of `tools/verus-strip/tests/gate.rs` |
-//! | `kani-main` | `#[kani::proof]`/`proof_for_contract` in the compiled roots of the root package and `ffi/` (`kani_coverage::scan`): the crates the "Kani BMC" job runs. An UPPER BOUND on what that job checks: reachability and `cfg` are not read |
+//! | `kani-main` | `#[kani::proof]`/`proof_for_contract` in the compiled roots of the root package (`kani_coverage::scan`): the crate the "Kani BMC" job runs. An UPPER BOUND on what that job checks: reachability and `cfg` are not read |
 //! | `kani-drivers`, `kani-driver-crates` | the same count, and the crate count, over the packages under `drivers/` |
 //!
 //! # Rules (each has a planted case in the self-test)
@@ -156,7 +156,7 @@ pub const CLAIMS: &[Claim] = &[
     c(R, "; {N} of them with no `Admitted.`: {N} over Z-valued math", &[Fig::RocqProven, Fig::RocqPrimitive]),
     c(R, "The other {N} (poll, sched, thread_lifecycle)", &[Fig::RocqAdmitted]),
     c(R, "**Lean 4:** {N} files, each a `lean_proof_test`", &[Fig::LeanFiles]),
-    c(R, "up to {N} harnesses in the root package and `ffi/`", &[Fig::KaniMain]),
+    c(R, "up to {N} harnesses in the root package", &[Fig::KaniMain]),
     c(R, "the {N} harnesses in the {N} crates under `drivers/`", &[Fig::KaniDrivers, Fig::KaniDriverCrates]),
     c(R, "its file list covers {N} of the {N} src/ files", &[Fig::StripGateFiles, Fig::SrcFiles]),
 ];
@@ -441,10 +441,10 @@ pub fn measure(repo: &Path) -> Result<Measured, String> {
 
     // Kani.
     let (crates, _) = crate::gates::kani_coverage::scan(repo)?;
-    let main: usize = crates.iter().filter(|(k, _)| k.is_empty() || *k == "ffi").map(|(_, c)| c.compiled).sum();
+    let main: usize = crates.iter().filter(|(k, _)| k.is_empty()).map(|(_, c)| c.compiled).sum();
     let drivers: Vec<_> = crates.iter().filter(|(k, _)| k.starts_with("drivers/")).collect();
     if main == 0 || drivers.is_empty() {
-        return Err("found no Kani harness at the root, in ffi/ or under drivers/ -- an empty scan is not a count".into());
+        return Err("found no Kani harness at the root or under drivers/ -- an empty scan is not a count".into());
     }
     m.figs.insert(Fig::KaniMain, main);
     m.figs.insert(Fig::KaniDrivers, drivers.iter().map(|(_, c)| c.compiled).sum());

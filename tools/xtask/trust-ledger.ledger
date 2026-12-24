@@ -91,7 +91,6 @@ kani::assume drivers/sen66-thin/src/lib.rs 5 VER-HONESTY-LEDGER-GATE-001
 kani::assume drivers/spi-thin/src/lib.rs 6 VER-HONESTY-LEDGER-GATE-001
 kani::assume drivers/timer-thin/src/lib.rs 2 VER-HONESTY-LEDGER-GATE-001
 kani::assume drivers/wdg-thin/src/lib.rs 4 VER-HONESTY-LEDGER-GATE-001
-kani::assume ffi/src/lib.rs 201 VER-HONESTY-LEDGER-GATE-001
 kani::assume plain/src/executor.rs 3 VER-HONESTY-LEDGER-GATE-001
 kani::assume plain/src/health_monitor.rs 9 VER-HONESTY-LEDGER-GATE-001
 kani::assume plain/src/mpu_switch.rs 11 VER-HONESTY-LEDGER-GATE-001
@@ -109,7 +108,6 @@ kani::unwind drivers/lpspi-thin/src/lib.rs 3 15,15,31 VER-DRV-LPSPI-001
 kani::unwind drivers/lpuart-thin/src/lib.rs 8 6,26,27,27,27,27,27,27 VER-DRV-LPUART-001
 kani::unwind drivers/sen66-thin/src/lib.rs 3 6,28,30 VER-HONESTY-LEDGER-GATE-001
 kani::unwind drivers/wdg-thin/src/lib.rs 2 3,3 VER-HONESTY-LEDGER-GATE-001
-kani::unwind ffi/src/lib.rs 4 4,17,17,17 VER-HONESTY-LEDGER-GATE-001
 kani::unwind plain/src/executor.rs 3 9,9,9 VER-HONESTY-LEDGER-GATE-001
 kani::unwind plain/src/health_monitor.rs 4 7,8,8,8 VER-HONESTY-LEDGER-GATE-001
 kani::unwind plain/src/mpu_switch.rs 9 33,33,33,33,33,33,33,33,33 VER-HONESTY-LEDGER-GATE-001

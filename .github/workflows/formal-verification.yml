@@ -4,11 +4,8 @@
 #   Nix is installed because rules_rocq_rust (in MODULE.bazel) requires
 #   nix-build for toolchain resolution, even when only running Verus.
 #
-# Kani: runs via cargo kani. Two invocations -- main crate (112 harnesses
-#   compiled: 87 in tests/ + 25 in plain/src; the 25 Verus originals in src/
-#   are never built) and FFI crate (258), 370 total. The job name still says
-#   185: it is a required context (.github/required-contexts.txt), so renaming
-#   it is the owner's call.
+# Kani: runs via cargo kani on the main crate (112 harnesses compiled: 87 in
+#   tests/ + 25 in plain/src; the 25 Verus originals in src/ are never built).
 #   kani-drivers runs `cargo kani` in each of the 14 driver crates (101
 #   harnesses; none was run by CI before). Figures measured 2026-11-20 by
 #   `cargo xtask check kani-coverage`, which prints them and gates that every
@@ -62,7 +59,7 @@ jobs:
       - name: Proofs never skip
         run: echo "Proofs never skip. Every proof job runs in full on every change (owner, 2026-11-20; sieve.toml never_skip_jobs)."
   verus:
-    name: Verus SMT (39 modules)
+    name: Verus SMT
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -81,7 +78,7 @@ jobs:
         timeout-minutes: 30
 
   kani:
-    name: Kani BMC (185 harnesses)
+    name: Kani BMC
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -109,18 +106,11 @@ jobs:
           cargo kani --tests 2>&1 | tee kani-reports/main.log
         timeout-minutes: 45
 
-      - name: Run Kani FFI harnesses
-        run: |
-          set -o pipefail
-          cargo kani --tests --all-features 2>&1 | tee ../kani-reports/ffi.log
-        working-directory: ffi
-        timeout-minutes: 45
-
       - name: Every kani::cover! is SATISFIED (none UNSATISFIABLE or UNREACHABLE; an empty log fails)
-        run: cargo xtask check spec-cover --kani-log kani-reports/main.log --kani-log kani-reports/ffi.log
+        run: cargo xtask check spec-cover --kani-log kani-reports/main.log
 
   # Found 2026-11-19: the job above and nightly's kani-extended ran `cargo kani`
-  # at the root and in ffi/ only, so the harnesses in drivers/* were checked by
+  # at the root only, so the harnesses in drivers/* were checked by
   # nothing. One step per crate, not a loop or a matrix: each crate reports on
   # its own line, and a step cannot swallow another's failure.
   # `cargo xtask check kani-coverage` (kill-criteria.yml) fails if a crate with

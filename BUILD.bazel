@@ -89,8 +89,6 @@ BENCH_SRCS = glob(["benches/**/*.rs"])
 
 FUZZ_SRCS = glob(["fuzz/**/*.rs", "fuzz/Cargo.toml"])
 
-FFI_SRCS = glob(["ffi/src/**/*.rs"])
-
 ALL_CARGO_SRCS = PLAIN_SRCS + TEST_SRCS + BENCH_SRCS
 
 CARGO_DATA = [
@@ -197,14 +195,6 @@ kani_test(
     manifest = "Cargo.toml",
     srcs = ALL_CARGO_SRCS,
     data = CARGO_DATA,
-    size = "large",
-)
-
-kani_test(
-    name = "kani_ffi_test",
-    manifest = "ffi/Cargo.toml",
-    srcs = FFI_SRCS + PLAIN_SRCS,
-    data = CARGO_DATA + ["ffi/Cargo.toml"],
     size = "large",
 )
 

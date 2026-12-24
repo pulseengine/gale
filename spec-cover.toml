@@ -34,7 +34,6 @@
 "drivers/timer-thin/src/lib.rs" = 3
 "drivers/uart-thin/src/lib.rs" = 1
 "drivers/wdg-thin/src/lib.rs" = 7
-"ffi/src/lib.rs" = 258
 "os/gust-verdict/src/lib.rs" = 3
 "plain/src/executor.rs" = 3
 "plain/src/failsafe_io.rs" = 26

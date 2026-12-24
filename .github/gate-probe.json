@@ -7,7 +7,6 @@
       ],
       "outputs": [
         "code",
-        "zephyr",
         "cross_arch",
         "v_closure"
       ],
@@ -30,20 +29,6 @@
       ],
       "negative_controls": [
         "docs/byo-os-architecture.md"
-      ]
-    },
-    {
-      "command": [
-        "tools/ci/sieve-gate-probe.sh"
-      ],
-      "outputs": [
-        "zephyr"
-      ],
-      "controls": [
-        "zephyr/gale_sem.c"
-      ],
-      "negative_controls": [
-        "os/gust/src/main.rs"
       ]
     },
     {
