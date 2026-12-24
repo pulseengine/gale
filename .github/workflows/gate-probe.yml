@@ -39,4 +39,4 @@ jobs:
             echo "::error::sieve on PATH is '${got:-<none>}', not the pinned $SIEVE_PINNED_DIR/sieve"
             exit 1
           fi
-      - uses: pulseengine/temper/.github/actions/gate-probe@292bd63091bad0c2c8ddc828530c02780a97cdbe
+      - uses: pulseengine/temper/.github/actions/gate-probe@6f922c9db9c0b970fdf1fde100475d804dd2b8c1
