@@ -44,21 +44,6 @@ rocq_proof_test(
 
 # ── CondVar proofs ───────────────────────────────────────────────────────
 
-rocq_library(
-    name = "condvar_proofs",
-    srcs = ["condvar_proofs.v"],
-    deps = [
-        "//plain:rocq_of_rust_lib",
-    ],
-    extra_flags = ["-impredicative-set"],
-)
-
-rocq_proof_test(
-    name = "condvar_proofs_test",
-    srcs = ["condvar_proofs.v"],
-    deps = [":condvar_proofs"],
-)
-
 # ── MsgQ proofs ──────────────────────────────────────────────────────────
 
 rocq_library(
@@ -78,22 +63,6 @@ rocq_proof_test(
 )
 
 # ── Stack proofs ─────────────────────────────────────────────────────────
-
-rocq_library(
-    name = "stack_proofs",
-    srcs = ["stack_proofs.v"],
-    deps = [
-        "//plain:stack_compiled",
-        "//plain:rocq_of_rust_lib",
-    ],
-    extra_flags = ["-impredicative-set"],
-)
-
-rocq_proof_test(
-    name = "stack_proofs_test",
-    srcs = ["stack_proofs.v"],
-    deps = [":stack_proofs"],
-)
 
 # ── Pipe proofs ──────────────────────────────────────────────────────────
 
@@ -115,22 +84,6 @@ rocq_proof_test(
 
 # ── Timer proofs ────────────────────────────────────────────────────────
 
-rocq_library(
-    name = "timer_proofs",
-    srcs = ["timer_proofs.v"],
-    deps = [
-        "//plain:timer_compiled",
-        "//plain:rocq_of_rust_lib",
-    ],
-    extra_flags = ["-impredicative-set"],
-)
-
-rocq_proof_test(
-    name = "timer_proofs_test",
-    srcs = ["timer_proofs.v"],
-    deps = [":timer_proofs"],
-)
-
 # ── Event proofs ────────────────────────────────────────────────────────
 
 rocq_library(
@@ -151,22 +104,6 @@ rocq_proof_test(
 
 # ── MemSlab proofs ──────────────────────────────────────────────────────
 
-rocq_library(
-    name = "mem_slab_proofs",
-    srcs = ["mem_slab_proofs.v"],
-    deps = [
-        "//plain:mem_slab_compiled",
-        "//plain:rocq_of_rust_lib",
-    ],
-    extra_flags = ["-impredicative-set"],
-)
-
-rocq_proof_test(
-    name = "mem_slab_proofs_test",
-    srcs = ["mem_slab_proofs.v"],
-    deps = [":mem_slab_proofs"],
-)
-
 # ── Poll proofs ──────────────────────────────────────────────────────────
 
 rocq_library(
@@ -185,17 +122,6 @@ rocq_proof_test(
 )
 
 # ── Sched proofs ─────────────────────────────────────────────────────────
-
-rocq_library(
-    name = "sched_proofs",
-    srcs = ["sched_proofs.v"],
-)
-
-rocq_proof_test(
-    name = "sched_proofs_test",
-    srcs = ["sched_proofs.v"],
-    deps = [":sched_proofs"],
-)
 
 # ── Executor proofs (gust executor: no-lost-wakeups) ────────────────────
 #
@@ -220,21 +146,6 @@ rocq_proof_test(
 
 # ── Thread lifecycle proofs ───────────────────────────────────────────────
 
-rocq_library(
-    name = "thread_lifecycle_proofs",
-    srcs = ["thread_lifecycle_proofs.v"],
-    deps = [
-        "//plain:rocq_of_rust_lib",
-    ],
-    extra_flags = ["-impredicative-set"],
-)
-
-rocq_proof_test(
-    name = "thread_lifecycle_proofs_test",
-    srcs = ["thread_lifecycle_proofs.v"],
-    deps = [":thread_lifecycle_proofs"],
-)
-
 # ── Axiom audit (REQ-HONESTY-AXIOMS-001) ─────────────────────────────────
 #
 # A manifest of the 13 compiled libraries above, their load paths and the
@@ -246,18 +157,12 @@ rocq_proof_test(
 rocq_axiom_audit(
     name = "axioms_audit",
     libs = [
-        ":condvar_proofs",
         ":event_proofs",
         ":executor_proofs",
-        ":mem_slab_proofs",
         ":msgq_proofs",
         ":mutex_proofs",
         ":pipe_proofs",
         ":poll_proofs",
-        ":sched_proofs",
         ":sem_proofs",
-        ":stack_proofs",
-        ":thread_lifecycle_proofs",
-        ":timer_proofs",
     ],
 )

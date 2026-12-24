@@ -1,6 +1,5 @@
 # Rust build artifacts
 target/
-ffi/target/
 
 # StrictDoc cache
 upstream-reqif/_cache/

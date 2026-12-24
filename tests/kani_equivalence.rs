@@ -1,18 +1,16 @@
-//! Kani bounded model checking: C↔Rust semantic equivalence.
+//! Kani bounded model checking: gale against a second, hand-written model.
 //!
-//! Models the C behavior as Rust functions (derived from reading the C source
-//! and FFI layer) and proves the Gale Rust implementation produces identical
-//! results for all bounded inputs.
+//! The `c_*` functions are plain Rust models written from reading a C kernel's
+//! source; no C code is compiled here. Each harness checks that gale gives the
+//! same result as the model for all bounded inputs.
 //!
 //! This implements REQ-TRACTOR-001 Level 2.
 //!
 //! Primitives covered:
-//!   - Stack:  init, push, pop, operation sequence
 //!   - Semaphore: init, give, take
 //!   - Mutex:  lock_validate, unlock_validate
 //!   - MsgQ:   init, put, get, purge
 //!   - Pipe:   init, write_check, read_check
-//!   - CondVar: no FFI (pure wait queue wrapper — equivalence inherited)
 
 #![allow(
     clippy::unwrap_used,
@@ -25,105 +23,7 @@ mod equivalence {
     use gale::error::*;
 
     // =====================================================================
-    // Stack C↔Rust equivalence
-    // =====================================================================
-
-    use gale::stack::Stack;
-
-    fn c_stack_init_validate(num_entries: u32) -> i32 {
-        if num_entries == 0 { EINVAL } else { OK }
-    }
-
-    fn c_stack_push_validate(count: u32, capacity: u32) -> (i32, u32) {
-        if count >= capacity {
-            (ENOMEM, count)
-        } else {
-            (OK, count + 1)
-        }
-    }
-
-    fn c_stack_pop_validate(count: u32) -> (i32, u32) {
-        if count == 0 {
-            (EBUSY, 0)
-        } else {
-            (OK, count - 1)
-        }
-    }
-
-    #[kani::proof]
-    fn stack_init_equivalence() {
-        let cap: u32 = kani::any();
-        kani::assume(cap <= 256);
-        let c_rc = c_stack_init_validate(cap);
-        match Stack::init(cap) {
-            Ok(s) => {
-                assert!(c_rc == OK);
-                assert!(s.num_used() == 0);
-            }
-            Err(e) => {
-                assert!(c_rc == EINVAL);
-                assert!(e == EINVAL);
-            }
-        }
-    }
-
-    #[kani::proof]
-    #[kani::unwind(17)]
-    fn stack_push_equivalence() {
-        let cap: u32 = kani::any();
-        kani::assume(cap > 0 && cap <= 16);
-        let count: u32 = kani::any();
-        kani::assume(count <= cap);
-        let mut s = Stack::init(cap).unwrap();
-        for _ in 0..count {
-            s.push();
-        }
-        let (c_rc, c_new) = c_stack_push_validate(s.num_used(), cap);
-        let r_rc = s.push();
-        assert!(r_rc == c_rc);
-        assert!(s.num_used() == c_new);
-    }
-
-    #[kani::proof]
-    #[kani::unwind(17)]
-    fn stack_pop_equivalence() {
-        let cap: u32 = kani::any();
-        kani::assume(cap > 0 && cap <= 16);
-        let count: u32 = kani::any();
-        kani::assume(count <= cap);
-        let mut s = Stack::init(cap).unwrap();
-        for _ in 0..count {
-            s.push();
-        }
-        let (c_rc, c_new) = c_stack_pop_validate(s.num_used());
-        let r_rc = s.pop();
-        assert!(r_rc == c_rc);
-        assert!(s.num_used() == c_new);
-    }
-
-    #[kani::proof]
-    #[kani::unwind(5)]
-    fn stack_sequence_equivalence() {
-        let cap: u32 = kani::any();
-        kani::assume(cap > 0 && cap <= 8);
-        let mut s = Stack::init(cap).unwrap();
-        let mut c_count: u32 = 0;
-        for _ in 0..4 {
-            if kani::any() {
-                let (c_rc, c_new) = c_stack_push_validate(c_count, cap);
-                assert!(s.push() == c_rc);
-                c_count = c_new;
-            } else {
-                let (c_rc, c_new) = c_stack_pop_validate(c_count);
-                assert!(s.pop() == c_rc);
-                c_count = c_new;
-            }
-            assert!(s.num_used() == c_count);
-        }
-    }
-
-    // =====================================================================
-    // Semaphore C↔Rust equivalence
+    // Semaphore against the second model
     // =====================================================================
 
     use gale::sem::{GiveResult, Semaphore, TakeResult};
@@ -211,7 +111,7 @@ mod equivalence {
     }
 
     // =====================================================================
-    // Mutex C↔Rust equivalence
+    // Mutex against the second model
     // =====================================================================
 
     use gale::mutex::{LockResult, Mutex, UnlockResult};
@@ -313,7 +213,7 @@ mod equivalence {
     }
 
     // =====================================================================
-    // MsgQ C↔Rust equivalence
+    // MsgQ against the second model
     // =====================================================================
 
     use gale::msgq::MsgQ;
@@ -417,7 +317,7 @@ mod equivalence {
     }
 
     // =====================================================================
-    // Pipe C↔Rust equivalence
+    // Pipe against the second model
     // =====================================================================
 
     use gale::pipe::{FLAG_OPEN, FLAG_RESET, Pipe};
@@ -555,90 +455,7 @@ mod equivalence {
     }
 
     // =====================================================================
-    // Timer C↔Rust equivalence
-    // =====================================================================
-
-    use gale::timer::Timer;
-
-    /// C model: timer expire — increment status with overflow check.
-    fn c_timer_expire(status: u32) -> (i32, u32) {
-        if status < u32::MAX {
-            (OK, status + 1)
-        } else {
-            (EOVERFLOW, status)
-        }
-    }
-
-    /// C model: timer status_get — returns old status, resets to 0.
-    fn c_timer_status_get(status: u32) -> (u32, u32) {
-        (status, 0)
-    }
-
-    #[kani::proof]
-    fn timer_init_equivalence() {
-        let period: u32 = kani::any();
-        kani::assume(period <= 1000);
-        let t = Timer::init(period);
-        assert!(t.status_peek() == 0);
-        assert!(t.period_get() == period);
-        assert!(!t.is_running());
-    }
-
-    #[kani::proof]
-    #[kani::unwind(17)]
-    fn timer_expire_equivalence() {
-        let period: u32 = kani::any();
-        kani::assume(period <= 100);
-        let mut t = Timer::init(period);
-        t.start();
-
-        // Pre-fill to some status
-        let fill: u32 = kani::any();
-        kani::assume(fill <= 16);
-        for _ in 0..fill {
-            let _ = t.expire();
-        }
-
-        let status = t.status_peek();
-        let (c_rc, c_new) = c_timer_expire(status);
-        let rust_result = t.expire();
-        match rust_result {
-            Ok(new_status) => {
-                assert!(c_rc == OK);
-                assert!(new_status == c_new);
-                assert!(t.status_peek() == c_new);
-            }
-            Err(e) => {
-                assert!(c_rc == EOVERFLOW);
-                assert!(e == EOVERFLOW);
-                assert!(t.status_peek() == c_new);
-            }
-        }
-    }
-
-    #[kani::proof]
-    #[kani::unwind(17)]
-    fn timer_status_get_equivalence() {
-        let period: u32 = kani::any();
-        kani::assume(period <= 100);
-        let mut t = Timer::init(period);
-        t.start();
-
-        let fill: u32 = kani::any();
-        kani::assume(fill <= 16);
-        for _ in 0..fill {
-            let _ = t.expire();
-        }
-
-        let status = t.status_peek();
-        let (c_old, c_new) = c_timer_status_get(status);
-        let rust_old = t.status_get();
-        assert!(rust_old == c_old);
-        assert!(t.status_peek() == c_new);
-    }
-
-    // =====================================================================
-    // Event C↔Rust equivalence
+    // Event against the second model
     // =====================================================================
 
     use gale::event::Event;
@@ -700,106 +517,5 @@ mod equivalence {
         let r_result = e.clear(clear_bits);
         assert!(r_result == c_result);
         assert!(e.events_get() == c_result);
-    }
-
-    // =====================================================================
-    // MemSlab C↔Rust equivalence
-    // =====================================================================
-
-    use gale::mem_slab::MemSlab;
-
-    /// C model: mem_slab alloc — increment if not full, else ENOMEM.
-    fn c_mem_slab_alloc(num_used: u32, num_blocks: u32) -> (i32, u32) {
-        if num_used < num_blocks {
-            (OK, num_used + 1)
-        } else {
-            (ENOMEM, num_used)
-        }
-    }
-
-    /// C model: mem_slab free — decrement if used > 0, else EINVAL.
-    fn c_mem_slab_free(num_used: u32) -> (i32, u32) {
-        if num_used > 0 {
-            (OK, num_used - 1)
-        } else {
-            (EINVAL, num_used)
-        }
-    }
-
-    #[kani::proof]
-    fn mem_slab_init_equivalence() {
-        let block_size: u32 = kani::any();
-        let num_blocks: u32 = kani::any();
-        kani::assume(block_size <= 256);
-        kani::assume(num_blocks <= 256);
-        match MemSlab::init(block_size, num_blocks) {
-            Ok(s) => {
-                assert!(block_size > 0 && num_blocks > 0);
-                assert!(s.num_used_get() == 0);
-                assert!(s.num_blocks_get() == num_blocks);
-                assert!(s.block_size_get() == block_size);
-            }
-            Err(e) => {
-                assert!(block_size == 0 || num_blocks == 0);
-                assert!(e == EINVAL);
-            }
-        }
-    }
-
-    #[kani::proof]
-    #[kani::unwind(17)]
-    fn mem_slab_alloc_equivalence() {
-        let num_blocks: u32 = kani::any();
-        kani::assume(num_blocks > 0 && num_blocks <= 16);
-        let fill: u32 = kani::any();
-        kani::assume(fill <= num_blocks);
-        let mut s = MemSlab::init(64, num_blocks).unwrap();
-        for _ in 0..fill {
-            s.alloc();
-        }
-        let used = s.num_used_get();
-        let (c_rc, c_new) = c_mem_slab_alloc(used, num_blocks);
-        let r_rc = s.alloc();
-        assert!(r_rc == c_rc);
-        assert!(s.num_used_get() == c_new);
-    }
-
-    #[kani::proof]
-    #[kani::unwind(17)]
-    fn mem_slab_free_equivalence() {
-        let num_blocks: u32 = kani::any();
-        kani::assume(num_blocks > 0 && num_blocks <= 16);
-        let fill: u32 = kani::any();
-        kani::assume(fill <= num_blocks);
-        let mut s = MemSlab::init(64, num_blocks).unwrap();
-        for _ in 0..fill {
-            s.alloc();
-        }
-        let used = s.num_used_get();
-        let (c_rc, c_new) = c_mem_slab_free(used);
-        let r_rc = s.free();
-        assert!(r_rc == c_rc);
-        assert!(s.num_used_get() == c_new);
-    }
-
-    #[kani::proof]
-    #[kani::unwind(5)]
-    fn mem_slab_sequence_equivalence() {
-        let num_blocks: u32 = kani::any();
-        kani::assume(num_blocks > 0 && num_blocks <= 8);
-        let mut s = MemSlab::init(64, num_blocks).unwrap();
-        let mut c_used: u32 = 0;
-        for _ in 0..4 {
-            if kani::any() {
-                let (c_rc, c_new) = c_mem_slab_alloc(c_used, num_blocks);
-                assert!(s.alloc() == c_rc);
-                c_used = c_new;
-            } else {
-                let (c_rc, c_new) = c_mem_slab_free(c_used);
-                assert!(s.free() == c_rc);
-                c_used = c_new;
-            }
-            assert!(s.num_used_get() == c_used);
-        }
     }
 }

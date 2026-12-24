@@ -266,8 +266,11 @@ artifacts:
   - id: SWARCH-CV-001
     type: sw-arch-component
     title: CondVar module (gale::condvar)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Condition variable as a pure wait queue wrapper. Provides signal
       (wake one), broadcast (wake all), and wait (block). No FFI layer —
       safety by composition via Zephyr's existing condvar.c. No unsafe code.
@@ -339,8 +342,11 @@ artifacts:
   - id: SWARCH-SK-001
     type: sw-arch-component
     title: Stack module (gale::stack)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       LIFO stack bounded counter model. Tracks count and capacity for
       push/pop validation. Actual data storage stays in C — Gale verifies
       bounds safety only. No unsafe code.
@@ -522,8 +528,11 @@ artifacts:
   - id: SWDD-CV-INIT
     type: sw-detail-design
     title: "CondVar::init — condvar initialization"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Constructs a condition variable with an empty WaitQueue.
     tags: [condvar, init]
     fields:
@@ -542,8 +551,11 @@ artifacts:
   - id: SWDD-CV-SIGNAL
     type: sw-detail-design
     title: "CondVar::signal — z_impl_k_condvar_signal port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Wake the highest-priority waiting thread. If wait queue is empty,
       return Empty (no-op). Otherwise unpend first thread and return
       Woke(thread).
@@ -568,8 +580,11 @@ artifacts:
   - id: SWDD-CV-BROADCAST
     type: sw-detail-design
     title: "CondVar::broadcast — z_impl_k_condvar_broadcast port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Wake all waiting threads. Returns the number of threads woken.
     tags: [condvar, broadcast]
     fields:
@@ -590,8 +605,11 @@ artifacts:
   - id: SWDD-CV-WAIT
     type: sw-detail-design
     title: "CondVar::wait_blocking — z_impl_k_condvar_wait port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Block the calling thread and insert into wait queue in priority order.
     tags: [condvar, wait, blocking]
     fields:
@@ -760,8 +778,11 @@ artifacts:
   - id: SWDD-SK-INIT
     type: sw-detail-design
     title: "Stack::init — k_stack_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Validate capacity > 0 (return Err(EINVAL) if zero). Set count = 0.
     tags: [stack, init]
     fields:
@@ -780,8 +801,11 @@ artifacts:
   - id: SWDD-SK-PUSH
     type: sw-detail-design
     title: "Stack::push — z_impl_k_stack_push port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If count < capacity: increment count, return OK. Otherwise return
       ENOMEM.
     tags: [stack, push]
@@ -805,8 +829,11 @@ artifacts:
   - id: SWDD-SK-POP
     type: sw-detail-design
     title: "Stack::pop — z_impl_k_stack_pop port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If count > 0: decrement count, return OK. Otherwise return EBUSY.
     tags: [stack, pop]
     fields:
@@ -953,8 +980,11 @@ artifacts:
   - id: SWARCH-TM-001
     type: sw-arch-component
     title: Timer module (gale::timer)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Timer status counter model with init/start/stop/expire/status_get.
       Tracks status (u32), period (u32), and running (bool) for timer
       lifecycle validation. Actual timeout scheduling stays in C — Gale
@@ -989,8 +1019,11 @@ artifacts:
   - id: SWDD-TM-INIT
     type: sw-detail-design
     title: "Timer::init — z_impl_k_timer_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Constructs a timer with status = 0, period = given value, running = false.
     tags: [timer, init]
     fields:
@@ -1013,8 +1046,11 @@ artifacts:
   - id: SWDD-TM-START
     type: sw-detail-design
     title: "Timer::start — z_impl_k_timer_start port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Reset status to 0, set period to given value, set running = true.
     tags: [timer, start]
     fields:
@@ -1037,8 +1073,11 @@ artifacts:
   - id: SWDD-TM-STOP
     type: sw-detail-design
     title: "Timer::stop — z_impl_k_timer_stop port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Reset status to 0 and set running = false.
     tags: [timer, stop]
     fields:
@@ -1057,8 +1096,11 @@ artifacts:
   - id: SWDD-TM-EXPIRE
     type: sw-detail-design
     title: "Timer::expire — z_timer_expiration_handler port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Increment status by 1 using checked arithmetic.
     tags: [timer, expire]
     fields:
@@ -1079,8 +1121,11 @@ artifacts:
   - id: SWDD-TM-STATUS-GET
     type: sw-detail-design
     title: "Timer::status_get — z_impl_k_timer_status_get port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Read the current status value and reset status to 0.
       Returns the value that was read.
     tags: [timer, status-get]
@@ -1248,8 +1293,11 @@ artifacts:
   - id: SWARCH-MS-001
     type: sw-arch-component
     title: MemSlab module (gale::mem_slab)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Memory slab block counter model with init/alloc/free. Tracks
       num_used, num_blocks, and block_size for allocation validation.
       Actual memory management stays in C — Gale verifies counter
@@ -1285,8 +1333,11 @@ artifacts:
   - id: SWDD-MS-INIT
     type: sw-detail-design
     title: "MemSlab::init — k_mem_slab_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Validate num_blocks > 0 and block_size > 0 (return Err(EINVAL) if
       either is zero). Set num_used = 0.
     tags: [mem-slab, init]
@@ -1311,8 +1362,11 @@ artifacts:
   - id: SWDD-MS-ALLOC
     type: sw-detail-design
     title: "MemSlab::alloc — z_impl_k_mem_slab_alloc port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If num_used < num_blocks: increment num_used, return OK.
       Otherwise return ENOMEM.
     tags: [mem-slab, alloc]
@@ -1336,8 +1390,11 @@ artifacts:
   - id: SWDD-MS-FREE
     type: sw-detail-design
     title: "MemSlab::free — z_impl_k_mem_slab_free port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If num_used > 0: decrement num_used, return OK.
       Otherwise return EINVAL.
     tags: [mem-slab, free]
@@ -1363,8 +1420,11 @@ artifacts:
   - id: SWARCH-FI-001
     type: sw-arch-component
     title: FIFO module (gale::fifo)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       FIFO queue item counter model. Tracks item count for put/get
       validation. Thin wrapper around queue — enqueues at tail, dequeues
       from head. Actual data storage stays in C — Gale verifies counter
@@ -1396,8 +1456,11 @@ artifacts:
   - id: SWDD-FI-INIT
     type: sw-detail-design
     title: "Fifo::init — k_fifo_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Initialize an empty FIFO. Set count = 0.
     tags: [fifo, init]
     fields:
@@ -1416,8 +1479,11 @@ artifacts:
   - id: SWDD-FI-PUT
     type: sw-detail-design
     title: "Fifo::put — k_fifo_put port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Enqueue an item at the tail. Increment count by 1, return OK.
     tags: [fifo, put]
     fields:
@@ -1438,8 +1504,11 @@ artifacts:
   - id: SWDD-FI-GET
     type: sw-detail-design
     title: "Fifo::get — k_fifo_get port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Dequeue an item from the head. If count > 0: decrement count,
       return OK. Otherwise return ENOENT.
     tags: [fifo, get]
@@ -1465,8 +1534,11 @@ artifacts:
   - id: SWARCH-LI-001
     type: sw-arch-component
     title: LIFO module (gale::lifo)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       LIFO queue item counter model. Tracks item count for put/get
       validation. Thin wrapper around queue — enqueues at head, dequeues
       from head (stack semantics). Actual data storage stays in C — Gale
@@ -1498,8 +1570,11 @@ artifacts:
   - id: SWDD-LI-INIT
     type: sw-detail-design
     title: "Lifo::init — k_lifo_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Initialize an empty LIFO. Set count = 0.
     tags: [lifo, init]
     fields:
@@ -1518,8 +1593,11 @@ artifacts:
   - id: SWDD-LI-PUT
     type: sw-detail-design
     title: "Lifo::put — k_lifo_put port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Push an item to the head. Increment count by 1, return OK.
     tags: [lifo, put]
     fields:
@@ -1540,8 +1618,11 @@ artifacts:
   - id: SWDD-LI-GET
     type: sw-detail-design
     title: "Lifo::get — k_lifo_get port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Pop an item from the head. If count > 0: decrement count,
       return OK. Otherwise return ENOENT.
     tags: [lifo, get]
@@ -1567,8 +1648,11 @@ artifacts:
   - id: SWARCH-QU-001
     type: sw-arch-component
     title: Queue module (gale::queue)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Generic queue item counter model. Tracks item count for append/prepend/get
       validation. Supports both FIFO (append+get) and LIFO (prepend+get) ordering.
       Actual linked-list data management stays in C — Gale verifies counter
@@ -1601,8 +1685,11 @@ artifacts:
   - id: SWDD-QU-INIT
     type: sw-detail-design
     title: "Queue::init — z_impl_k_queue_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Initialize an empty queue. Set count = 0.
     tags: [queue, init]
     fields:
@@ -1621,8 +1708,11 @@ artifacts:
   - id: SWDD-QU-APPEND
     type: sw-detail-design
     title: "Queue::append — k_queue_append port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Enqueue an item at the tail. Increment count by 1, return OK.
     tags: [queue, append]
     fields:
@@ -1643,8 +1733,11 @@ artifacts:
   - id: SWDD-QU-PREPEND
     type: sw-detail-design
     title: "Queue::prepend — k_queue_prepend port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Enqueue an item at the head. Increment count by 1, return OK.
     tags: [queue, prepend]
     fields:
@@ -1665,8 +1758,11 @@ artifacts:
   - id: SWDD-QU-GET
     type: sw-detail-design
     title: "Queue::get — z_impl_k_queue_get port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Dequeue an item from the head. If count > 0: decrement count,
       return OK. Otherwise return ENOENT.
     tags: [queue, get]
@@ -1692,8 +1788,11 @@ artifacts:
   - id: SWARCH-MB-001
     type: sw-arch-component
     title: Mailbox module (gale::mbox)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Mailbox message validation and matching model. Tracks sender/receiver
       thread ID validation, message match logic (wildcard and exact), and
       data exchange size calculation (min of tx/rx sizes). Actual thread
@@ -1725,8 +1824,11 @@ artifacts:
   - id: SWDD-MB-VALIDATE-SEND
     type: sw-detail-design
     title: "Mbox::validate_send — message validation port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Validate transmit message parameters. Check tx_target is valid
       thread ID or K_ANY. Return Err(EINVAL) on invalid parameters.
     tags: [mbox, validate]
@@ -1748,8 +1850,11 @@ artifacts:
   - id: SWDD-MB-MATCH-CHECK
     type: sw-detail-design
     title: "Mbox::match_check — mbox_message_match port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Check if a transmit message matches a receive message. Match requires:
       (tx_target == K_ANY || tx_target == rx_receiver) AND
       (rx_source == K_ANY || rx_source == tx_sender).
@@ -1773,8 +1878,11 @@ artifacts:
   - id: SWDD-MB-DATA-EXCHANGE
     type: sw-detail-design
     title: "Mbox::data_exchange_size — mbox_message_dispose port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Calculate the actual data exchange size as min(tx_size, rx_size).
       Neither buffer is overflowed.
     tags: [mbox, data-exchange]
@@ -1798,8 +1906,11 @@ artifacts:
   - id: SWARCH-FX-001
     type: sw-arch-component
     title: Futex module (gale::futex)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Fast userspace mutex model with wait/wake operations.
       Owns a WaitQueue for blocked threads. Models the val comparison
       for wait and the woken-count arithmetic for wake. Actual thread
@@ -1832,8 +1943,11 @@ artifacts:
   - id: SWDD-FX-WAIT
     type: sw-detail-design
     title: "Futex::wait — z_impl_k_futex_wait port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If val != expected: return EAGAIN. Otherwise add calling thread
       to wait queue and block.
     tags: [futex, wait]
@@ -1855,8 +1969,11 @@ artifacts:
   - id: SWDD-FX-WAKE
     type: sw-detail-design
     title: "Futex::wake — z_impl_k_futex_wake port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unpend threads from wait queue. If wake_all: unpend all, else
       unpend at most one. Return woken count.
     tags: [futex, wake]
@@ -2124,8 +2241,11 @@ artifacts:
   - id: SWARCH-SC-001
     type: sw-arch-component
     title: Scheduler module (gale::sched)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Priority-based scheduler model with run queue management,
       preemption decisions, and thread state machine. Tracks priority
       queue, thread states (READY/RUNNING/SUSPENDED/PENDING/HALTED),
@@ -2164,8 +2284,11 @@ artifacts:
   - id: SWDD-SC-ADD
     type: sw-detail-design
     title: "RunQueue::add — runq_add port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Insert thread into run queue at its priority position. If thread
       is already in queue, no-op.
     tags: [sched, runq, add]
@@ -2189,8 +2312,11 @@ artifacts:
   - id: SWDD-SC-REMOVE-BEST
     type: sw-detail-design
     title: "RunQueue::remove/best — runq_remove/runq_best port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       remove: remove thread from run queue. best: return
       highest-priority (lowest numeric value) thread.
     tags: [sched, runq, remove, best]
@@ -2214,8 +2340,11 @@ artifacts:
   - id: SWDD-SC-NEXT-UP
     type: sw-detail-design
     title: "Scheduler::next_up — next_up port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Select the highest-priority ready thread from the run queue,
       falling back to the idle thread if no other threads are ready.
     tags: [sched, scheduling]
@@ -2237,8 +2366,11 @@ artifacts:
   - id: SWDD-SC-SHOULD-PREEMPT
     type: sw-detail-design
     title: "Scheduler::should_preempt — should_preempt port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Return true if thread has strictly higher priority than current,
       or if preempt_ok is set. Meta-IRQ threads always preempt.
       Cooperative threads are not preempted unless by meta-IRQ.
@@ -2267,8 +2399,11 @@ artifacts:
   - id: SWDD-SC-FSM
     type: sw-detail-design
     title: "Scheduler thread state machine — suspend/resume/ready port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       suspend: remove from run queue, set state SUSPENDED.
       resume: if SUSPENDED, add to run queue, set state READY, reschedule.
       ready: add to run queue, set state READY, update cache.
@@ -2303,8 +2438,11 @@ artifacts:
   - id: SWARCH-TS-001
     type: sw-arch-component
     title: Timeslice module (gale::timeslice)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Time-slicing model with per-thread and global slice durations,
       eligibility determination, and expiry-triggered round-robin
       rotation. Tracks slice configuration, thread eligibility, and
@@ -2339,8 +2477,11 @@ artifacts:
   - id: SWDD-TS-SLICE-TIME
     type: sw-detail-design
     title: "Timeslice::slice_time — slice_time port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Return per-thread slice_ticks if non-zero, else global slice_ticks.
       C source: kernel/timeslicing.c lines 25-37.
     tags: [timeslice, config]
@@ -2360,8 +2501,11 @@ artifacts:
   - id: SWDD-TS-SLICE-SIZE
     type: sw-detail-design
     title: "Timeslice::slice_size — z_time_slice_size port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Return 0 for idle/prevented/ineligible threads; per-thread slice
       if defined; global slice if preemptible and priority <= max_prio.
       C source: kernel/timeslicing.c lines 39-59.
@@ -2385,8 +2529,11 @@ artifacts:
   - id: SWDD-TS-RESET
     type: sw-detail-design
     title: "Timeslice::reset — z_reset_time_slice port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Abort pending timeout, clear expired flag, re-arm if slice_size > 0.
       C source: kernel/timeslicing.c lines 75-86.
     tags: [timeslice, reset]
@@ -2409,8 +2556,11 @@ artifacts:
   - id: SWDD-TS-ON-TICK
     type: sw-detail-design
     title: "Timeslice::on_tick — z_time_slice port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If expired and eligible: invoke per-thread handler if set, move
       current to end of prio queue, reset slice. Returns whether
       rotation occurred.
@@ -2439,8 +2589,11 @@ artifacts:
   - id: SWARCH-KH-001
     type: sw-arch-component
     title: Kernel heap module (gale::kheap)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Kernel heap allocator model with blocking alloc/realloc, overflow-safe
       calloc, and free-with-unpend-all. Tracks allocation state and wait
       queue interactions. Actual sys_heap management, spinlocks, and memory
@@ -2475,8 +2628,11 @@ artifacts:
   - id: SWDD-KH-INIT
     type: sw-detail-design
     title: "KHeap::init — k_heap_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Initialize wait queue, reset spinlock, delegate to sys_heap_init.
       C source: kernel/kheap.c lines 26-33.
     tags: [kheap, init]
@@ -2496,8 +2652,11 @@ artifacts:
   - id: SWDD-KH-ALLOC
     type: sw-detail-design
     title: "KHeap::alloc — k_heap_alloc / z_heap_alloc_helper port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Attempt allocation; if NULL and timeout != K_NO_WAIT, pend on
       wait queue and retry loop. Return pointer or NULL on timeout.
       C source: kernel/kheap.c lines 79-129.
@@ -2525,8 +2684,11 @@ artifacts:
   - id: SWDD-KH-CALLOC
     type: sw-detail-design
     title: "KHeap::calloc — k_heap_calloc port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Guard num * size against overflow via size_mul_overflow. If safe,
       allocate and memset to zero. Return NULL on overflow or alloc failure.
       C source: kernel/kheap.c lines 157-174.
@@ -2551,8 +2713,11 @@ artifacts:
   - id: SWDD-KH-FREE
     type: sw-detail-design
     title: "KHeap::free — k_heap_free port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Free memory to sys_heap, unpend all waiters, reschedule if any woken.
       C source: kernel/kheap.c lines 206-218.
     tags: [kheap, free, wake]
@@ -2574,8 +2739,11 @@ artifacts:
   - id: SWARCH-TL-001
     type: sw-arch-component
     title: Thread lifecycle module (gale::thread_lifecycle)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Thread lifecycle model with create, setup, priority query,
       preemptibility classification, and abort cleanup. Tracks thread
       state validation, priority bounds, and lifecycle state machine.
@@ -2611,8 +2779,11 @@ artifacts:
   - id: SWDD-TL-CREATE
     type: sw-detail-design
     title: "ThreadLifecycle::create — z_impl_k_thread_create port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Create thread with stack, entry, args, priority, options. Delegate
       to setup_new_thread, then start or schedule delayed start.
       C source: kernel/thread.c lines 785-807.
@@ -2636,8 +2807,11 @@ artifacts:
   - id: SWDD-TL-SETUP
     type: sw-detail-design
     title: "ThreadLifecycle::setup — z_setup_new_thread port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Initialize thread struct, set priority, configure options
       (essential, user, inherit_perms), prepare stack and arch context.
       C source: kernel/thread.c lines 579-720.
@@ -2661,8 +2835,11 @@ artifacts:
   - id: SWDD-TL-PRIORITY
     type: sw-detail-design
     title: "ThreadLifecycle::priority_get / is_preempt port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       priority_get: return thread.base.prio.
       is_preempt: return prio >= 0 && !in_isr.
       C source: kernel/thread.c lines 111-131.
@@ -2686,8 +2863,11 @@ artifacts:
   - id: SWDD-TL-ABORT
     type: sw-detail-design
     title: "ThreadLifecycle::abort_cleanup — k_thread_abort_cleanup port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Release thread resources, mark for reuse. Handle deferred cleanup
       if scheduling constraints prevent immediate release.
       C source: kernel/thread.c lines 1290-1330.
@@ -2714,8 +2894,11 @@ artifacts:
   - id: SWARCH-HP-001
     type: sw-arch-component
     title: Heap module (gale::heap)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Sys_heap chunk allocator model with init/alloc/free/aligned_alloc/
       split/merge/coalesce_free/realloc. Tracks aggregate chunk counts
       and allocated bytes. No unsafe code. no_std compatible.
@@ -2747,8 +2930,11 @@ artifacts:
   - id: SWDD-HP-INIT
     type: sw-detail-design
     title: "Heap::init — sys_heap_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Validates capacity > 0 and overhead < capacity.
       Constructs Heap with 2 chunks (metadata + 1 free).
       C source: lib/heap/heap.c lines 528-592.
@@ -2772,8 +2958,11 @@ artifacts:
   - id: SWDD-HP-ALLOC
     type: sw-detail-design
     title: "Heap::alloc — sys_heap_alloc port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Check free chunks > 0 and bytes <= free capacity.
       Allocate slot ID, update counts.
       C source: lib/heap/heap.c lines 266-303.
@@ -2799,8 +2988,11 @@ artifacts:
   - id: SWDD-HP-FREE
     type: sw-detail-design
     title: "Heap::free — sys_heap_free port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Validate double-free and underflow, then return bytes to pool.
       C source: lib/heap/heap.c lines 166-201.
     tags: [heap, free]
@@ -2826,8 +3018,11 @@ artifacts:
   - id: SWARCH-MD-001
     type: sw-arch-component
     title: Memory domain module (gale::mem_domain)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Memory domain partition manager with init/add_partition/remove_partition.
       Maintains non-overlap invariant across up to 16 partition slots.
       No unsafe code. no_std compatible.
@@ -2853,8 +3048,11 @@ artifacts:
   - id: SWDD-MD-ADD
     type: sw-detail-design
     title: "MemDomain::add_partition — k_mem_domain_add_partition port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Validate partition (size > 0, no overflow, no overlap with existing).
       Find free slot, place partition, increment count.
       C source: kernel/mem_domain.c lines 208-259.
@@ -2881,8 +3079,11 @@ artifacts:
   - id: SWARCH-SL-001
     type: sw-arch-component
     title: Spinlock module (gale::spinlock)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Spinlock ownership and nesting discipline model with init/acquire/
       acquire_nested/release. Tracks owner identity, nesting depth,
       and IRQ state. No unsafe code. no_std compatible.
@@ -2909,8 +3110,11 @@ artifacts:
   - id: SWDD-SL-ACQUIRE
     type: sw-detail-design
     title: "SpinlockState::acquire — z_spin_lock_valid/set_owner port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Acquire if free (owner=None). Set owner, nest_count=1, irq_saved=true.
       C source: kernel/spinlock_validate.c lines 10-42.
     tags: [spinlock, acquire]
@@ -2933,8 +3137,11 @@ artifacts:
   - id: SWDD-SL-RELEASE
     type: sw-detail-design
     title: "SpinlockState::release — z_spin_unlock_valid port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Release by owner only. Decrement nest_count. If 0, clear owner.
       C source: kernel/spinlock_validate.c lines 23-37.
     tags: [spinlock, release]
@@ -2962,8 +3169,11 @@ artifacts:
   - id: SWARCH-AT-001
     type: sw-arch-component
     title: Atomic module (gale::atomic)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Atomic value model with get/set/add/sub/or/and/xor/nand/cas/
       test_and_set/clear/inc/dec. Models wrapping u32 arithmetic.
       No unsafe code. no_std compatible.
@@ -2990,8 +3200,11 @@ artifacts:
   - id: SWDD-AT-CAS
     type: sw-detail-design
     title: "AtomicVal::cas — z_impl_atomic_cas port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If current == expected: store new_value, return true.
       Else: leave unchanged, return false.
       C source: kernel/atomic_c.c lines 88-108.
@@ -3017,8 +3230,11 @@ artifacts:
   - id: SWARCH-SKS-001
     type: sw-arch-component
     title: Stack config module (gale::stack_config)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Thread stack geometry validator with validate/usable_size/top/
       usable_start/is_valid_sp/is_in_guard. Validates alignment,
       guard region, and overflow constraints. No unsafe code.
@@ -3044,8 +3260,11 @@ artifacts:
   - id: SWDD-SKS-VALIDATE
     type: sw-detail-design
     title: "StackConfig::validate — setup_thread_stack port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Validate alignment (power of 2), size (aligned, positive),
       guard_size (< size), and base+size (no overflow).
       C source: kernel/thread.c lines 383-470.
@@ -3271,8 +3490,11 @@ artifacts:
   - id: SWARCH-US-001
     type: sw-arch-component
     title: Userspace module (gale::userspace)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Kernel object permission model with grant_access/revoke_access/
       check_access/validate/init_object/uninit_object/recycle/make_public.
       Tracks per-thread permission bitmask and object flags.
@@ -3301,8 +3523,11 @@ artifacts:
   - id: SWDD-US-VALIDATE
     type: sw-detail-design
     title: "KernelObject::validate — k_object_validate port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       1. Type check (EBADF if mismatch, unless Any).
       2. Permission check (EPERM if no access).
       3. Initialization check (EINVAL/EADDRINUSE based on mode).
@@ -3336,8 +3561,11 @@ artifacts:
   - id: SWARCH-WK-001
     type: sw-arch-component
     title: Work module (gale::work)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Work item state machine model with init/submit/start_running/
       finish_running/cancel/finish_cancel. Tracks RUNNING, CANCELING,
       QUEUED, FLUSHING flags. No unsafe code. no_std compatible.
@@ -3365,8 +3593,11 @@ artifacts:
   - id: SWDD-WK-SUBMIT
     type: sw-detail-design
     title: "WorkItem::submit — submit_to_queue_locked port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If CANCELING: return EBUSY. If QUEUED: return 0 (idempotent).
       Else: set QUEUED flag, return 1 (new) or 2 (re-queued while running).
       C source: kernel/work.c lines 320-365.
@@ -3395,8 +3626,11 @@ artifacts:
   - id: SWARCH-FT-001
     type: sw-arch-component
     title: Fatal module (gale::fatal)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Fatal error classification model with classify/from_code/is_panic.
       Maps reason codes to recovery actions based on context and mode.
       No unsafe code. no_std compatible.
@@ -3421,8 +3655,11 @@ artifacts:
   - id: SWDD-FT-CLASSIFY
     type: sw-detail-design
     title: "FatalError::classify — z_fatal_error port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Decision tree: production mode: panic -> Halt, ISR non-stack -> Halt,
       thread -> AbortThread, stack_check -> AbortThread.
       Test mode: ISR -> Ignore (except stack -> AbortThread),
@@ -3450,8 +3687,11 @@ artifacts:
   - id: SWARCH-MP-001
     type: sw-arch-component
     title: Memory pool module (gale::mempool)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Fixed-block memory pool model with init/alloc/free/alloc_many/free_many.
       Tracks allocation count against capacity. No unsafe code. no_std compatible.
     tags: [mempool, architecture]
@@ -3477,8 +3717,11 @@ artifacts:
   - id: SWDD-MP-ALLOC
     type: sw-detail-design
     title: "MemPool::alloc — pool alloc port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If allocated < capacity: allocated++, OK.
       If full: ENOMEM.
     tags: [mempool, alloc]
@@ -3503,8 +3746,11 @@ artifacts:
   - id: SWARCH-DY-001
     type: sw-arch-component
     title: Dynamic pool module (gale::dynamic)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Dynamic thread pool model with init/alloc/free/can_serve.
       Tracks active stack count against pool maximum.
       No unsafe code. no_std compatible.
@@ -3530,8 +3776,11 @@ artifacts:
   - id: SWDD-DY-ALLOC
     type: sw-detail-design
     title: "DynamicPool::alloc — z_thread_stack_alloc_pool port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If active < max_threads: active++, OK.
       If full: ENOMEM.
       C source: kernel/dynamic.c lines 34-57.
@@ -3557,8 +3806,11 @@ artifacts:
   - id: SWARCH-SM-001
     type: sw-arch-component
     title: SMP state module (gale::smp_state)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       SMP CPU lifecycle model with init/start_cpu/stop_cpu/resume_cpu/
       global_lock/global_unlock. Tracks active CPU count and global
       lock reference count. No unsafe code. no_std compatible.
@@ -3586,8 +3838,11 @@ artifacts:
   - id: SWDD-SM-START
     type: sw-detail-design
     title: "SmpState::start_cpu — k_smp_cpu_start port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If active < max: active++, OK. If all active: EBUSY.
       C source: kernel/smp.c lines 170-194.
     tags: [smp, start]
@@ -3615,8 +3870,11 @@ artifacts:
   - id: SWARCH-TGT-001
     type: sw-arch-component
     title: Integration test target — QEMU Cortex-M3 (qemu_cortex_m3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Primary Zephyr integration test target for Gale kernel primitives.
       20 upstream Zephyr test suites (semaphore, mutex, condvar, msgq,
       stack, pipe, timer, event, sched, thread, and more) run on the
@@ -3639,8 +3897,11 @@ artifacts:
   - id: SWARCH-TGT-002
     type: sw-arch-component
     title: Renode emulation target — STM32F4 Discovery (Cortex-M4F)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Hardware-accurate Renode emulation target for Cortex-M4F (ARMv7E-M
       with FPU) validation.  The stm32f4_disco board with stm32f4_discovery.repl
       platform runs Gale semaphore tests under Renode 1.17.0 (pinned by sha256 in
@@ -3666,8 +3927,11 @@ artifacts:
   - id: SWARCH-TGT-003
     type: sw-arch-component
     title: Renode emulation target — STM32L552 Nucleo (Cortex-M33)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Hardware-accurate Renode emulation target for Cortex-M33 (ARMv8-M
       Mainline with TrustZone) validation.  The nucleo_l552ze_q board with
       the Renode nucleo_l552ze_q_ns platform runs Gale semaphore tests
@@ -3694,8 +3958,11 @@ artifacts:
   - id: SWARCH-TGT-004
     type: sw-arch-component
     title: Renode emulation target — ZynqMP RPU (Cortex-R5)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Hardware-accurate Renode emulation target for Cortex-R5 (ARMv7-R
       real-time profile) validation.  Uses the qemu_cortex_r5 Zephyr board
       with Renode's zynqmp_zephyr.resc script which loads the ZynqMP
@@ -3722,8 +3989,11 @@ artifacts:
   - id: SWARCH-MON-001
     type: sw-arch-component
     title: Monitoring exclusion architecture
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Monitoring subsystems (thread_monitor, usage, obj_core,
       spinlock_validate) are excluded from the Gale safety perimeter.
       This follows industry practice (AUTOSAR, seL4, RTEMS safety

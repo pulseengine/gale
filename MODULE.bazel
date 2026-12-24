@@ -1,4 +1,4 @@
-"""Gale — a Rust reimplementation of Zephyr kernel primitives, aimed at ASIL-D (not certified).
+"""Gale — operating system parts for microcontrollers, in Rust and WebAssembly, aimed at ASIL-D (not certified).
 
 Verus (SMT/Z3) contracts on the source, Rocq proofs over abstract models.
 """
@@ -84,7 +84,7 @@ lean.toolchain(version = "4.27.0")
 use_repo(lean, "lean_toolchains", "mathlib")
 register_toolchains("@lean_toolchains//:all")
 
-# Renode emulation — handled by GitHub Actions (renode-tests.yml), not Bazel.
+# Renode emulation — handled by the Bazel module in os/gust/renode-test.
 # rules_renode removed: download_portable URL was broken, blocking all Bazel targets.
 # Re-add when renode-bazel-rules has a working default URL.
 

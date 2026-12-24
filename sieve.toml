@@ -21,10 +21,7 @@ schema = "sieve.config.v1"
 # No [run_all] list of our own. sieve's built-in list stays: sieve.toml,
 # .github/ (except the scoped edits under [workflows]), the Bazel build files,
 # the root Cargo.lock, a nested Cargo.lock no class builds with, and the
-# toolchain files. tools/, bzl/ and every Cargo.lock used to be listed here,
-# which started every Zephyr build for a change no Zephyr build reads. They are
-# now claimed by every class EXCEPT `zephyr` (the block marked "everything but
-# Zephyr" in each class below).
+# toolchain files. tools/ and bzl/ are claimed by every class below.
 # A path no class claims, a new top-level directory included, still runs
 # everything.
 
@@ -36,10 +33,6 @@ schema = "sieve.config.v1"
 # Names the docs-only control paths only to declare them; it reads no .md file.
 namer_exclude = [".github/gate-probe.json"]
 
-[zephyr]
-# zephyr/CMakeLists.txt names gale's own files through ${GALE_DIR}.
-cmake_root_vars = ["GALE_DIR"]
-
 # `code`: the docs-only detector. True for every change that is not docs-only.
 # On a path no class claims sieve already runs everything, so `code` only has
 # to claim what the narrower classes below claim, plus the build graph of the
@@ -50,15 +43,13 @@ cmake_root_vars = ["GALE_DIR"]
 # drivers/dma-own is its own workspace: no class root reaches it (it is not a
 # *-thin driver, and os/gust/build.rs links only its committed dma-own-cm3.o),
 # so it is a root here. Its source is not docs, so the docs-only class runs.
-cargo = ["Cargo.toml", "ffi/Cargo.toml", "os/gust/Cargo.toml", "drivers/dma-own/Cargo.toml"]
+cargo = ["Cargo.toml", "os/gust/Cargo.toml", "drivers/dma-own/Cargo.toml"]
 cargo_glob = ["drivers/*-thin/Cargo.toml"]
-zephyr = ["zephyr/module.yml"]
-# HAND-MAINTAINED: inputs with no Cargo/Zephyr graph.
+# HAND-MAINTAINED: inputs with no Cargo graph.
 hand = [
   "src/",                       # Verus sources (Bazel //:verus_test)
   "plain/",                     # Rocq translation inputs (Bazel)
   "proofs/",                    # Rocq + Lean proofs (Bazel)
-  "renode/",                    # robot/repl files renode jobs copy
   "os/gust/renode-test/",       # the gust Renode Bazel module
   "drivers/build-cross-arch.sh",
   "drivers/check-cross-arch.py",
@@ -66,7 +57,7 @@ hand = [
   # Named by the cross-arch gate's scripts and workflow (its policy record), so
   # not docs-only under the rule this class reproduces; no build reads it.
   "drivers/CROSS-ARCH.md",
-  # everything but Zephyr: what ran all classes before `zephyr` existed
+  # everything else a job reads
   "tools/",
   "bzl/",
   "benches/",
@@ -97,35 +88,13 @@ hand = [
   ".gitignore",
 ]
 true_inputs = [
-  "ffi/src/lib.rs",
   "plain/src/sem.rs",
-  "zephyr/gale_sem.c",
-  "zephyr/module.yml",
   "src/sem.rs",
   "proofs/sem_proofs.v",
   "os/gust/src/main.rs",
   "drivers/uart-thin/src/lib.rs",
   "drivers/dma-own/src/lib.rs",
   "artifacts/requirements.yaml",
-]
-
-# `zephyr`: the jobs that build gale INTO Zephyr (zephyr-tests.yml, llvm-lto.yml
-# and the Zephyr legs of coverage.yml). They read the ffi crate with everything
-# it compiles in (plain/ through the root crate) and the Zephyr module; sieve
-# derives both. src/ alone does not select it: no Zephyr build reads src/, and
-# the required job Verus-Strip Gate, which never skips, fails if plain/ and the
-# stripped src/ differ.
-[class.zephyr]
-cargo = ["ffi/Cargo.toml"]
-zephyr = ["zephyr/module.yml"]
-# HAND-MAINTAINED: the one repo script those workflows run.
-hand = ["tools/coverage-delta.py"]
-true_inputs = [
-  "ffi/src/lib.rs",
-  "plain/src/sem.rs",
-  "zephyr/gale_sem.c",
-  "zephyr/module.yml",
-  "tools/coverage-delta.py",
 ]
 
 # `cross_arch`: the driver seam gate (drv-cross-arch.yml). Same inputs as its
@@ -138,8 +107,7 @@ cargo_glob = ["drivers/*-thin/Cargo.toml"]
 hand = [
   "drivers/build-cross-arch.sh",
   "drivers/check-cross-arch.py",
-  # everything but Zephyr: what ran all classes before `zephyr` existed
-  "ffi/Cargo.lock",
+  # everything else a job reads
   "tools/",
   "bzl/",
   "benches/",
@@ -183,8 +151,7 @@ true_inputs = ["drivers/uart-thin/src/lib.rs", "drivers/build-cross-arch.sh"]
 cargo = ["tools/xtask/Cargo.toml"]
 hand = [
   "artifacts/",
-  # everything but Zephyr: what ran all classes before `zephyr` existed
-  "ffi/Cargo.lock",
+  # everything else a job reads
   "tools/",
   "bzl/",
   "benches/",
@@ -222,8 +189,8 @@ required_contexts = ".github/required-contexts.txt"
 # in the merge queue, with no classifier `if:` and no skippable `needs:`.
 never_skip_jobs = [
   "proofs needed?",
-  "Verus SMT (39 modules)",
-  "Kani BMC (185 harnesses)",
+  "Verus SMT",
+  "Kani BMC",
   "Rocq Proofs",
   "Lean Proofs",
   # A required context and a proof job: it never skips either.
@@ -240,7 +207,7 @@ never_skip_jobs = [
 # run anyway (sieve REQ-035); so does a GitHub-service file such as the
 # Dependabot config unless a tracked file names it (sieve REQ-036). Everything
 # still runs on any other .github/ path (composite actions,
-# .github/zephyr-fork-pin, the required-contexts list); on a change to a job's
+# the required-contexts list); on a change to a job's
 # `if:`, `needs:`, `outputs:`, `strategy:` or `continue-on-error:` or a step
 # `if:` (a job `if:` measured with and without a classifier); on a change
 # outside `jobs:` of a workflow that hosts a classifier; on an edit to a job
@@ -252,16 +219,11 @@ scope_leaf_edits = true
 [workflows.coe_exempt]
 # HAND-MAINTAINED: `continue-on-error` steps in required jobs that nothing
 # reads, each with why it may not decide the job's verdict.
-"bazel-tests.yml:feature-sizes:Track feature sizes over time" = "publishes the size history to gh-pages on push to main only (fail-on-alert: false); the sizes are measured and checked by the steps before it"
-"zephyr-tests.yml:size-comparison:Track binary size over time" = "publishes the size history to gh-pages (fail-on-alert: false); the size comparison itself is the steps before it"
 "drv-cross-arch.yml:cross-arch:ARMv6-M leg (advisory — not a required verdict)" = "synth has no ARMv6-M target yet; the leg is advisory by policy (drivers/CROSS-ARCH.md) and reports as a ::warning::"
 
 [workflows.job_outputs]
 # HAND-MAINTAINED: required job -> the classifier outputs its `if:` may read.
 "Rust Coverage" = ["code"]
-"Zephyr C Coverage" = ["zephyr"]
 "gust dissolved on Renode (M3: kernel 8K / control 64K / F100)" = ["code"]
-"LLVM LTO build + size comparison" = ["zephyr"]
-"Binary size comparison" = ["zephyr"]
 "seam survives lowering on ARM and RISC-V (all thin drivers)" = ["cross_arch"]
 "no requirement lags its closed V" = ["v_closure"]

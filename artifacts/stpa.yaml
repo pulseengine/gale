@@ -155,6 +155,10 @@ artifacts:
     title: Scheduler must always return highest-priority ready thread
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the scheduler module this
+      constraint was allocated to (SWREQ-SC-*) is gone, so the constraint has
+      no requirement of its own and is open.
+
       At every scheduling point the kernel must select the thread with the
       numerically highest priority (lowest priority number) among all
       threads in the READY state.  Formally proven by FV-SC-004 (Lean 4
@@ -236,6 +240,10 @@ artifacts:
     title: Stack bounds must be checked before push or pop
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the stack module this constraint
+      was allocated to (SWREQ-SK-*) is gone, so the constraint has no
+      requirement of its own and is open.
+
       Every push operation must verify that count < capacity and every pop
       must verify count > 0 before mutating stack state, ensuring the
       stack invariant 0 <= count <= capacity holds at all times.  Proven
@@ -259,6 +267,9 @@ artifacts:
     title: All arithmetic must use overflow-checked operations
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): SWREQ-SC-SC16 and SWREQ-SK-SK08
+      ended with their modules; SWREQ-MUT-M10 stays.
+
       Every integer arithmetic operation in the kernel (tick counters,
       priority values, semaphore counts, stack indices, lock counts) must
       be performed with Rust checked_add / checked_sub / saturating_*

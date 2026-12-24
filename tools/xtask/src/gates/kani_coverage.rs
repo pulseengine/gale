@@ -2,7 +2,7 @@
 //! invocation that can fail.
 //!
 //! Found 2026-11-19: formal-verification.yml and nightly.yml ran `cargo kani`
-//! at the repo root and in `ffi/` only. The harnesses in `drivers/*` (dma-own,
+//! at the repo root only. The harnesses in `drivers/*` (dma-own,
 //! wdg-thin, spi-thin, i2c-v2-thin, sen66-thin, ...) were checked by nothing:
 //! "Kani-proven" in their docs was a local result. This is renode-targets'
 //! shape (a target defined, never run) for Kani.

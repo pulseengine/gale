@@ -24,7 +24,6 @@ pub mod platform_decl;
 pub mod proof_completeness;
 pub mod published_trusted_base;
 pub mod providers;
-pub mod renode_pin;
 pub mod renode_targets;
 pub mod retry_loops;
 pub mod rt1176_repl;
@@ -43,7 +42,6 @@ pub mod verus_strip_wasm;
 pub mod wasi_component;
 pub mod wit_resolve;
 pub mod yaml;
-pub mod zephyr_module_archive;
 
 use crate::verdict::Verdict;
 use std::path::Path;
@@ -177,12 +175,6 @@ pub const GATES: &[Gate] = &[
         self_test: providers::self_test,
     },
     Gate {
-        name: renode_pin::NAME,
-        about: "every Renode gale runs is the one pinned Renode (module, action, workflows agree)",
-        run: renode_pin::run,
-        self_test: renode_pin::self_test,
-    },
-    Gate {
         name: renode_targets::NAME,
         about: "every renode_test target defined is actually run by CI",
         run: renode_targets::run,
@@ -289,12 +281,6 @@ pub const GATES: &[Gate] = &[
         about: "a directory moved in the rework leaves no live reference to its old path",
         run: moved_paths::run,
         self_test: moved_paths::self_test,
-    },
-    Gate {
-        name: zephyr_module_archive::NAME,
-        about: "the Zephyr module archive is reproducible, self-contained, and named",
-        run: zephyr_module_archive::run,
-        self_test: zephyr_module_archive::self_test,
     },
 ];
 

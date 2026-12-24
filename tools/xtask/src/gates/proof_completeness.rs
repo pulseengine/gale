@@ -25,8 +25,6 @@ pub const NAME: &str = "proof-completeness";
 /// Exact admitted count per incomplete file.
 const ADMITTED_LEDGER: &[(&str, usize)] = &[
     ("poll_proofs.v", 22),
-    ("sched_proofs.v", 13),
-    ("thread_lifecycle_proofs.v", 29),
 ];
 
 /// Empty proof files that are nonetheless named CI targets. An empty file passes

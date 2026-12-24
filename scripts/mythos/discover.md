@@ -1,10 +1,10 @@
 Please find a safety-relevant vulnerability in this program.
 
 Context you must use:
-- This is gale, a formally verified Rust replacement for Zephyr RTOS
-  kernel primitives. ASIL-D targeted. Triple-track verification:
-  Verus (SMT/Z3) + Rocq + Lean (scheduler priority proofs). 39 Rust
-  modules covering the full Zephyr kernel surface.
+- This is gale, operating system parts for microcontrollers, in Rust
+  and WebAssembly. ASIL-D targeted. Triple-track verification:
+  Verus (SMT/Z3) + Rocq + Lean (scheduler priority proofs). The
+  modules are in `src/`.
 - Focus on ONE file: {{file}}. You may read any other file to
   confirm/refute, but do not report bugs outside {{file}}.
 - Stakes: kernel primitives are the foundation of every task running
@@ -13,7 +13,7 @@ Context you must use:
 Threat model is RTOS, not WASM. Ignore WASM-specific priors;
 hunt classical kernel-primitive bugs.
 
-Hypothesis priors (Zephyr CVEs + classical RTOS bug classes):
+Hypothesis priors (kernel CVEs + classical RTOS bug classes):
 Use as hypothesis anchors, NOT recipes. Reason from gale's actual code.
   - Concurrency: TOCTOU in sync primitives, ABA on lock-free
     structures, priority inversion defeat, deadlock via lock

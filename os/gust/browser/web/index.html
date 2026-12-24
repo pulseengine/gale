@@ -52,7 +52,7 @@
   <!-- ============ THE BIGGER EXAMPLE: engine_control ============ -->
   <div class="card">
     <h2><span style="color:var(--accent)">●</span> engine_control — the algorithm <span class="badge kiln">2.1× dissolved · 378 B</span></h2>
-    <p class="note">The realistic control step from <code>benches/engine_control</code> (ignition/fuel table lookups + integer coolant enrichment + knock retard) — the <i>same</i> maps as the C bench and the WIT component. Verified byte-identical here to <code>control.step</code> on wasmtime. Dissolves to a <b>378&nbsp;B</b> Cortex-M3 <code>.text</code>.</p>
+    <p class="note">The realistic control step from <code>os/gust/control-step</code> (ignition/fuel table lookups + integer coolant enrichment + knock retard) — the <i>same</i> maps as the C bench and the WIT component. Verified byte-identical here to <code>control.step</code> on wasmtime. Dissolves to a <b>378&nbsp;B</b> Cortex-M3 <code>.text</code>.</p>
     <div class="row">
       <label>rpm <input type="range" id="ec_rpm" min="0" max="9500" value="3000" step="100"></label>
       <span class="v gale-fg" id="ec_rpm_v" style="font-size:16px">3000</span>

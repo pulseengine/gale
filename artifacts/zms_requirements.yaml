@@ -19,8 +19,11 @@ artifacts:
   - id: STKH-ZMS-001
     type: stakeholder-req
     title: Persistent key-value storage for ASIL-D automotive applications
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Provide a formally verified persistent key-value storage subsystem
       for ASIL-D automotive ECU applications.  The subsystem stores
       configuration, calibration, and safety-critical state in NOR flash
@@ -35,8 +38,11 @@ artifacts:
   - id: STKH-ZMS-002
     type: stakeholder-req
     title: Deterministic write latency (bounded WCET)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Write operations to the storage subsystem shall have deterministic
       worst-case execution time (WCET) that can be bounded at design time.
       This is required for ASIL-D real-time automotive systems where
@@ -50,8 +56,11 @@ artifacts:
   - id: STKH-ZMS-003
     type: stakeholder-req
     title: Power-loss resilience (no data corruption)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The storage subsystem shall tolerate arbitrary power loss at any
       point during operation without corrupting previously committed data.
       After power is restored, the subsystem shall recover to a consistent
@@ -68,8 +77,11 @@ artifacts:
   - id: SYSREQ-ZMS-001
     type: system-req
     title: Write latency bounded — write never triggers GC when sufficient space
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When the active sector has sufficient free space for the requested
       write (ATE header + data payload), the write operation shall complete
       with a bounded number of flash operations (O(1) flash writes) and
@@ -90,8 +102,11 @@ artifacts:
   - id: SYSREQ-ZMS-002
     type: system-req
     title: GC decoupled from write path — application controls GC timing
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Garbage collection (sector compaction) shall be a separate operation
       that the application explicitly invokes, not implicitly triggered by
       write operations.  This allows the application to schedule GC during
@@ -112,8 +127,11 @@ artifacts:
   - id: SYSREQ-ZMS-003
     type: system-req
     title: Power-loss recovery — consistent state after crash at any point
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       After power loss at any point during any operation (write, delete,
       GC), the storage subsystem shall recover to a consistent state upon
       next initialization.  Recovery shall preserve all previously
@@ -134,8 +152,11 @@ artifacts:
   - id: SYSREQ-ZMS-004
     type: system-req
     title: Data integrity — CRC on every stored value
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Every allocation table entry (ATE) stored in flash shall include
       a CRC protecting the ATE header fields and the associated data
       payload.  On read, the CRC shall be verified and corrupted entries
@@ -156,8 +177,11 @@ artifacts:
   - id: SYSREQ-ZMS-005
     type: system-req
     title: Reserved capacity — safety data has guaranteed storage
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The storage subsystem shall support a reserved capacity mechanism
       where a configurable portion of flash is reserved exclusively for
       safety-critical writes.  Non-safety writes shall be rejected when
@@ -180,8 +204,11 @@ artifacts:
   - id: SYSREQ-ZMS-006
     type: system-req
     title: Binary size overhead within 10%
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The formally verified ZMS implementation shall not increase FLASH
       usage by more than 10% compared to the equivalent Zephyr C ZMS
       implementation for the same test application.
@@ -204,8 +231,11 @@ artifacts:
   - id: SWREQ-ZMS-P01
     type: sw-req
     title: "P1: Sector state machine transitions are valid"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The sector state machine has exactly three states: EMPTY, OPEN,
       and CLOSED.  Transitions are restricted to: EMPTY → OPEN (erase
       then write header), OPEN → CLOSED (write close marker), and
@@ -227,8 +257,11 @@ artifacts:
   - id: SWREQ-ZMS-P02
     type: sw-req
     title: "P2: ATE CRC8 detects all single-bit errors"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The CRC8 polynomial used for ATE integrity checking detects all
       single-bit errors in the protected byte range.  For any valid ATE
       with correct CRC, flipping any single bit in the header or data
@@ -248,8 +281,11 @@ artifacts:
   - id: SWREQ-ZMS-P03
     type: sw-req
     title: "P3: Pre-erased spare sector maintained at all times"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       At all times during normal operation (outside of GC), at least one
       sector is in the EMPTY state, available as a spare for GC
       compaction.  This invariant ensures that GC can always make progress
@@ -270,8 +306,11 @@ artifacts:
   - id: SWREQ-ZMS-P04
     type: sw-req
     title: "P4: GC preserves all live data (no data loss during compaction)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       After garbage collection completes, every key-value pair that was
       live (most recent, non-deleted entry for each key) before GC is
       present in the compacted sector.  GC may discard superseded
@@ -292,8 +331,11 @@ artifacts:
   - id: SWREQ-ZMS-P05
     type: sw-req
     title: "P5: Write with sufficient free space completes without GC (O(1) flash ops)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When the active sector has at least (ATE header size + data payload
       size) bytes of free space, the write operation completes with
       exactly two flash write operations (one for ATE header, one for
@@ -314,8 +356,11 @@ artifacts:
   - id: SWREQ-ZMS-P06
     type: sw-req
     title: "P6: Cycle counter correctly identifies sector generation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Each sector header contains a monotonically increasing cycle
       counter.  The cycle counter uniquely identifies the sector's
       generation (number of erase cycles).  After erase and re-open,
@@ -337,8 +382,11 @@ artifacts:
   - id: SWREQ-ZMS-P07
     type: sw-req
     title: "P7: Power-loss during ATE write detected by CRC (partial write safe)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       If power is lost during an ATE write (header or data partially
       written to flash), the partial ATE will have an invalid CRC on
       next read.  The recovery procedure detects this via CRC mismatch
@@ -363,8 +411,11 @@ artifacts:
   - id: SWREQ-ZMS-P08
     type: sw-req
     title: "P8: Power-loss during GC recoverable via GC-done marker"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Garbage collection writes a GC-done marker as its final step.
       If power is lost before the marker is written, the recovery
       procedure detects the incomplete GC (source sector still CLOSED,
@@ -387,8 +438,11 @@ artifacts:
   - id: SWREQ-ZMS-P09
     type: sw-req
     title: "P9: Reserved capacity never consumed by non-safety writes"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The write admission control function maintains the invariant that
       non-safety writes are rejected when accepting them would reduce
       available free space below the configured safety reserve threshold.
@@ -410,8 +464,11 @@ artifacts:
   - id: SWREQ-ZMS-P10
     type: sw-req
     title: "P10: Write admission control rejects when below safety threshold"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When free space is at or below the safety reserve threshold, the
       write admission control function returns a rejection error code
       for non-safety writes.  Safety-flagged writes are still admitted
@@ -439,8 +496,11 @@ artifacts:
   - id: GAP-ZMS-5
     type: finding
     title: "GAP-ZMS-5: GC restart vs. resume on power loss"
-    status: resolved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Before closure: when zms_init detected an incomplete GC (closed
       sector following active sector, no gc_done marker), it erased the
       active sector and restarted GC.  Any writes committed after the
@@ -468,8 +528,11 @@ artifacts:
   - id: GAP-ZMS-8
     type: finding
     title: "GAP-ZMS-8: zms_read does not hold mutex"
-    status: resolved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Before closure: zms_read and zms_read_hist did not acquire the ZMS
       mutex, permitting a concurrent zms_write + GC to return partial or
       inconsistent data.  Impact H8 / L2.
@@ -496,8 +559,11 @@ artifacts:
   - id: GAP-ZMS-10
     type: finding
     title: "GAP-ZMS-10: NO_DOUBLE_WRITE TOCTOU"
-    status: resolved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Before closure: when CONFIG_ZMS_NO_DOUBLE_WRITE was enabled the
       dedup compare (flash read + memcmp) executed before acquiring the
       ZMS mutex, leaving a TOCTOU window where a concurrent writer could
@@ -523,8 +589,8 @@ artifacts:
   - id: SWREQ-ZMS-P-011
     type: sw-req
     title: "P11: A safety-block write is read back and compared before it is reported durable"
-    status: proposed
-    description: "Write-back verification (gale#11, from the STPA + automotive NvM/Fee research). After programming a safety-flagged block, ZMS SHALL read the block back from flash and compare it with the source before reporting the write as successful; a mismatch SHALL be reported as a write failure, never as success, and SHALL NOT leave the previous valid copy unreachable. Captured 2026-10-21 because gale#11 was closed once citing artifacts that did not exist, which would have dropped this ASIL-D ask silently. Proposed with no release: the Zephyr ZMS path is not on an active release line; if it resumes, assign one."
+    status: obsolete
+    description: "ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record as it stood: Write-back verification (gale#11, from the STPA + automotive NvM/Fee research). After programming a safety-flagged block, ZMS SHALL read the block back from flash and compare it with the source before reporting the write as successful; a mismatch SHALL be reported as a write failure, never as success, and SHALL NOT leave the previous valid copy unreachable. Captured 2026-10-21 because gale#11 was closed once citing artifacts that did not exist, which would have dropped this ASIL-D ask silently. Proposed with no release: the Zephyr ZMS path is not on an active release line; if it resumes, assign one."
     tags: [zms, write-back, asil-d]
     fields:
       priority: must
@@ -537,8 +603,8 @@ artifacts:
   - id: SWREQ-ZMS-P-012
     type: sw-req
     title: "P12: Safety blocks are stored redundantly, and a single corrupted copy is detected and survived"
-    status: proposed
-    description: "Redundant storage for safety blocks (gale#11). Each safety-flagged block SHALL be stored in at least two independent copies such that corruption or loss of any single copy is DETECTED (not silently returned) and the block remains readable from the surviving copy. Which copies are independent (separate sectors, separate erase units) is part of the requirement, not an implementation detail: two copies in one erase unit share a failure mode and do not count. Proposed with no release, for the same reason as SWREQ-ZMS-P-011."
+    status: obsolete
+    description: "ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record as it stood: Redundant storage for safety blocks (gale#11). Each safety-flagged block SHALL be stored in at least two independent copies such that corruption or loss of any single copy is DETECTED (not silently returned) and the block remains readable from the surviving copy. Which copies are independent (separate sectors, separate erase units) is part of the requirement, not an implementation detail: two copies in one erase unit share a failure mode and do not count. Proposed with no release, for the same reason as SWREQ-ZMS-P-011."
     tags: [zms, redundancy, asil-d]
     fields:
       priority: must

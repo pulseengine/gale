@@ -2,7 +2,7 @@
 #
 # These are PURE MATHEMATICAL proofs about scheduling theory,
 # not implementation proofs. They establish the theoretical
-# basis for Zephyr's fixed-priority preemptive scheduler:
+# basis for a fixed-priority preemptive scheduler:
 #
 #   - Rate Monotonic Analysis (Liu & Layland 1973)
 #   - Priority Ceiling Protocol (Sha, Rajkumar, Lehoczky 1990)
@@ -95,20 +95,6 @@ lean_proof_test(
     deps = [":ring_buf", "@mathlib//:Mathlib"],
 )
 
-# ── Atomic Wrapping Arithmetic ─────────────────────────────────────────
-
-lean_library(
-    name = "atomic",
-    srcs = ["Atomic.lean"],
-    deps = ["@mathlib//:Mathlib"],
-)
-
-lean_proof_test(
-    name = "atomic_test",
-    srcs = ["Atomic.lean"],
-    deps = [":atomic", "@mathlib//:Mathlib"],
-)
-
 # ── Partition Supply (T3 / REQ-OS-SCHED-001) ──────────────────────────
 
 lean_library(
@@ -125,7 +111,7 @@ lean_proof_test(
 
 # ── Axiom audit (REQ-HONESTY-AXIOMS-001) ──────────────────────────────────
 #
-# A manifest of the 8 libraries above (their .olean, LEAN_PATH and the
+# A manifest of the 7 libraries above (their .olean, LEAN_PATH and the
 # toolchain's lean). `cargo xtask check axioms-audit` runs the trusted program
 # tools/xtask/axioms/AxiomAudit.lean over it. The gate holds this list equal to
 # `git ls-files 'proofs/lean/*.lean'`.
@@ -133,7 +119,6 @@ lean_proof_test(
 lean_axiom_audit(
     name = "axioms_audit",
     libs = [
-        ":atomic",
         ":mpu_region",
         ":partition_supply",
         ":priority_ceiling",

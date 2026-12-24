@@ -321,7 +321,7 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
         );
         ck(
             "enumeration finds the safety models",
-            found.iter().any(|f| f == "safety/aadl/semaphore.aadl"),
+            found.iter().any(|f| f == "safety/aadl/mutex.aadl"),
         );
         // Negative control for the three above: a sweep returning the whole tree
         // would satisfy them while gating nothing.

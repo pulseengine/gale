@@ -37,7 +37,7 @@ core::arch::global_asm!(
 
 extern "C" {
     // dissolved engine_control via the r11=0 trampoline above: (spark as u16)<<16 | fuel.
-    // Same algorithm as benches/engine_control (control.c / the WIT component).
+    // Same algorithm as os/gust/control-step/control.c.
     fn control_step_packed(rpm: u32, load_pct: u32, coolant_c: i32, knock: u32) -> u32;
 }
 

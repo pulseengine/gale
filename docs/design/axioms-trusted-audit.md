@@ -254,7 +254,7 @@ control and holds the exit codes to a table: P1 a classical import +
 `classic` in executor_proofs.v (axioms-audit 1; control by `tauto` 0), P3 a
 Section `Hypothesis bad : False` in mutex_proofs.v (trust-ledger 1 via
 `rocq:Section-Variable`; axioms-audit 0 -- the stated blind spot; control 0),
-P4 `native_decide` in Atomic.lean (axioms-audit 1: measured, the kernel
+P4 `native_decide` in Atomic.lean, since 2026-12-24 in SysTick.lean and not run again there (axioms-audit 1: measured, the kernel
 replay REJECTS the `zz_plant_arith._nativeDecide_1_1` auxiliary --
 `(kernel) (interpreter) unknown declaration` -- because replay loads no
 compiled code for `Lean.reduceBool`; so this native_decide plant was not

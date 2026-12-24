@@ -8,10 +8,9 @@
 |-------|------|---------------|
 | Runtime tests | `cargo test` | Functions produce expected outputs, no panics (~995 tests) |
 | Lint | `cargo clippy` | No common Rust pitfalls (pedantic + safety-critical lints) |
-| Strip gate | `verus-strip gate` | plain/src/ is in sync with src/ for the 51 of 57 src files on its list (plain/BUILD.bazel `strip_gate`); 6 (cbprintf, ipc, mmu, net_buf, pm, usage) are not on it (gale#509) |
-| Zephyr integration | west + QEMU | 36 upstream test suites pass with Gale replacing C code |
-| Multi-arch | Renode | Semaphore tests pass on M4F, M33, R5 hardware emulation |
-| Coverage | cargo-llvm-cov + gcov | Line coverage metrics uploaded to Codecov |
+| Strip gate | `verus-strip gate` | plain/src/ is in sync with src/ for all 23 src files (plain/BUILD.bazel `strip_gate`) |
+| gust images | Renode | The gust test images run on emulated Cortex-M boards |
+| Coverage | cargo-llvm-cov | Line coverage metrics uploaded to Codecov |
 
 **These are functional tests, not formal proofs.**
 
@@ -26,9 +25,9 @@ rows for Verus, Rocq, Lean and Kani.
 | Tool | CI job | What It Proves |
 |------|--------|---------------|
 | Verus (Z3) | `Verus SMT` | SMT verification of requires/ensures contracts |
-| Rocq | `Rocq Proofs` | Theorem proofs about abstract invariants; 3 files still contain `Admitted` (trust-ledger counts them) |
+| Rocq | `Rocq Proofs` | Theorem proofs about abstract invariants; 1 file (poll) still contains `Admitted` (trust-ledger counts them) |
 | Lean 4 | `Lean Proofs` | Mathematical scheduling theory proofs |
-| Kani BMC | `Kani BMC (root + ffi)`, `Kani BMC (driver crates)` | Bounded model checking of the harnesses `cargo xtask check kani-coverage` requires CI to run |
+| Kani BMC | `Kani BMC`, `Kani BMC (driver crates)` | Bounded model checking of the harnesses `cargo xtask check kani-coverage` requires CI to run |
 | Axiom audit | `axiom audit reads the compiled objects (Rocq + Lean)` | No new axiom or admitted proof in the compiled Rocq/Lean objects beyond its ledger |
 
 Two of these jobs were named with a figure before gale#586 item 11:
@@ -42,7 +41,7 @@ Two of these jobs were named with a figure before gale#586 item 11:
 
 ## The Gap
 
-A commit could break any formal proof and CI would not catch it. The README claims "39/39 Verus verified" but this is based on local runs, not CI-enforced regression testing.
+A commit could break any formal proof and CI would not catch it. The README claimed "39/39 Verus verified" until 2026-12-24, but this was based on local runs, not CI-enforced regression testing.
 
 ## What "Formally Verified" Actually Means for Gale Today
 
@@ -50,7 +49,6 @@ A commit could break any formal proof and CI would not catch it. The README clai
 2. They WERE verified to pass at some point (locally)
 3. They are NOT regression-tested on every commit
 4. The Verus-stripped code (plain/src/) IS tested functionally on every commit
-5. The Zephyr integration IS tested on every commit
 
 This is closer to "well-specified and comprehensively tested with local formal verification" than "continuously formally verified."
 
@@ -66,7 +64,7 @@ The seL4 team spent a decade on their proofs. This is honest about where we are.
 
 Verus is a partial-correctness checker: it proves what you ask it to prove, given the *trusted base* you declare. Two annotations widen that trusted base, and an honest claim of "verified" must enumerate them:
 
-- **`#[verifier::external_body]`** — Verus does not look inside the function body; it trusts the declared `requires`/`ensures` contract verbatim. Used for FFI shims, raw-pointer arithmetic, and a handful of intrinsics where we model the Zephyr C contract instead of re-proving it.
+- **`#[verifier::external_body]`** — Verus does not look inside the function body; it trusts the declared `requires`/`ensures` contract verbatim. Used for hardware access, raw-pointer arithmetic, and a handful of helpers.
 - **`assume_specification`** — Verus assumes a specification holds for an *external* function (typically from `core` or `vstd`) without verifying it against the function's body. Used very sparingly.
 
 Running `bazel test //:verus_test` succeeds when the bodies Verus *did* check pass; it does **not** report whether `external_body` and `assume_specification` annotations are sound. The `verus --no-cheating` flag refuses to verify any module that contains either annotation, which is the correct setting for a maximalist soundness claim. Today's gale CI does not pass `--no-cheating` because we accept these trust units; a `--no-cheating` run would correctly fail.
@@ -77,53 +75,43 @@ The figures below are generated from the source and checked in CI (gale#467). An
 earlier hand-written version of this table said 133 `external_body` and put the two
 `assume_specification` items in `src/poll.rs`. #388 measured 142 with `grep -c`, which
 also counts the 7 mentions in comments and doc comments; neither figure was the
-source's. Both `assume_specification` items are in `src/sched.rs`.
+source's.
 Do not edit the block by hand: run `cargo xtask trusted-base --write-doc`.
 
 <!-- trusted-base:begin -- generated by `cargo xtask trusted-base --write-doc`; `cargo xtask check trusted-base` fails if this block differs from the source -->
-**135** `#[verifier::external_body]` functions and **2** `assume_specification` items across `src/`; **64** `Admitted.` Rocq theorems across `proofs/*.v`; **0** `sorry` in `proofs/lean`. Machine-readable, with the commit and time it was measured: <https://pulseengine.github.io/gale/trusted-base.json>.
+**8** `#[verifier::external_body]` functions and **0** `assume_specification` items across `src/`; **22** `Admitted.` Rocq theorems across `proofs/*.v`; **0** `sorry` in `proofs/lean`. Machine-readable, with the commit and time it was measured: <https://pulseengine.github.io/gale/trusted-base.json>.
 
 | File | `external_body` | `assume_specification` |
 |---|---:|---:|
-| `src/net_buf.rs` | 36 | 0 |
-| `src/ipc.rs` | 22 | 0 |
-| `src/pm.rs` | 22 | 0 |
-| `src/mmu.rs` | 20 | 0 |
-| `src/usage.rs` | 18 | 0 |
-| `src/sched.rs` | 4 | 2 |
-| `src/thread_lifecycle.rs` | 5 | 0 |
 | `src/partition_switch.rs` | 3 | 0 |
 | `src/poll.rs` | 2 | 0 |
 | `src/executor.rs` | 1 | 0 |
 | `src/mpu.rs` | 1 | 0 |
 | `src/mpu_switch.rs` | 1 | 0 |
-| **total** | **135** | **2** |
+| **total** | **8** | **0** |
 
 | Rocq file | `Admitted.` |
 |---|---:|
-| `proofs/thread_lifecycle_proofs.v` | 29 |
 | `proofs/poll_proofs.v` | 22 |
-| `proofs/sched_proofs.v` | 13 |
-| **total** | **64** |
+| **total** | **22** |
 <!-- trusted-base:end -->
 
-Where the trust concentrates: 118 of the 135 are the whole of five modules --
-`net_buf` (36), `ipc` (22), `pm` (22), `mmu` (20) and `usage` (18). These are pure
-decision logic, not hardware shims: they contain no `unsafe`, raw pointers or externs,
-so nothing about them needs to be trusted; they are simply unproven (gale#509). The
-remainder are the thin wrappers around context-switch and MPU primitives in
-`partition_switch`, `mpu_switch` and `executor` (the genuine hardware seams), and
-array helpers in `sched`, `poll` and `mpu`. The two `assume_specification` items are `PartialEq::eq` for
-`ThreadId` and `ThreadState` in `src/sched.rs`. The Rocq admits are the three
-stub files the proof-completeness gate already ledgers.
+The 8 are thin wrappers around context-switch and memory protection primitives in
+`partition_switch`, `mpu_switch` and `executor` (the hardware seams), and array helpers
+in `poll` and `mpu`. The Rocq admits are all in the poll file, which the
+proof-completeness gate ledgers.
+
+On 2026-12-24, 34 modules that nothing uses were removed together with Zephyr support.
+127 of the earlier 135 `external_body` functions were in them, among them five modules
+that were `external_body` throughout (gale#509).
 
 ### What this means for the headline claim
 
-The "39/39 modules, 805 verified, 0 errors" claim refers to what Verus *checked*. It does NOT mean every line in every module was checked. The `external_body` annotations counted above are the unchecked surface; their correctness is justified by the matching Zephyr C source they shim, not by SMT.
+The "39/39 modules, 805 verified, 0 errors" claim in older texts refers to what Verus *checked* in the modules of that time. It did NOT mean every line in every module was checked. The `external_body` annotations counted above are the unchecked surface; nothing checks them but review and tests.
 
 A reader citing the bench numbers should know:
 - The verified bodies are SMT-checked.
-- The `external_body` functions are not checked. For the five wholly-trusted modules their contracts are not even reviewed against the bodies: a review found `mmu::region_align_decide` returns `aligned_size == 0` for size 0 although its `ensures` requires `> 0` (gale#509).
+- The `external_body` functions are not checked.
 - `verus --no-cheating` would intentionally reject these and is not the gate we run.
 
 ---

@@ -105,8 +105,11 @@ artifacts:
   - id: PROV-CV-001
     type: source-provenance
     title: "Zephyr kernel/condvar.c — condition variable implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr's condition variable built on top of wait queue primitives.
       Contains z_impl_k_condvar_signal, z_impl_k_condvar_broadcast,
       z_impl_k_condvar_wait.  The Gale port is a pure wait queue wrapper
@@ -155,8 +158,11 @@ artifacts:
   - id: PROV-SK-001
     type: source-provenance
     title: "Zephyr kernel/stack.c — LIFO stack implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr's thread-safe LIFO stack for stack_data_t values.  Contains
       k_stack_init, z_impl_k_stack_push, z_impl_k_stack_pop.  The Gale
       port models a bounded counter (count/capacity) — actual data
@@ -206,8 +212,11 @@ artifacts:
   - id: PROV-TM-001
     type: source-provenance
     title: "Zephyr kernel/timer.c — timer implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's kernel timer.  Contains
       z_impl_k_timer_init, z_impl_k_timer_start, z_impl_k_timer_stop,
       z_timer_expiration_handler, z_impl_k_timer_status_get, plus
@@ -261,8 +270,11 @@ artifacts:
   - id: PROV-MS-001
     type: source-provenance
     title: "Zephyr kernel/mem_slab.c — memory slab allocator implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's memory slab allocator.
       Contains k_mem_slab_init, z_impl_k_mem_slab_alloc,
       z_impl_k_mem_slab_free, plus userspace wrappers and statistics.
@@ -286,8 +298,11 @@ artifacts:
   - id: PROV-QU-001
     type: source-provenance
     title: "Zephyr kernel/queue.c — generic queue implementation (fifo/lifo/queue)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's generic queue, which
       underlies k_fifo, k_lifo, and k_queue. Contains z_impl_k_queue_init,
       k_queue_append, k_queue_prepend, z_impl_k_queue_get,
@@ -318,8 +333,11 @@ artifacts:
   - id: PROV-MB-001
     type: source-provenance
     title: "Zephyr kernel/mailbox.c — mailbox implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's mailbox.  Contains
       k_mbox_init, k_mbox_put, k_mbox_async_put, k_mbox_get,
       k_mbox_data_get, plus internal mbox_message_match,
@@ -349,8 +367,11 @@ artifacts:
   - id: PROV-FX-001
     type: source-provenance
     title: "Zephyr kernel/futex.c — fast userspace mutex implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's futex. Contains
       z_impl_k_futex_wait, z_impl_k_futex_wake, plus userspace
       verification wrappers. The Gale port models the wait/wake
@@ -430,8 +451,11 @@ artifacts:
   - id: PROV-SC-001
     type: source-provenance
     title: "Zephyr kernel/sched.c — priority scheduler implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's priority-based scheduler.
       Contains runq_add, runq_remove, runq_best, next_up, ready_thread,
       z_ready_thread, z_impl_k_thread_suspend, z_impl_k_thread_resume,
@@ -461,8 +485,11 @@ artifacts:
   - id: PROV-TS-001
     type: source-provenance
     title: "Zephyr kernel/timeslicing.c — time-slice subsystem implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's time-slicing subsystem.
       Contains slice_time, z_time_slice_size, slice_timeout,
       z_reset_time_slice, k_sched_time_slice_set, k_thread_time_slice_set,
@@ -490,8 +517,11 @@ artifacts:
   - id: PROV-KH-001
     type: source-provenance
     title: "Zephyr kernel/kheap.c — kernel heap allocator implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's kernel heap allocator.
       Contains k_heap_init, z_heap_alloc_helper, k_heap_alloc,
       k_heap_aligned_alloc, k_heap_calloc, k_heap_realloc, k_heap_free.
@@ -520,8 +550,11 @@ artifacts:
   - id: PROV-TL-001
     type: source-provenance
     title: "Zephyr kernel/thread.c — thread lifecycle implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's thread lifecycle management.
       Contains z_impl_k_thread_create, z_setup_new_thread,
       z_impl_k_thread_priority_get, z_impl_k_is_preempt_thread,
@@ -550,8 +583,11 @@ artifacts:
   - id: PROV-HP-001
     type: source-provenance
     title: "Zephyr lib/heap/heap.c — sys_heap chunk allocator"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's sys_heap allocator.
       Contains sys_heap_init, sys_heap_alloc, sys_heap_free,
       sys_heap_aligned_alloc, split_chunks, merge_chunks,
@@ -581,8 +617,11 @@ artifacts:
   - id: PROV-MD-001
     type: source-provenance
     title: "Zephyr kernel/mem_domain.c — memory domain partition management"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's memory domain subsystem.
       Contains check_add_partition, k_mem_domain_init,
       k_mem_domain_add_partition, k_mem_domain_remove_partition.
@@ -607,8 +646,11 @@ artifacts:
   - id: PROV-SL-001
     type: source-provenance
     title: "Zephyr kernel/spinlock_validate.c — spinlock validation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The spinlock validation layer of Zephyr's spinlock.
       Contains z_spin_lock_valid, z_spin_unlock_valid,
       z_spin_lock_set_owner. The Gale port models ownership
@@ -631,8 +673,11 @@ artifacts:
   - id: PROV-AT-001
     type: source-provenance
     title: "Zephyr kernel/atomic_c.c — software atomic operations"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's software-based atomic
       operations. Contains atomic_get, z_impl_atomic_set,
       z_impl_atomic_add, z_impl_atomic_sub, z_impl_atomic_or,
@@ -663,8 +708,11 @@ artifacts:
   - id: PROV-SKS-001
     type: source-provenance
     title: "Zephyr kernel/thread.c — thread stack setup"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Stack geometry validation from Zephyr's thread creation.
       Contains setup_thread_stack (lines 383-470) including
       K_THREAD_STACK_LEN, K_THREAD_STACK_BUFFER,
@@ -761,8 +809,11 @@ artifacts:
   - id: PROV-US-001
     type: source-provenance
     title: "Zephyr kernel/userspace.c — kernel object permissions"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's userspace subsystem.
       Contains k_object_validate, k_thread_perms_set/clear,
       thread_perms_test, k_object_init/uninit, k_object_recycle,
@@ -792,8 +843,11 @@ artifacts:
   - id: PROV-WK-001
     type: source-provenance
     title: "Zephyr kernel/work.c — work queue state machine"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's work queue subsystem.
       Contains k_work_init, k_work_busy_get, k_work_submit_to_queue,
       k_work_cancel, finalize_cancel_locked. The Gale port models
@@ -819,8 +873,11 @@ artifacts:
   - id: PROV-FT-001
     type: source-provenance
     title: "Zephyr kernel/fatal.c — fatal error handling"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's fatal error subsystem.
       Contains z_fatal_error, k_fatal_halt, reason_to_str.
       The Gale port models fault classification and recovery
@@ -844,8 +901,11 @@ artifacts:
   - id: PROV-MP-001
     type: source-provenance
     title: "Zephyr memory pool pattern — fixed-block pool allocator"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Models the fixed-block pool allocator pattern used by
       CONFIG_DYNAMIC_THREAD_POOL_SIZE and sys_mem_pool. No single
       upstream C file — the pattern appears in kernel/dynamic.c
@@ -868,8 +928,11 @@ artifacts:
   - id: PROV-DY-001
     type: source-provenance
     title: "Zephyr kernel/dynamic.c — dynamic thread pool"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's dynamic thread pool.
       Contains z_thread_stack_alloc_pool, z_impl_k_thread_stack_free.
       The Gale port models thread stack pool accounting only —
@@ -891,8 +954,11 @@ artifacts:
   - id: PROV-SM-001
     type: source-provenance
     title: "Zephyr kernel/smp.c — SMP CPU state management"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The primary C implementation of Zephyr's SMP subsystem.
       Contains z_smp_init, k_smp_cpu_start, k_smp_cpu_resume,
       z_smp_global_lock, z_smp_global_unlock. The Gale port

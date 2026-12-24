@@ -1,18 +1,12 @@
 name: Release
 
 # Tag-triggered creator for a standardised PulseEngine release. gale ships no
-# CLI binary — its release "binaries" are the wasm-cross-LTO kernel modules
-# (gale-wasm-{sem,mutex,msgq}-<tag>-cortex-m4f.o + .wasm + manifest). This
-# workflow builds them, then publishes them with the standardised provenance
-# bundle. Pattern mirrors pulseengine/synth and pulseengine/relay release.yml:
-# cosign-signed SHA256SUMS.txt, CycloneDX SBOM, SLSA build provenance,
-# build-env capture.
+# CLI binary and no kernel objects. The
+# gust:os components are published by gustos-publish.yml. This workflow creates
+# the release with its SBOM and the standardised provenance bundle.
 #
-# Standardised release assets:
-#   gale-wasm-<mod>-<tag>.wasm / .wat            # loom-dissolved modules (evidence)
-#   gale-wasm-<mod>-<tag>-cortex-m4f.o           # synth ET_REL relocatable objects
-#   gale-wasm-manifest-<tag>.json                # sha256 + pinned toolchain (trust anchor)
-#   gale-<bare-ver>.cdx.json                     # CycloneDX SBOM (gale-ffi)
+# Release assets:
+#   gale-<bare-ver>.cdx.json                     # CycloneDX SBOM of the gale crate
 #   SHA256SUMS.txt{,.sig,.pem,.cosign.bundle}    # one cosign-signed checksum file
 #   build-env.txt                                # toolchain provenance
 # The rivet compliance report is added separately by compliance.yml (decoupled,
@@ -24,7 +18,7 @@ name: Release
 #       'https://github.com/pulseengine/gale/.github/workflows/release.yml@.*' \
 #     --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \
 #     --bundle SHA256SUMS.txt.cosign.bundle SHA256SUMS.txt
-#   gh attestation verify gale-wasm-msgq-<tag>-cortex-m4f.o --repo pulseengine/gale
+#   gh attestation verify gale-<bare-ver>.cdx.json --repo pulseengine/gale
 
 concurrency:
   group: release-${{ github.ref }}
@@ -44,161 +38,10 @@ on:
 permissions:
   contents: read
 
-env:
-  # Moves with varve.toml: pin-agreement checks it against the wasm-tools the pinned layer ships.
-  WASM_TOOLS_VERSION: "1.263.0"
-
 jobs:
-  # ── Build the wasm-cross-LTO modules (gale's release "binaries") ──────────
-  # ci-base has the Zephyr SDK (arm-zephyr-eabi-objcopy for the import renames);
-  # loom + synth are pinned to the toolchain that builds ALL THREE modules
-  # (synth v0.11.50 ships #359/#372 + #382/#383-partial/#378/#381; all three
-  # modules verified to build clean on it — sem/mutex/msgq).
-  build-wasm-dist:
-    name: "wasm dist (sem + mutex + msgq, cortex-m4f)"
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    container:
-      image: ghcr.io/zephyrproject-rtos/ci-base:v0.29.0
-      options: --user root --volume /mnt:/mnt
-    env:
-      HOME: /root
-    # Inside a container, GitHub Actions defaults `run:` to `sh` (dash), which
-    # rejects `set -euo pipefail` ("Illegal option -o pipefail"). The ci-base
-    # image ships bash; make it the default so the pipefail guards work.
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ inputs.tag || github.ref }}
-
-      - name: Install Rust + wasm32 target
-        run: |
-          # ci-base ships no curl; install it first (same pattern as coverage.yml
-          # and the engine-bench-renode-* workflows in this repo).
-          # `A && B` does not stop `sh -e` when A fails (only an and-or list's LAST
-          # command is checked), so a failed apt-get update once skipped the curl
-          # install silently and the job died 5 min later as "rustup download failed"
-          # with `curl: not found` (#450 CI, 2026-10-21). Retry the transient mirror
-          # failure, then fail LOUDLY; and prove curl exists before anything uses it.
-          _u=0; for _a in 1 2 3; do if apt-get update -qq -o APT::Update::Error-Mode=any; then _u=1; break; fi; sleep 10; done
-          [ "$_u" = 1 ] || { echo "::error::apt-get update failed after 3 attempts" >&2; exit 1; }
-          apt-get install -y -qq curl > /dev/null
-          command -v curl > /dev/null || { echo "::error::curl is not installed" >&2; exit 1; }
-          # RETRY, POSIX-sh SAFE (gale#289).
-          #
-          # Two defects here. (1) Unretried: one transient fetch killed the job.
-          # (2) `curl … | sh` reports SH's status, so a failed download feeds sh
-          # empty stdin, sh exits 0, and the step PASSES with rustup never
-          # installed — surfacing later as an unrelated-looking build error.
-          #
-          # The pipe is REMOVED rather than wrapped in `set -o pipefail`. These
-          # jobs run in containers, and GitHub picks `sh -e {0}` when the image
-          # has no bash — dash rejects pipefail outright:
-          #     set: Illegal option -o pipefail
-          # Downloading to a file and running it requires no pipefail, works under
-          # both sh and bash, and removes the truncation ambiguity entirely:
-          # curl -f fails on HTTP errors, and the installer runs as a plain
-          # command whose status `set -e` already honours.
-          _ok=0
-          for _a in 1 2 3 4 5; do
-            if curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh; then
-              _ok=1; break
-            fi
-            echo "::warning::rustup download attempt ${_a}/5 failed; retrying" >&2
-            sleep $((_a * 20))
-          done
-          [ "$_ok" = 1 ] || { echo "::error::rustup download failed after 5 attempts" >&2; exit 1; }
-          sh /tmp/rustup-init.sh -y --default-toolchain 1.100.0
-          . /root/.cargo/env
-          rustup target add wasm32-unknown-unknown
-
-      - name: Install matching Clang + LLD/wasm-ld (apt.llvm.org)
-        run: |
-          # build-wasm-dist.sh requires clang(wasm32) + wasm-ld; ci-base has neither.
-          # Match clang's LLVM major to rustc's bundled LLVM (same pattern as the
-          # engine-bench-renode-lto / llvm-lto workflows in this repo).
-          . /root/.cargo/env
-          RUST_LLVM=$(rustc -vV | grep 'LLVM version' | grep -o '[0-9]*' | head -1)
-          echo "Rustc LLVM major: ${RUST_LLVM}"
-          apt-get install -y -qq wget lsb-release software-properties-common gnupg > /dev/null 2>&1
-          # RETRY + PIPEFAIL (gale#289). Two defects were live here:
-          #   1. no retry — one transient fetch killed the job. Observed on PR #319:
-          #      `Install matching Clang + LLD` failed at this line while
-          #      apt.llvm.org was reachable, taking the whole leg with it.
-          #   2. no pipefail — GitHub's default shell is `bash -e`, NOT
-          #      `bash -eo pipefail`, so `wget … | bash` reports BASH's status. A
-          #      failed or truncated download feeds bash empty stdin, bash exits 0,
-          #      and the step PASSES with clang never installed — the failure then
-          #      surfaces later as a confusing build error.
-          _ok=0
-          for _a in 1 2 3 4 5; do
-            # The pipe is REMOVED rather than wrapped in pipefail. These jobs run in
-            # containers, and GitHub picks `sh -e {0}` where the image has no bash;
-            # dash rejects `set -o pipefail` outright ("Illegal option"), which fails
-            # every attempt on the option itself. Downloading then running requires no
-            # pipefail, works under sh and bash, and removes truncation ambiguity.
-            # llvm.sh downloads the signing key only when this file is absent, and
-            # writes it through `wget | tee`, so a failed fetch leaves an empty file
-            # that every later attempt reuses (NO_PUBKEY on all 5; PR #512). Remove it.
-            rm -f /etc/apt/trusted.gpg.d/apt.llvm.org.asc
-            if wget -qO- https://apt.llvm.org/llvm.sh > /tmp/llvm.sh && bash /tmp/llvm.sh "${RUST_LLVM}" all; then
-              _ok=1; break
-            fi
-            echo "::warning::apt.llvm.org install attempt ${_a}/5 failed; retrying" >&2
-            sleep $((_a * 20))
-          done
-          [ "$_ok" = 1 ] || { echo "::error::clang/lld install failed after 5 attempts" >&2; exit 1; }
-          update-alternatives --install /usr/bin/clang        clang        /usr/bin/clang-${RUST_LLVM}        200
-          update-alternatives --install /usr/bin/wasm-ld      wasm-ld      /usr/bin/wasm-ld-${RUST_LLVM}      200
-          # llvm-objcopy does build-wasm-dist.sh's symbol renames (--redefine-sym /
-          # --keep-global-symbol) — it's ELF-arch-agnostic, so no Zephyr SDK needed.
-          update-alternatives --install /usr/bin/llvm-objcopy llvm-objcopy /usr/bin/llvm-objcopy-${RUST_LLVM} 200
-          echo "Clang:        $(clang --version | head -1)"
-          echo "wasm-ld:      $(wasm-ld --version | head -1)"
-          echo "llvm-objcopy: $(llvm-objcopy --version | head -1)"
-
-      - name: Install pinned loom + synth
-        run: |
-          . /root/.cargo/env
-          # Moves with varve.toml: pin-agreement checks these tags against the loom
-          # and synth the pinned layer ships (gale#586); the manifest records them.
-          cargo install loom-cli --git https://github.com/pulseengine/loom --tag v1.5.1 --locked
-          cargo install synth-cli --git https://github.com/pulseengine/synth --tag v0.90.0 --locked
-          # wasm-tools produces the .wat evidence files (build-wasm-dist.sh); ci-base
-          # has neither loom/synth nor wasm-tools. Without it `wasm-tools print` fails
-          # silently → 0-byte .wat → GitHub rejects the asset upload (HTTP 400 Bad
-          # Content-Length). Pin for reproducibility (recorded via build-env).
-          cargo install wasm-tools --version "$WASM_TOOLS_VERSION" --locked
-
-      - name: Build distribution
-        env:
-          INPUT_TAG: ${{ inputs.tag }}
-        run: |
-          set -euo pipefail
-          . /root/.cargo/env
-          # build-wasm-dist.sh resolves objcopy as ${TC}-objcopy; TC=llvm → llvm-objcopy
-          # (installed above). The renames are pure symbol-table ops (--redefine-sym /
-          # --keep-global-symbol), ELF-arch-agnostic, so no arm-zephyr-eabi SDK needed —
-          # `west sdk install` requires a west workspace and the SDK is NOT pre-baked in
-          # ci-base:v0.29.0 (the working engine-bench workflows west-init a workspace first).
-          export TC=llvm
-          VERSION="${INPUT_TAG:-${GITHUB_REF#refs/tags/}}"
-          scripts/build-wasm-dist.sh dist "$VERSION"
-          ls -la dist/
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: wasm-dist
-          path: dist/
-          retention-days: 7
-
   # ── Create the GitHub Release: SBOM, checksums, provenance, signing ───────
   create-release:
     name: Create GitHub Release
-    needs: [build-wasm-dist]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -214,40 +57,19 @@ jobs:
         with:
           toolchain: 1.100.0
 
-      - name: Download wasm dist
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: wasm-dist
-          path: release-assets
-
-      - name: Generate gale-ffi SBOM (CycloneDX)
+      - name: Generate the SBOM (CycloneDX)
         env:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           VERSION="${INPUT_TAG:-${GITHUB_REF#refs/tags/}}"
           BARE="${VERSION#v}"
+          mkdir -p release-assets
           cargo install --locked cargo-cyclonedx
-          # gale-ffi is the crate whose verified decision functions are
-          # dissolved into the shipped wasm modules.
-          cargo cyclonedx --manifest-path ffi/Cargo.toml --format json --spec-version 1.5
-          SBOM_SRC=$(find ffi -maxdepth 2 -name '*.cdx.json' | head -1)
-          test -n "$SBOM_SRC" && test -f "$SBOM_SRC"
-          cp "$SBOM_SRC" "release-assets/gale-${BARE}.cdx.json"
+          cargo cyclonedx --manifest-path Cargo.toml --format json --spec-version 1.5
+          test -f gale.cdx.json
+          cp gale.cdx.json "release-assets/gale-${BARE}.cdx.json"
           ls -la release-assets/
-
-      # gale#463: the Zephyr module source as a deterministic archive, built
-      # BEFORE SHA256SUMS so the cosign signature covers it. `xtask check
-      # zephyr-module-archive` gates reproducibility and self-containment on
-      # every PR; this step only produces it from the tagged commit.
-      - name: Build the Zephyr module archive
-        env:
-          INPUT_TAG: ${{ inputs.tag }}
-        run: |
-          set -euo pipefail
-          VERSION="${INPUT_TAG:-${GITHUB_REF#refs/tags/}}"
-          bash scripts/zephyr-module-archive.sh "${VERSION#v}" release-assets
-          ls -la release-assets/gale-zephyr-module-*.tar.gz
 
       - name: Generate SHA256 checksums
         run: |
@@ -259,11 +81,7 @@ jobs:
       - name: Generate SLSA build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          # The module archive is a subject too: #463 assumed "the existing
-          # provenance covers it", but the subjects were the .o files only.
-          subject-path: |
-            release-assets/gale-wasm-*-cortex-m4f.o
-            release-assets/gale-zephyr-module-*.tar.gz
+          subject-path: release-assets/gale-*.cdx.json
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4

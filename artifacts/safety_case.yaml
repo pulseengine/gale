@@ -22,6 +22,9 @@ artifacts:
     title: Target platform — ARM Cortex-M, no MMU
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the Zephyr userspace subsystem no
+      longer programs the regions; gust does.
+
       The Gale kernel targets ARM Cortex-M microcontrollers with the
       Memory Protection Unit (MPU) as the sole hardware memory isolation
       mechanism.  There is no virtual memory or MMU.  All kernel code runs
@@ -44,8 +47,11 @@ artifacts:
   - id: CTX-2
     type: safety-context
     title: Zephyr RTOS v3.x kernel API compatibility
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Gale replaces Zephyr kernel primitives under the existing Zephyr v3.x
       public API surface.  Functional equivalence is validated via the
       Zephyr twister test suite run unmodified against Gale's Rust
@@ -72,6 +78,9 @@ artifacts:
     title: Argue safety via formal verification, dynamic testing, and STPA
     status: draft
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the sub-goal on equivalence with
+      the Zephyr C code (G-5) ended.
+
       The top-level goal G-1 is decomposed into four sub-goals covering:
       arithmetic safety (G-2), state machine correctness (G-3), deadlock
       freedom (G-4), and semantic equivalence with the Zephyr C reference
@@ -165,8 +174,11 @@ artifacts:
   - id: Sn-4
     type: safety-solution
     title: Zephyr twister integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The unmodified Zephyr twister test suite is executed against Gale
       kernel primitives via the system-level verification artifacts
       SV-SEM-001, SV-MUT-001 (implicit via SV-SC-001), SV-SC-001,
@@ -187,6 +199,9 @@ artifacts:
     title: ordeal LRAT certs for by(bit_vector) leaves (re-checkable, gale#173)
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the cpu_mask and
+      spinlock_validate leaves are gone with their modules.
+
       Certificate-checked re-discharge of by(bit_vector) leaf obligations via
       ordeal (crates.io 0.14.0) — a QF_BV solver whose LRAT checker is
       machine-proven sound in Lean 4.  Unlike Sn-1's UNCHECKED Z3, an ordeal
