@@ -4,7 +4,7 @@ artifacts:
     type: system-req
     title: gale shall be one verified core usable as primitives, as a library OS and as an OS, on several hosts
     status: approved
-    description: "gale shall provide one formally verified core that is usable in three modes: primitives (verified decision functions inside a host kernel), library OS (gust running on a host OS) and OS (gust on bare metal). Only the port and the trusted base shall change between modes. Hosts in scope: bare metal, Zephyr, FreeRTOS, Linux and macOS. The host OS and the hardware (architecture, processor, SoC, board) shall be independent axes. Every mode keeps gale's own semantics. Decided 2026-11-08; see docs/architecture/three-modes-two-axes.md."
+    description: "Since 2026-12-24 (zephyr-delete-1224): Zephyr is no longer a host in scope. gale shall provide one formally verified core that is usable in three modes: primitives (verified decision functions inside a host kernel), library OS (gust running on a host OS) and OS (gust on bare metal). Only the port and the trusted base shall change between modes. Hosts in scope: bare metal, Zephyr, FreeRTOS, Linux and macOS. The host OS and the hardware (architecture, processor, SoC, board) shall be independent axes. Every mode keeps gale's own semantics. Decided 2026-11-08; see docs/architecture/three-modes-two-axes.md."
     tags: [architecture, modes, library-os, ports]
     fields:
       priority: must
@@ -22,7 +22,7 @@ artifacts:
     type: sw-req
     title: Each host is reached through one host-port contract, outside the verified code
     status: approved
-    description: "gust shall reach its host only through a host-port contract with these capabilities: boot, exec (run a partition until it yields or is preempted; save and resume it), time (now, resolution, arm a deadline), events (interrupt or host event into gale), protect (grant and revoke a region), io, and fatal. Each host (bare metal, Zephyr, FreeRTOS, POSIX) is one implementation under ports/host/, selected at compile time. The contract lives outside the verified code, so the verified core keeps its rule of no trait objects and no closures."
+    description: "Since 2026-12-24 (zephyr-delete-1224): Zephyr is no longer a host in scope. gust shall reach its host only through a host-port contract with these capabilities: boot, exec (run a partition until it yields or is preempted; save and resume it), time (now, resolution, arm a deadline), events (interrupt or host event into gale), protect (grant and revoke a region), io, and fatal. Each host (bare metal, Zephyr, FreeRTOS, POSIX) is one implementation under ports/host/, selected at compile time. The contract lives outside the verified code, so the verified core keeps its rule of no trait objects and no closures."
     tags: [architecture, ports, host-seam]
     fields:
       priority: must
@@ -80,7 +80,11 @@ artifacts:
     type: sw-req
     title: AADL is authoritative for hardware facts; on a host with its own board support a gate cross-checks it
     status: approved
-    description: For every hardware fact gale relies on (memory map, peripheral bases, interrupt numbers, reset flags), the AADL target model shall be the source of truth. On a host that has its own board support (Zephyr devicetree, FreeRTOS vendor configuration), a gate shall compare the AADL facts with the host's and fail on any disagreement. gale shall neither generate the host's configuration nor defer to it.
+    description: >
+      Since 2026-12-24 (zephyr-delete-1224): Zephyr is no longer a host in
+      scope.
+
+      For every hardware fact gale relies on (memory map, peripheral bases, interrupt numbers, reset flags), the AADL target model shall be the source of truth. On a host that has its own board support (Zephyr devicetree, FreeRTOS vendor configuration), a gate shall compare the AADL facts with the host's and fail on any disagreement. gale shall neither generate the host's configuration nor defer to it.
     tags: [architecture, hardware-model, aadl, cross-check]
     fields:
       priority: must

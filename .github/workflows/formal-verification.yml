@@ -12,10 +12,10 @@
 #   harness crate is run by some invocation that can fail; the figures in this
 #   comment are not gated.
 #
-# Rocq: 13 proof files, 13 bazel test targets in the job below.
-#   64 Admitted in 3 of them, as `cargo xtask check trust-ledger` prints
-#   (rocq:Admitted); 164 `Qed.`/`Defined.` terminators in 10 of them, a grep
-#   count (`grep -oE '\b(Qed|Defined)\.' proofs/*.v`, 2026-11-22) that no
+# Rocq: 7 proof files, 7 bazel test targets in the job below.
+#   22 Admitted in 1 of them, as `cargo xtask check trust-ledger` prints
+#   (rocq:Admitted); 132 `Qed.`/`Defined.` terminators in 6 of them, a grep
+#   count (`grep -oE '\b(Qed|Defined)\.' proofs/*.v`, 2026-12-24) that no
 #   gate prints. Neither figure is gated here.
 #   Uses Bazel (rules_rocq_rust) to translate plain/*.rs to Rocq via
 #   coq-of-rust, then checks all proofs. Nix provides the Rocq toolchain.
@@ -320,9 +320,9 @@ jobs:
 
   # The axiom audit (REQ-HONESTY-AXIOMS-001, VER-HONESTY-AXIOMS-GATE-001,
   # docs/design/axioms-trusted-audit.md). Reads the COMPILED objects, never
-  # the source: rocqchk -o per Rocq library (13), and the trusted program
+  # the source: rocqchk -o per Rocq library (7), and the trusted program
   # tools/xtask/axioms/AxiomAudit.lean (imports only Lean; kernel replay +
-  # collectAxioms) per Lean module (8), against tools/xtask/axioms-audit.ledger.
+  # collectAxioms) per Lean module (7), against tools/xtask/axioms-audit.ledger.
   # Its own job (owner, 2026-11-25); a required context since the owner's
   # decision of 2026-11-28 (.github/required-contexts.txt), so renaming it is an
   # org-admin change. Proofs never skip: listed in sieve.toml never_skip_jobs,

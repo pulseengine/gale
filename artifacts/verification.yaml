@@ -344,8 +344,11 @@ artifacts:
   - id: UV-CV-001
     type: unit-verification
     title: CondVar unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/condvar.rs covering init, signal
       (empty/with-waiters), broadcast (empty/with-waiters),
       wait_blocking, priority ordering, signal-broadcast equivalence,
@@ -366,8 +369,11 @@ artifacts:
   - id: UV-CV-002
     type: unit-verification
     title: CondVar property-based tests (proptest)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Property-based tests in tests/proptest_condvar.rs exercising waiter
       bound invariants under random operations, broadcast emptying,
       signal-count equivalence, signal-empty no-op, and broadcast return
@@ -386,8 +392,11 @@ artifacts:
   - id: UV-CV-003
     type: unit-verification
     title: CondVar Kani bounded model checking
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Kani bounded model checking harnesses in tests/kani_harnesses.rs.
       Exhaustive exploration of condvar init, signal (empty/with-waiters),
       broadcast (empty/with-waiters), wait, broadcast idempotency, and
@@ -408,8 +417,11 @@ artifacts:
   - id: UV-CV-004
     type: unit-verification
     title: CondVar Miri undefined behavior detection
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full condvar test suite run under Miri to detect undefined behavior,
       use-after-free, out-of-bounds access, and uninitialized memory
       reads.
@@ -429,8 +441,11 @@ artifacts:
   - id: UV-CV-005
     type: unit-verification
     title: CondVar fuzz testing (cargo-fuzz)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Fuzz targets in fuzz/fuzz_targets/ exercising random
       signal/broadcast/wait operation sequences on condvar.
       Coverage-guided mutation testing.
@@ -572,8 +587,11 @@ artifacts:
   - id: UV-SK-001
     type: unit-verification
     title: Stack unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/stack.rs covering init validation, push/pop
       operations, full/empty boundary conditions, push-pop roundtrip,
       fill-drain cycles, conservation invariant, and capacity-one edge
@@ -592,8 +610,11 @@ artifacts:
   - id: UV-SK-002
     type: unit-verification
     title: Stack property-based tests (proptest)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Property-based tests in tests/proptest_stack.rs exercising init
       parameter validation, push-pop roundtrip, conservation after
       arbitrary operations, error code correctness, and fill-drain
@@ -612,8 +633,11 @@ artifacts:
   - id: UV-SK-003
     type: unit-verification
     title: Stack Kani bounded model checking
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Kani bounded model checking harnesses in tests/kani_harnesses.rs.
       Exhaustive exploration of stack init validation, push/pop invariant
       preservation, conservation, push-pop roundtrip, and fill-drain
@@ -632,8 +656,11 @@ artifacts:
   - id: UV-SK-004
     type: unit-verification
     title: Stack Miri undefined behavior detection
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full stack test suite run under Miri to detect undefined behavior,
       use-after-free, out-of-bounds access, and uninitialized memory
       reads.
@@ -651,8 +678,11 @@ artifacts:
   - id: UV-SK-005
     type: unit-verification
     title: Stack fuzz testing (cargo-fuzz)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Fuzz targets in fuzz/fuzz_targets/ exercising random push/pop
       operation sequences on stack. Coverage-guided mutation testing.
     tags: [testing, fuzz, swe-4]
@@ -802,8 +832,11 @@ artifacts:
   - id: IV-CV-001
     type: sw-integration-verification
     title: CondVar integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/condvar_integration.rs exercising the
       full condvar API surface across module boundaries. Tests init,
       signal/broadcast semantics, wait blocking, priority ordering,
@@ -836,8 +869,11 @@ artifacts:
   - id: IV-SK-001
     type: sw-integration-verification
     title: Stack integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/stack_integration.rs exercising the full
       stack API surface across module boundaries. Tests init validation,
       push/pop operations, full/empty boundaries, roundtrip, fill-drain,
@@ -957,8 +993,11 @@ artifacts:
   - id: FV-CV-001
     type: sw-verification
     title: CondVar Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/condvar.rs with requires/ensures
       clauses that formally verify all condvar properties (C01-C08) via
       SMT solving. Proves absence of panics and invariant violations.
@@ -989,8 +1028,11 @@ artifacts:
   - id: FV-CV-002
     type: sw-verification
     title: CondVar Rocq theorem proofs (abstract model)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Rocq proof scripts in proofs/condvar_proofs.v targeting condvar
       invariant preservation (signal/broadcast/wait semantics, emptying,
       idempotency, signal-broadcast equivalence) via theorem proving on a hand-written abstract model in Rocq (not the coq_of_rust translation;
@@ -1013,8 +1055,11 @@ artifacts:
   - id: FV-CV-003
     type: sw-verification
     title: CondVar Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all condvar code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -1110,8 +1155,11 @@ artifacts:
   - id: FV-SK-001
     type: sw-verification
     title: Stack Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/stack.rs with requires/ensures clauses
       that formally verify all stack properties (SK01-SK09) via SMT
       solving. Proves bounds safety and invariant preservation. Includes
@@ -1144,8 +1192,11 @@ artifacts:
   - id: FV-SK-002
     type: sw-verification
     title: Stack Rocq theorem proofs (abstract model)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Rocq proof scripts in proofs/stack_proofs.v targeting stack invariant
       preservation (push/pop bounds, capacity conservation, roundtrip,
       full-rejects-push, empty-rejects-pop) via theorem proving on a hand-written abstract model in Rocq (not the coq_of_rust translation;
@@ -1165,8 +1216,11 @@ artifacts:
   - id: FV-SK-003
     type: sw-verification
     title: Stack Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all stack code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -1259,8 +1313,11 @@ artifacts:
   - id: SV-SEM-001
     type: sys-verification
     title: Semaphore Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel semaphore test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_SEM=y. Tests exercise the complete k_sem
       API through the Gale FFI/C shim layer, validating functional
@@ -1276,8 +1333,11 @@ artifacts:
   - id: SV-MUT-001
     type: sys-verification
     title: Mutex Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel mutex test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_MUTEX=y. Tests exercise the complete
       k_mutex API through the Gale FFI/C shim layer, validating
@@ -1293,8 +1353,11 @@ artifacts:
   - id: SV-CV-001
     type: sys-verification
     title: CondVar Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel condvar test suite executed on qemu_cortex_m3.
       CondVar has no Gale FFI layer (pure wait queue wrapper), so this
       validates that the upstream condvar.c continues to work correctly
@@ -1310,8 +1373,11 @@ artifacts:
   - id: SV-MQ-001
     type: sys-verification
     title: MsgQ Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel message queue test suite executed on
       qemu_cortex_m3 with CONFIG_GALE_KERNEL_MSGQ=y. Tests exercise the
       complete k_msgq API through the Gale FFI/C shim layer, validating
@@ -1327,8 +1393,11 @@ artifacts:
   - id: SV-SK-001
     type: sys-verification
     title: Stack Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel stack test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_STACK=y. Tests exercise the complete
       k_stack API through the Gale FFI/C shim layer, validating
@@ -1344,8 +1413,11 @@ artifacts:
   - id: SV-PP-001
     type: sys-verification
     title: Pipe Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel pipe test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_PIPE=y. Tests exercise the complete
       k_pipe API through the Gale FFI/C shim layer, validating
@@ -1361,8 +1433,11 @@ artifacts:
   - id: SV-TM-001
     type: sys-verification
     title: Timer Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel timer test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_TIMER=y. Tests exercise timer start/stop,
       periodic/one-shot, status get/sync, user data, and remaining time
@@ -1378,8 +1453,11 @@ artifacts:
   - id: SV-EV-001
     type: sys-verification
     title: Event Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel event test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_EVENT=y. Tests exercise event post/set/clear,
       wait_any/wait_all, safe variants, and multi-thread delivery through
@@ -1395,8 +1473,11 @@ artifacts:
   - id: SV-MS-001
     type: sys-verification
     title: MemSlab Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel mem_slab test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_MEM_SLAB=y. Tests exercise alloc/free with
       blocking, timeout, multi-thread contention through the Gale FFI/C
@@ -1413,8 +1494,11 @@ artifacts:
   - id: UV-TM-001
     type: unit-verification
     title: Timer unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/timer.rs covering init validation, start/stop
       lifecycle, expire increment, status_get read-and-reset, one-shot vs
       periodic mode, and boundary conditions.
@@ -1463,8 +1547,11 @@ artifacts:
   - id: UV-MS-001
     type: unit-verification
     title: MemSlab unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/mem_slab.rs covering init validation,
       alloc/free operations, full/empty boundary conditions, alloc-free
       roundtrip, fill-drain cycles, conservation invariant, and
@@ -1485,8 +1572,11 @@ artifacts:
   - id: IV-TM-001
     type: sw-integration-verification
     title: Timer integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/timer_integration.rs exercising the full
       timer API surface across module boundaries. Tests init validation,
       start/stop lifecycle, expire sequences, status_get read-and-reset,
@@ -1522,8 +1612,11 @@ artifacts:
   - id: IV-MS-001
     type: sw-integration-verification
     title: MemSlab integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/mem_slab_integration.rs exercising the full
       mem_slab API surface across module boundaries. Tests init validation,
       alloc/free operations, full/empty boundaries, roundtrip, fill-drain,
@@ -1540,8 +1633,11 @@ artifacts:
   - id: FV-TM-001
     type: sw-verification
     title: Timer Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/timer.rs with requires/ensures clauses
       that formally verify timer properties (TM01-TM08) via SMT solving.
       Proves expiry counter safety, lifecycle state transitions, and
@@ -1571,8 +1667,11 @@ artifacts:
   - id: FV-TM-003
     type: sw-verification
     title: Timer Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all timer code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -1634,8 +1733,11 @@ artifacts:
   - id: FV-MS-001
     type: sw-verification
     title: MemSlab Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/mem_slab.rs with requires/ensures clauses
       that formally verify mem_slab properties (MS01-MS08) via SMT solving.
       Proves block allocation counter safety, bounds checking, and
@@ -1665,8 +1767,11 @@ artifacts:
   - id: FV-MS-003
     type: sw-verification
     title: MemSlab Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all mem_slab code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -1681,8 +1786,11 @@ artifacts:
   - id: UV-FI-001
     type: unit-verification
     title: FIFO unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/fifo.rs covering init, put/get operations,
       empty boundary condition, put-get roundtrip, and count tracking.
     tags: [testing, unit, swe-4]
@@ -1701,8 +1809,11 @@ artifacts:
   - id: UV-LI-001
     type: unit-verification
     title: LIFO unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/lifo.rs covering init, put/get operations,
       empty boundary condition, put-get roundtrip, and count tracking.
     tags: [testing, unit, swe-4]
@@ -1721,8 +1832,11 @@ artifacts:
   - id: UV-QU-001
     type: unit-verification
     title: Queue unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/queue.rs covering init, append/prepend/get
       operations, empty boundary condition, roundtrip, and count tracking.
     tags: [testing, unit, swe-4]
@@ -1743,8 +1857,11 @@ artifacts:
   - id: UV-MB-001
     type: unit-verification
     title: Mailbox unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/mbox.rs covering init, validate_send
       parameter checking, match_check with wildcard and exact thread IDs,
       data_exchange_size clamping, and no-match state preservation.
@@ -1764,8 +1881,11 @@ artifacts:
   - id: IV-FI-001
     type: sw-integration-verification
     title: FIFO integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/fifo_integration.rs exercising the full
       FIFO API surface across module boundaries. Tests init, put/get
       sequences, empty-get error path, roundtrip, interleaved operations,
@@ -1782,8 +1902,11 @@ artifacts:
   - id: IV-LI-001
     type: sw-integration-verification
     title: LIFO integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/lifo_integration.rs exercising the full
       LIFO API surface across module boundaries. Tests init, put/get
       sequences, empty-get error path, roundtrip, interleaved operations,
@@ -1800,8 +1923,11 @@ artifacts:
   - id: IV-QU-001
     type: sw-integration-verification
     title: Queue integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/queue_integration.rs exercising the full
       queue API surface across module boundaries. Tests init, append/prepend/get
       sequences, empty-get error path, mixed append/prepend ordering,
@@ -1818,8 +1944,11 @@ artifacts:
   - id: IV-MB-001
     type: sw-integration-verification
     title: Mailbox integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/mbox_integration.rs exercising the full
       mailbox API surface across module boundaries. Tests init, validate_send
       acceptance and rejection, match_check with wildcard and exact thread
@@ -1836,8 +1965,11 @@ artifacts:
   - id: FV-FI-001
     type: sw-verification
     title: FIFO Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/fifo.rs with requires/ensures clauses
       that formally verify FIFO properties (FI01-FI06) via SMT solving.
       Proves put/get ordering, count tracking, and invariant preservation.
@@ -1862,8 +1994,11 @@ artifacts:
   - id: FV-FI-003
     type: sw-verification
     title: FIFO Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all FIFO code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -1878,8 +2013,11 @@ artifacts:
   - id: FV-LI-001
     type: sw-verification
     title: LIFO Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/lifo.rs with requires/ensures clauses
       that formally verify LIFO properties (LI01-LI06) via SMT solving.
       Proves put/get stack ordering, count tracking, and invariant
@@ -1905,8 +2043,11 @@ artifacts:
   - id: FV-LI-003
     type: sw-verification
     title: LIFO Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all LIFO code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -1921,8 +2062,11 @@ artifacts:
   - id: FV-QU-001
     type: sw-verification
     title: Queue Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/queue.rs with requires/ensures clauses
       that formally verify queue properties (QU01-QU06) via SMT solving.
       Proves append/prepend/get ordering, count tracking, and invariant
@@ -1948,8 +2092,11 @@ artifacts:
   - id: FV-QU-003
     type: sw-verification
     title: Queue Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all queue code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -1964,8 +2111,11 @@ artifacts:
   - id: FV-MB-001
     type: sw-verification
     title: Mailbox Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/mbox.rs with requires/ensures clauses
       that formally verify mailbox properties (MB01-MB06) via SMT solving.
       Proves validate_send parameter checking, match_check correctness,
@@ -1991,8 +2141,11 @@ artifacts:
   - id: FV-MB-003
     type: sw-verification
     title: Mailbox Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all mailbox code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2009,6 +2162,9 @@ artifacts:
     title: Kani C↔Rust semantic equivalence (bounded model checking)
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the C side is a fixed model in
+      this repository, no longer compared with a Zephyr tree.
+
       Kani BMC harnesses in tests/kani_equivalence.rs that model C behavior
       as Rust functions (derived from kernel/*.c source) and prove the Gale
       implementation produces identical results for all bounded inputs.
@@ -2079,8 +2235,11 @@ artifacts:
   - id: UV-FX-001
     type: unit-verification
     title: Futex unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/futex.rs covering wait val-match blocking,
       wait val-mismatch EAGAIN, wake-one, wake-all, woken count return,
       and empty-wake boundary condition.
@@ -2143,8 +2302,11 @@ artifacts:
   - id: UV-SC-001
     type: unit-verification
     title: Scheduler unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/sched.rs covering runq_add/remove/best,
       next_up selection, should_preempt logic, priority ordering,
       no-duplicate invariant, suspend/resume state transitions, yield
@@ -2170,8 +2332,11 @@ artifacts:
   - id: IV-FX-001
     type: sw-integration-verification
     title: Futex integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/futex_integration.rs exercising the
       full futex API surface across module boundaries. Tests wait/wake
       sequences, val-mismatch early return, wake-one vs wake-all,
@@ -2224,8 +2389,11 @@ artifacts:
   - id: IV-SC-001
     type: sw-integration-verification
     title: Scheduler integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/sched_integration.rs exercising the
       full scheduler API surface across module boundaries. Tests run
       queue add/remove/best, next_up selection, preemption decisions,
@@ -2243,8 +2411,11 @@ artifacts:
   - id: FV-FX-001
     type: sw-verification
     title: Futex Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/futex.rs with requires/ensures clauses
       that formally verify futex properties (FX01-FX06) via SMT solving.
       Proves wait/wake semantics, val-match correctness, woken count
@@ -2270,8 +2441,11 @@ artifacts:
   - id: FV-FX-003
     type: sw-verification
     title: Futex Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all futex code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2379,8 +2553,11 @@ artifacts:
   - id: FV-SC-001
     type: sw-verification
     title: Scheduler Verus formal verification (SMT/Z3)
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus annotations present in src/sched.rs with requires/ensures
       clauses targeting scheduler properties (SC01-SC16). Proof lemmas
       need fixing (exec-in-proof calls). Not yet passing verification.
@@ -2425,8 +2602,11 @@ artifacts:
   - id: FV-SC-003
     type: sw-verification
     title: Scheduler Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all scheduler code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2439,8 +2619,11 @@ artifacts:
   - id: FV-SC-004
     type: sw-verification
     title: Scheduler Lean 4 scheduling theory proofs
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Lean 4 proofs of scheduling theory properties: rate-monotonic
       analysis (RMA) utilization bound, priority ceiling protocol
       correctness, and priority queue ordering lemmas. Proofs in
@@ -2462,8 +2645,11 @@ artifacts:
   - id: UV-TS-001
     type: unit-verification
     title: Timeslice unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/timeslice.rs covering per-thread vs global
       slice selection, eligibility determination for idle/cooperative/
       preemptible threads, reset re-arming logic, expiry-triggered
@@ -2486,8 +2672,11 @@ artifacts:
   - id: UV-KH-001
     type: unit-verification
     title: Kernel heap unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/kheap.rs covering heap initialization,
       alloc/aligned_alloc state transitions, calloc overflow rejection,
       free-with-unpend-all wake behavior, and allocation state machine
@@ -2510,8 +2699,11 @@ artifacts:
   - id: UV-TL-001
     type: unit-verification
     title: Thread lifecycle unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in plain/src/thread_lifecycle.rs covering create
       initialization, setup field configuration, priority_get correctness,
       is_preempt classification, abort cleanup resource release, and
@@ -2534,8 +2726,11 @@ artifacts:
   - id: IV-TS-001
     type: sw-integration-verification
     title: Timeslice integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/timeslice_integration.rs exercising the
       full timeslice API surface across module boundaries. Tests slice
       duration selection, eligibility filtering, reset/re-arm cycles,
@@ -2552,8 +2747,11 @@ artifacts:
   - id: IV-KH-001
     type: sw-integration-verification
     title: Kernel heap integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/kheap_integration.rs exercising the
       full kernel heap API surface across module boundaries. Tests
       init/alloc/free sequences, blocking alloc with timeout, calloc
@@ -2571,8 +2769,11 @@ artifacts:
   - id: IV-TL-001
     type: sw-integration-verification
     title: Thread lifecycle integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests in tests/thread_lifecycle_integration.rs
       exercising the full thread lifecycle API surface across module
       boundaries. Tests create/setup sequences, priority queries,
@@ -2590,8 +2791,11 @@ artifacts:
   - id: FV-TS-001
     type: sw-verification
     title: Timeslice Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/timeslice.rs with requires/ensures
       clauses that formally verify timeslice properties (TS01-TS06) via
       SMT solving. Proves slice selection, eligibility determination,
@@ -2617,8 +2821,11 @@ artifacts:
   - id: FV-TS-003
     type: sw-verification
     title: Timeslice Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all timeslice code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2633,8 +2840,11 @@ artifacts:
   - id: FV-KH-001
     type: sw-verification
     title: Kernel heap Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/kheap.rs with requires/ensures clauses
       that formally verify kernel heap properties (KH01-KH06) via SMT
       solving. Proves alloc/free state transitions, calloc overflow
@@ -2660,8 +2870,11 @@ artifacts:
   - id: FV-KH-003
     type: sw-verification
     title: Kernel heap Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all kernel heap code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2676,8 +2889,11 @@ artifacts:
   - id: FV-TL-001
     type: sw-verification
     title: Thread lifecycle Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/thread_lifecycle.rs with
       requires/ensures clauses that formally verify thread lifecycle
       properties (TH01-TH06) via SMT solving. Proves create
@@ -2704,8 +2920,11 @@ artifacts:
   - id: FV-TL-003
     type: sw-verification
     title: Thread lifecycle Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all thread lifecycle code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2720,8 +2939,11 @@ artifacts:
   - id: UV-HP-001
     type: unit-verification
     title: Heap unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/heap.rs covering init validation, alloc/free
       roundtrip, double-free rejection, aligned allocation, split/merge
       identity, realloc shrink/grow, coalesce, capacity checks, and
@@ -2740,8 +2962,11 @@ artifacts:
   - id: IV-HP-001
     type: sw-integration-verification
     title: Heap integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising the full heap API surface across
       module boundaries including compositional alloc/free/split/merge
       sequences.
@@ -2755,8 +2980,11 @@ artifacts:
   - id: FV-HP-001
     type: sw-verification
     title: Heap Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/heap.rs with requires/ensures clauses
       that formally verify heap properties (HP1-HP8) via SMT solving.
       Proves alloc/free safety, split/merge identity, coalesce
@@ -2786,8 +3014,11 @@ artifacts:
   - id: FV-HP-003
     type: sw-verification
     title: Heap Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all heap code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2802,8 +3033,11 @@ artifacts:
   - id: UV-MD-001
     type: unit-verification
     title: MemDomain unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/mem_domain.rs covering init, add_partition
       (valid, overlap, overflow, full), remove_partition, contains_addr,
       partition_get, and has_free_slot.
@@ -2817,8 +3051,11 @@ artifacts:
   - id: IV-MD-001
     type: sw-integration-verification
     title: MemDomain integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising add/remove roundtrips and
       non-overlap enforcement across module boundaries.
     tags: [testing, integration, swe-5]
@@ -2831,8 +3068,11 @@ artifacts:
   - id: FV-MD-001
     type: sw-verification
     title: MemDomain Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus-verified src/mem_domain.rs with requires/ensures contracts
       covering partition non-overlap invariant, alignment constraints,
       slot arithmetic and u32 address overflow bounds (MD1-MD6). Loop
@@ -2858,8 +3098,11 @@ artifacts:
   - id: FV-MD-003
     type: sw-verification
     title: MemDomain Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all mem_domain code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2874,8 +3117,11 @@ artifacts:
   - id: UV-SL-001
     type: unit-verification
     title: Spinlock unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/spinlock.rs covering init, acquire (free/held),
       acquire_nested (same/different owner, max depth), release
       (owner/non-owner, nested), is_held, is_free, and owner queries.
@@ -2891,8 +3137,11 @@ artifacts:
   - id: IV-SL-001
     type: sw-integration-verification
     title: Spinlock integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising acquire-release roundtrips, nested
       acquire sequences, and cross-module spinlock interactions.
     tags: [testing, integration, swe-5]
@@ -2905,8 +3154,11 @@ artifacts:
   - id: FV-SL-001
     type: sw-verification
     title: Spinlock Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/spinlock.rs with requires/ensures
       clauses that formally verify spinlock properties (SL1-SL5) via SMT
       solving. Proves acquire/release correctness, nested depth tracking,
@@ -2930,8 +3182,11 @@ artifacts:
   - id: FV-SL-003
     type: sw-verification
     title: Spinlock Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all spinlock code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2946,8 +3201,11 @@ artifacts:
   - id: UV-AT-001
     type: unit-verification
     title: Atomic unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/atomic.rs covering new, get, set, add, sub,
       or, and, xor, nand, cas (match/mismatch), test_and_set, clear,
       inc, dec, wrapping arithmetic, and idempotence properties.
@@ -2961,8 +3219,11 @@ artifacts:
   - id: IV-AT-001
     type: sw-integration-verification
     title: Atomic integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising atomic operation sequences including
       add-sub roundtrips, CAS retry patterns, and xor self-inverse.
     tags: [testing, integration, swe-5]
@@ -2975,8 +3236,11 @@ artifacts:
   - id: FV-AT-001
     type: sw-verification
     title: Atomic Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/atomic.rs with requires/ensures clauses
       that formally verify atomic properties (AT1-AT6) via SMT solving.
       Proves CAS correctness, arithmetic operation safety, bitwise
@@ -3002,8 +3266,11 @@ artifacts:
   - id: FV-AT-003
     type: sw-verification
     title: Atomic Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all atomic code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -3018,8 +3285,11 @@ artifacts:
   - id: UV-SKS-001
     type: unit-verification
     title: StackConfig unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/stack_config.rs covering validate (valid/invalid
       alignment, zero size, guard >= size, overflow), usable_size, top,
       usable_start, is_valid_sp, is_in_guard, and is_power_of_two.
@@ -3033,8 +3303,11 @@ artifacts:
   - id: IV-SKS-001
     type: sw-integration-verification
     title: StackConfig integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising stack configuration validation
       across module boundaries.
     tags: [testing, integration, swe-5]
@@ -3047,8 +3320,11 @@ artifacts:
   - id: FV-SKS-001
     type: sw-verification
     title: StackConfig Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/stack_config.rs with requires/ensures
       clauses that formally verify stack config properties (SK_S1-SK_S5)
       via SMT solving. Proves validation correctness, usable_size
@@ -3072,8 +3348,11 @@ artifacts:
   - id: FV-SKS-003
     type: sw-verification
     title: StackConfig Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all stack_config code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -3303,8 +3582,11 @@ artifacts:
   - id: UV-US-001
     type: unit-verification
     title: Userspace unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/userspace.rs covering new (no perms), grant_access
       (valid/invalid tid), revoke_access, check_access (supervisor/public/
       per-thread/invalid-tid), validate (type mismatch, no perm, init check),
@@ -3319,8 +3601,11 @@ artifacts:
   - id: IV-US-001
     type: sw-integration-verification
     title: Userspace integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising grant-revoke roundtrips, validate
       with various init/perm/type combinations, and recycle lifecycle.
     tags: [testing, integration, swe-5]
@@ -3333,8 +3618,11 @@ artifacts:
   - id: FV-US-001
     type: sw-verification
     title: Userspace Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus-verified src/userspace.rs with requires/ensures contracts
       covering permission bit grants, revocations, type validation,
       supervisor bypass, initialization checks (US1-US8). Flags modeled
@@ -3364,8 +3652,11 @@ artifacts:
   - id: FV-US-003
     type: sw-verification
     title: Userspace Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all userspace code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -3380,8 +3671,11 @@ artifacts:
   - id: UV-WK-001
     type: unit-verification
     title: Work unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/work.rs covering init (idle), submit (idle/queued/
       canceling/running), start_running, finish_running, cancel,
       finish_cancel, busy_get, is_idle/is_queued/is_running/is_canceling.
@@ -3395,8 +3689,11 @@ artifacts:
   - id: IV-WK-001
     type: sw-integration-verification
     title: Work integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising full work item lifecycle including
       submit-run-finish and submit-cancel-finish sequences.
     tags: [testing, integration, swe-5]
@@ -3409,8 +3706,11 @@ artifacts:
   - id: FV-WK-001
     type: sw-verification
     title: Work Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/work.rs with requires/ensures clauses
       that formally verify work item properties (WK1-WK6) via SMT
       solving. Proves state machine transitions (idle/queued/running/
@@ -3436,8 +3736,11 @@ artifacts:
   - id: FV-WK-003
     type: sw-verification
     title: Work Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all work code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -3452,8 +3755,11 @@ artifacts:
   - id: UV-FT-001
     type: unit-verification
     title: Fatal unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/fatal.rs covering from_code (valid/invalid),
       classify (all reason/context/mode combinations), is_panic,
       is_isr, reason_str, and recovery action correctness.
@@ -3467,8 +3773,11 @@ artifacts:
   - id: IV-FT-001
     type: sw-integration-verification
     title: Fatal integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising fault classification across all
       reason/context/mode combinations.
     tags: [testing, integration, swe-5]
@@ -3481,8 +3790,11 @@ artifacts:
   - id: FV-FT-001
     type: sw-verification
     title: Fatal Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/fatal.rs with requires/ensures clauses
       that formally verify fatal handler properties (FT1-FT4) via SMT
       solving. Proves from_code validity, classify completeness, is_panic
@@ -3504,8 +3816,11 @@ artifacts:
   - id: FV-FT-003
     type: sw-verification
     title: Fatal Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all fatal code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -3520,8 +3835,11 @@ artifacts:
   - id: UV-MP-001
     type: unit-verification
     title: MemPool unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/mempool.rs covering init (valid/zero), alloc
       (available/full), free (allocated/empty), alloc_many, free_many,
       total_size (overflow detection), is_full, is_empty, and
@@ -3536,8 +3854,11 @@ artifacts:
   - id: IV-MP-001
     type: sw-integration-verification
     title: MemPool integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising alloc-free roundtrips, fill-drain
       cycles, and multi-block operations.
     tags: [testing, integration, swe-5]
@@ -3550,8 +3871,11 @@ artifacts:
   - id: FV-MP-001
     type: sw-verification
     title: MemPool Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/mempool.rs with requires/ensures
       clauses that formally verify mem pool properties (MP1-MP6) via SMT
       solving. Proves alloc/free safety, total_size overflow detection,
@@ -3577,8 +3901,11 @@ artifacts:
   - id: FV-MP-003
     type: sw-verification
     title: MemPool Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all mempool code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -3593,8 +3920,11 @@ artifacts:
   - id: UV-DY-001
     type: unit-verification
     title: Dynamic unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/dynamic.rs covering init (valid/zero), alloc
       (available/full), free (allocated/empty), can_serve, active/available
       queries, is_full, and is_empty.
@@ -3608,8 +3938,11 @@ artifacts:
   - id: IV-DY-001
     type: sw-integration-verification
     title: Dynamic integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising alloc-free roundtrips and pool
       capacity management.
     tags: [testing, integration, swe-5]
@@ -3622,8 +3955,11 @@ artifacts:
   - id: FV-DY-001
     type: sw-verification
     title: Dynamic Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/dynamic.rs with requires/ensures
       clauses that formally verify dynamic pool properties (DY1-DY4) via
       SMT solving. Proves alloc/free correctness, can_serve logic, and
@@ -3645,8 +3981,11 @@ artifacts:
   - id: FV-DY-003
     type: sw-verification
     title: Dynamic Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all dynamic code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -3661,8 +4000,11 @@ artifacts:
   - id: UV-SM-001
     type: unit-verification
     title: SmpState unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Unit tests in src/smp_state.rs covering init (valid/invalid),
       start_cpu (available/full), stop_cpu (multi/single-CPU), resume_cpu,
       global_lock, global_unlock (held/empty), active/inactive queries,
@@ -3677,8 +4019,11 @@ artifacts:
   - id: IV-SM-001
     type: sw-integration-verification
     title: SmpState integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests exercising start-stop roundtrips, lock-unlock
       sequences, and multi-CPU lifecycle management.
     tags: [testing, integration, swe-5]
@@ -3695,6 +4040,9 @@ artifacts:
     title: Precondition-erasure fuzz harness across FFI decision functions
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the ffi crate is gone; the
+      harness keeps its semaphore and mutex cases.
+
       libFuzzer harness at fuzz/fuzz_targets/precondition_erasure.rs with
       a deterministic smoke binary at fuzz/src/bin/precondition_erasure_smoke.rs
       (commit eee3182). Exercises nine FFI decision primitives — semaphore
@@ -3736,8 +4084,11 @@ artifacts:
   - id: FV-SM-001
     type: sw-verification
     title: SmpState Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/smp_state.rs with requires/ensures
       clauses that formally verify SMP state properties (SM1-SM4) via
       SMT solving. Proves start/stop CPU correctness, global lock
@@ -3759,8 +4110,11 @@ artifacts:
   - id: FV-SM-003
     type: sw-verification
     title: SmpState Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Clippy with ASIL-D lint profile applied to all smp_state code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -3858,8 +4212,11 @@ artifacts:
   - id: FV-TM-002
     type: sw-verification
     title: Timer Rocq theorem proofs (abstract model)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Rocq proof scripts in proofs/timer_proofs.v targeting timer expiry
       counter invariant preservation via theorem proving on a hand-written abstract model in Rocq (not the coq_of_rust translation;
       the proof is not connected to the Rust code, gale#509). Independent verification path from Verus.
@@ -3902,8 +4259,11 @@ artifacts:
   - id: FV-MS-002
     type: sw-verification
     title: MemSlab Rocq theorem proofs (abstract model)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Rocq proof scripts in proofs/mem_slab_proofs.v targeting mem_slab
       block allocation counter invariant preservation via theorem proving on a hand-written abstract model in Rocq (not the coq_of_rust translation;
       the proof is not connected to the Rust code, gale#509). Independent verification path from
@@ -3925,8 +4285,11 @@ artifacts:
   - id: SV-FI-001
     type: sys-verification
     title: FIFO Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel FIFO test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_FIFO=y. Tests exercise the complete k_fifo
       API through the Gale FFI/C shim layer, validating functional
@@ -3944,8 +4307,11 @@ artifacts:
   - id: SV-LI-001
     type: sys-verification
     title: LIFO Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel LIFO test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_LIFO=y. Tests exercise the complete k_lifo
       API through the Gale FFI/C shim layer, validating functional
@@ -3963,8 +4329,11 @@ artifacts:
   - id: SV-QU-001
     type: sys-verification
     title: Queue Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel queue test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_QUEUE=y. Tests exercise the complete k_queue
       API through the Gale FFI/C shim layer, validating functional
@@ -3982,8 +4351,11 @@ artifacts:
   - id: SV-MB-001
     type: sys-verification
     title: Mailbox Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel mailbox test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_MBOX=y. Tests exercise the complete k_mbox
       API through the Gale FFI/C shim layer, validating functional
@@ -4001,8 +4373,11 @@ artifacts:
   - id: SV-FX-001
     type: sys-verification
     title: Futex Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel futex test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_FUTEX=y. Tests exercise the complete
       k_futex_wait/k_futex_wake API through the Gale FFI/C shim layer,
@@ -4020,8 +4395,11 @@ artifacts:
   - id: SV-TO-001
     type: sys-verification
     title: Timeout Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr timeout subsystem integration tests executed on qemu_cortex_m3.
       The timeout subsystem is validated as part of the broader kernel test
       suite, confirming that deadline tracking and tick arithmetic operate
@@ -4039,8 +4417,11 @@ artifacts:
   - id: SV-PL-001
     type: sys-verification
     title: Poll Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel poll test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_POLL=y. Tests exercise the complete k_poll
       API through the Gale FFI/C shim layer, validating multi-object
@@ -4058,8 +4439,11 @@ artifacts:
   - id: SV-SC-001
     type: sys-verification
     title: Scheduler Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel scheduler test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_SCHED=y. Tests exercise priority-based
       scheduling, preemption, cooperative threads, and round-robin through
@@ -4077,8 +4461,11 @@ artifacts:
   - id: SV-TS-001
     type: sys-verification
     title: Timeslice Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr timeslice enforcement integration tests executed on
       qemu_cortex_m3. Validates time-quantum preemption and cooperative
       thread exemption with Gale scheduler integration. Test suite:
@@ -4095,8 +4482,11 @@ artifacts:
   - id: SV-KH-001
     type: sys-verification
     title: KHeap Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel heap test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_KHEAP=y. Tests exercise k_heap_alloc,
       k_heap_aligned_alloc, and k_heap_free through the Gale FFI/C shim
@@ -4113,8 +4503,11 @@ artifacts:
   - id: SV-TL-001
     type: sys-verification
     title: Thread Lifecycle Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel thread lifecycle test suite executed on
       qemu_cortex_m3 with CONFIG_GALE_KERNEL_THREAD=y. Tests exercise
       k_thread_create, k_thread_abort, k_thread_join, and state transitions
@@ -4132,8 +4525,11 @@ artifacts:
   - id: SV-HP-001
     type: sys-verification
     title: High-Priority Thread Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr scheduler priority inversion and high-priority thread tests
       executed on qemu_cortex_m3. Validates priority ceiling, inheritance,
       and preemption correctness for high-priority threads with Gale
@@ -4150,8 +4546,11 @@ artifacts:
   - id: SV-MD-001
     type: sys-verification
     title: Metadata Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr kernel object metadata tests executed on qemu_cortex_m3.
       Validates that kernel object naming, stack info, and metadata APIs
       operate correctly with Gale implementations. Test suite:
@@ -4168,8 +4567,11 @@ artifacts:
   - id: SV-SL-001
     type: sys-verification
     title: Sleep Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr kernel sleep and delay tests executed on qemu_cortex_m3.
       Validates k_sleep, k_msleep, k_usleep accuracy and thread scheduling
       interaction with Gale timer integration. Test suite:
@@ -4186,8 +4588,11 @@ artifacts:
   - id: SV-AT-001
     type: sys-verification
     title: Atomic Operations Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr kernel atomic operations test suite executed on qemu_cortex_m3.
       Validates atomic_set, atomic_get, atomic_add, atomic_cas, and all
       atomic variants for correctness and absence of data races. Test suite:
@@ -4204,8 +4609,11 @@ artifacts:
   - id: SV-SKS-001
     type: sys-verification
     title: Stack Sentinel Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr stack sentinel and overflow detection tests executed on
       qemu_cortex_m3 with CONFIG_STACK_SENTINEL=y. Validates that stack
       overflow is detected and fatal error handlers invoked correctly.
@@ -4222,8 +4630,11 @@ artifacts:
   - id: SV-DI-001
     type: sys-verification
     title: Driver Integration Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr driver model integration tests executed on qemu_cortex_m3.
       Validates that Gale kernel primitives operate correctly within the
       Zephyr driver subsystem, including init order, interrupt context,
@@ -4241,8 +4652,11 @@ artifacts:
   - id: SV-FD-001
     type: sys-verification
     title: Fatal/Debug Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr fatal error handling and debug output tests executed on
       qemu_cortex_m3. Validates crash classification, recovery decisions,
       and debug output correctness with Gale integration. Test suite:
@@ -4259,8 +4673,11 @@ artifacts:
   - id: SV-RB-001
     type: sys-verification
     title: Ring Buffer Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr ring buffer test suite executed on qemu_cortex_m3. Validates
       ring_buf_put, ring_buf_get, item API, and byte stream API with Gale
       integration. Test suite: zephyr/tests/lib/ring_buffer.
@@ -4276,8 +4693,11 @@ artifacts:
   - id: SV-US-001
     type: sys-verification
     title: User Space Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr user space (CONFIG_USERSPACE=y) test suite executed on
       qemu_cortex_m3. Validates syscall dispatch, privilege boundaries,
       and user-mode access to Gale kernel primitives via system calls.
@@ -4294,8 +4714,11 @@ artifacts:
   - id: SV-WK-001
     type: sys-verification
     title: Work Queue Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel work queue test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_WORKQ=y. Tests exercise k_work_submit,
       k_work_schedule, k_work_cancel, and work queue lifecycle through
@@ -4313,8 +4736,11 @@ artifacts:
   - id: SV-FT-001
     type: sys-verification
     title: Fatal Error Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr fatal error classification and halt tests executed on
       qemu_cortex_m3. Validates that fatal error reason codes, essential
       thread detection, and ISR-context halt decisions operate correctly
@@ -4331,8 +4757,11 @@ artifacts:
   - id: SV-MP-001
     type: sys-verification
     title: Memory Pool Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr kernel memory pool test suite executed on qemu_cortex_m3
       with CONFIG_GALE_KERNEL_MEMPOOL=y. Tests exercise block allocation,
       deallocation, conservation invariant, and bounded capacity through
@@ -4350,8 +4779,11 @@ artifacts:
   - id: SV-DY-001
     type: sys-verification
     title: Dynamic Thread Creation Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr dynamic thread creation test suite executed on qemu_cortex_m3
       with CONFIG_DYNAMIC_THREAD=y. Tests exercise k_thread_create with
       stack pool allocation, bounded active threads, and proper cleanup
@@ -4369,8 +4801,11 @@ artifacts:
   - id: SV-SM-001
     type: sys-verification
     title: SMP Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Zephyr SMP CPU lifecycle and global lock tests executed on
       qemu_cortex_m3 with CONFIG_SMP=y. Validates CPU start/stop,
       global lock coordination, and multi-core scheduling with Gale
@@ -4387,8 +4822,11 @@ artifacts:
   - id: FV-ZMS-001
     type: sw-verification
     title: ZMS Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Verus specifications in src/zms.rs with requires/ensures clauses
       that formally verify all 10 ZMS properties (P1-P10) via SMT solving.
       Proves sector state machine validity, ATE CRC correctness, spare
@@ -4426,8 +4864,11 @@ artifacts:
   - id: SV-ZMS-001
     type: sys-verification
     title: ZMS Zephyr system integration
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Full Zephyr settings/ZMS test suite executed on qemu_cortex_m3
       with CONFIG_GALE_ZMS=y. Tests exercise the ZMS NVS-compatible API
       (zms_mount, zms_write, zms_read, zms_delete) through the Gale
@@ -4455,8 +4896,11 @@ artifacts:
   - id: FV-PERF-001
     type: sw-verification
     title: Binary size CI check (PERF)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       CI workflow .github/workflows/binary-size.yml measures the FLASH
       usage of Gale vs a baseline Zephyr-only build on qemu_cortex_m3
       for the semaphore benchmark application. The check fails if Gale
@@ -4474,8 +4918,11 @@ artifacts:
   - id: FV-MON-001
     type: sw-verification
     title: Monitoring exclusion verification
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Static analysis via cargo audit, clippy, and grep confirms that
       Gale source files contain no references to thread_monitor,
       obj_core, spinlock_validate, or usage tracking subsystems.
@@ -4496,8 +4943,11 @@ artifacts:
   - id: FV-TRIV-001
     type: sw-verification
     title: Trivial primitives pass-through verification
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Integration tests confirm that trivial kernel primitives (those with
       single-line C implementations) are correctly passed through to the
       upstream Zephyr C implementations without modification. Verified by
@@ -4516,8 +4966,11 @@ artifacts:
   - id: SV-PERF-001
     type: sys-verification
     title: Binary size and performance CI checks
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       CI workflow .github/workflows/binary-size.yml compares FLASH/RAM
       usage between Gale-enabled and Zephyr-only builds on qemu_cortex_m3.
       Fails if FLASH increases by more than 10% (SYSREQ-PERF-001).
@@ -4540,8 +4993,11 @@ artifacts:
   - id: SV-MON-001
     type: sys-verification
     title: Monitoring exclusion system verification
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       CI build with all monitoring Kconfigs disabled
       (CONFIG_THREAD_MONITOR=n, CONFIG_SCHED_THREAD_USAGE=n,
       CONFIG_OBJ_CORE=n, CONFIG_SPIN_VALIDATE=n) on qemu_cortex_m3
@@ -4560,8 +5016,11 @@ artifacts:
   - id: SV-TRIV-001
     type: sys-verification
     title: Trivial module exclusion system verification
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Code review of each excluded trivial module (banner, version, errno,
       float_context, busy_wait, boot_args, compiler_stack_protect,
       irq_offload, sys_clock, main_weak, nothread) confirms absence of
@@ -4580,8 +5039,11 @@ artifacts:
   - id: SV-COV-001
     type: sys-verification
     title: Module coverage matrix system verification
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Coverage matrix in artifacts/design.yaml (SWARCH entries) accounts
       for every Zephyr kernel C module — either replaced by a Gale
       implementation or explicitly excluded with rationale. All
@@ -4607,8 +5069,11 @@ artifacts:
   - id: FV-US-002
     type: sw-verification
     title: k_object flag-op delegation to verified userspace model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       gale_k_object_init_decide, _uninit_decide, _recycle_decide, and
       _make_public_decide delegate flag arithmetic to Verus-verified
       helpers init_flags_decide / uninit_flags_decide /
@@ -4653,6 +5118,10 @@ artifacts:
     title: tokio-rs/loom concurrency permutation harnesses
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): tests/loom_atomic.rs and
+      tests/loom_priority_queue.rs are gone with their modules;
+      tests/loom_ring_buf.rs stays.
+
       Loom 0.7 permutation-checking harnesses in tests/loom_atomic.rs,
       tests/loom_ring_buf.rs, tests/loom_priority_queue.rs. Each test
       is gated by #[cfg(loom)] and exercises a small atomic /
@@ -4677,8 +5146,11 @@ artifacts:
   - id: FV-HP-CANARY-001
     type: sw-verification
     title: sys_heap FULL-tier canary trailer check (SYS_HEAP_HARDENING_LEVEL >= 3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Per-chunk 8-byte canary trailers written on alloc (HEAP_CANARY_MAGIC
       = 0x5A6B7C8D9EAFB0C1) and verified on every free, realloc, and
       usable_size call in zephyr/gale_heap.c. Trailer is poisoned
@@ -4699,8 +5171,11 @@ artifacts:
   - id: FV-LTO-001
     type: sw-verification
     title: Cross-language LTO symbol-count regression guard
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       CI lane .github/workflows/llvm-lto.yml builds the semaphore test
       suite four ways (GCC baseline, GCC+Gale, LLVM+Gale no-LTO,
       LLVM+Gale+LTO), counts the `gale_` symbols surviving each link,
@@ -4724,8 +5199,11 @@ artifacts:
   - id: FV-KH-002
     type: sw-verification
     title: kheap alloc/free decision delegation to verified model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       gale_k_kheap_alloc_decide and gale_k_kheap_free_decide delegate
       the post-syscall action computation to Verus-verified helpers
       gale::kheap::alloc_action_decide / free_action_decide. 3-way
@@ -4744,8 +5222,11 @@ artifacts:
   - id: FV-MP-002
     type: sw-verification
     title: mempool alloc/free decision delegation to verified model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       gale_k_mempool_alloc_decide and gale_k_mempool_free_decide
       delegate to Verus-verified helpers
       gale::mempool::alloc_action_decide / free_action_decide.
@@ -4763,8 +5244,11 @@ artifacts:
   - id: FV-MB-002
     type: sw-verification
     title: mbox put/get decision delegation to verified model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       gale_k_mbox_put_decide and gale_k_mbox_get_decide delegate
       the post-scan action computation to Verus-verified helpers
       gale::mbox::put_action_decide / get_action_decide. 3-way
@@ -4783,8 +5267,11 @@ artifacts:
   - id: FV-TL-002
     type: sw-verification
     title: thread abort/join decision delegation (TH5, TH9 deadlock)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       gale_k_thread_abort_decide and gale_k_thread_join_decide
       delegate to Verus-verified helpers
       gale::thread_lifecycle::abort_decide / join_decide. The 4-way
@@ -4829,6 +5316,9 @@ artifacts:
     title: by(bit_vector) ASIL-D leaves re-discharged via ordeal LRAT certs
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the cpu_mask and
+      spinlock_validate leaves are gone with their modules.
+
       gale#173. The kernel's by(bit_vector) leaf obligations are re-discharged
       through ordeal (crates.io 0.14.0), a certificate-checked QF_BV solver whose
       LRAT checker is machine-proven sound in Lean 4 — replacing UNCHECKED Z3 with

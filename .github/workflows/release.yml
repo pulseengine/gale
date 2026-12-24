@@ -1,7 +1,7 @@
 name: Release
 
 # Tag-triggered creator for a standardised PulseEngine release. gale ships no
-# CLI binary and, since Zephyr support was removed, no kernel objects either. The
+# CLI binary and no kernel objects. The
 # gust:os components are published by gustos-publish.yml. This workflow creates
 # the release with its SBOM and the standardised provenance bundle.
 #

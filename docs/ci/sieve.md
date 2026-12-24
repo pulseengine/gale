@@ -15,10 +15,12 @@ and the drv-cross-arch step guard.
 
 ## The classes
 
+Until 2026-12-24 there was a fifth class, `zephyr`, for the Zephyr builds. It went with
+them. The measurements further down are from before that.
+
 | class | replaces | read by |
 |---|---|---|
 | `code` | docs-only detector: false only when every changed file is docs | Rust Coverage, gust dissolved on Renode |
-| `zephyr` | split from `code`: true when a Zephyr build reads a changed file | Zephyr C Coverage, LLVM LTO build + size comparison, Binary size comparison, and the advisory Zephyr test jobs |
 | `cross_arch` | drv-cross-arch step guard | seam survives lowering on ARM and RISC-V (all thin drivers) |
 | `v_closure` | "V-closure needed?" regex | no requirement lags its closed V |
 
@@ -37,12 +39,6 @@ claims, a change to `.github/**` (except the scoped edits described below),
 `sieve.toml`, the root `Cargo.lock`, a nested `Cargo.lock` no class builds with,
 a toolchain or Bazel file, and a classifier job that failed, was cancelled or
 wrote nothing.
-
-`tools/**` and the other paths in the "everything but Zephyr" blocks of
-`sieve.toml` run every class except `zephyr`: no Zephyr build reads them. `src/`
-alone does not start the Zephyr jobs either. Those builds read `plain/`, and the
-required job Verus-Strip Gate, which never skips, fails if `plain/` and the
-stripped `src/` differ.
 
 ## How a job is gated
 
@@ -97,7 +93,6 @@ What sieve-pin cannot see is listed in REQ-CI-SIEVE-002.
 
 temper's gate probe (`.github/gate-probe.json`, report-only) also runs sieve on
 one positive and one negative control per class: `src/sem.rs` for `code`,
-`zephyr/gale_sem.c` for `zephyr`,
 `drivers/uart-thin/src/lib.rs` for `cross_arch` and
 `artifacts/requirements.yaml` for `v_closure`. Dropping a class's claim turns
 the probe red.
@@ -225,8 +220,7 @@ leaf-workflow edits"). The README is authoritative. In short:
   once spelled the Dependabot file's name, and that alone made a
   Dependabot-only edit run everything, so it describes them instead.
 - Everything else under `.github/` still runs everything: composite actions,
-  `.github/zephyr-fork-pin` (which `code` jobs read), `required-contexts.txt`
-  and `gate-probe.json`. So do these workflow edits:
+  `required-contexts.txt` and `gate-probe.json`. So do these workflow edits:
   - a change outside `jobs:` in a workflow that hosts a classifier (in one
     that hosts none, a `permissions:` or top-level `env:` change selected no
     class, measured on compliance.yml with 0.4.4);

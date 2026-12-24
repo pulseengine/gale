@@ -27,10 +27,8 @@ updates:
   - package-ecosystem: cargo
     directories:
       - /
-      - /ffi
       - /fuzz
       - /tools/verus-strip
-      - /docs/research/sem-full-rust-poc
     schedule:
       interval: monthly
       time: "02:00"

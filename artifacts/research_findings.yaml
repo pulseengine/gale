@@ -106,6 +106,9 @@ artifacts:
     title: Translation validation for C-to-Rust kernel porting
     status: draft
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): no further Zephyr code is ported.
+      The parts on generated mirrors and independent specifications stand.
+
       Establish confidence that Gale Rust implementations preserve the
       observable behavior of the original Zephyr C code. This covers
       functional equivalence testing, automated mirror generation, and
@@ -126,8 +129,11 @@ artifacts:
   - id: REQ-TRACTOR-001
     type: sw-req
     title: "Translation validation: verify Gale Rust preserves Zephyr C semantics"
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       For each kernel primitive ported from C to Rust, establish a formal or
       semi-formal argument that the Rust implementation preserves the observable
       behavior of the original C code. Approaches (in order of rigor):

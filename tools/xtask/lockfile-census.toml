@@ -33,11 +33,6 @@ issue = "#534"
 reason = "A library linked only as a path dependency of os/gust, whose committed os/gust/Cargo.lock resolves it and its one dependency (cortex-m-semihosting). Never built on its own."
 
 [[lockfree]]
-manifest = "docs/research/sem-full-rust-poc/Cargo.toml"
-issue = "#534"
-reason = "A research proof of concept under docs/. No workflow or CI-run script builds it; dependabot watches its manifest only."
-
-[[lockfree]]
 manifest = "crates/gale-app-demo/Cargo.toml"
 issue = "#534"
 reason = "Built only by the local regeneration scripts os/gust/build-fused.sh, crates/gale-app-demo/dissolve.sh and run.sh, none of which CI runs. Its output ships pre-built as os/gust/wasm-kernel/fused.wasm and fused.o (fused.o is recorded in binaries.toml)."

@@ -5,7 +5,7 @@ framework should cover to be credible for ASIL-D. Today's sweep exercises
 handoff timing under steady-state load; this document enumerates the
 once-a-week conditions the bench does **not** exercise.
 
-Companion to `docs/research/engine-bench-methodology-review.md` and
+Companion to two documents that ended with Zephyr support (last in v0.10.0), `engine-bench-methodology-review.md` and
 issue #25. P1 cases feed fixture development; each case links back to
 gale source / UCAs where relevant.
 

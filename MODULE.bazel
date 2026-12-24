@@ -1,4 +1,4 @@
-"""Gale — a Rust reimplementation of Zephyr kernel primitives, aimed at ASIL-D (not certified).
+"""Gale — operating system parts for microcontrollers, in Rust and WebAssembly, aimed at ASIL-D (not certified).
 
 Verus (SMT/Z3) contracts on the source, Rocq proofs over abstract models.
 """

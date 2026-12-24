@@ -10,6 +10,9 @@ artifacts:
     status: proposed
     release: v0.11.0
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the ffi crate is gone. The root
+      job is named "Kani BMC".
+
       Found 2026-11-19: formal-verification.yml and nightly.yml ran `cargo kani`
       only at the repository root and in ffi/, so the harnesses in the driver
       crates (14 crates, 101 #[kani::proof] harnesses at e85b7620) were checked

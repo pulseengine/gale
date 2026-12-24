@@ -7,8 +7,8 @@ project:
   - stpa
   - safety-case
   - gale
-  description: 'Rust port of Zephyr RTOS kernel primitives. ASIL-D targeted, not
-    certified. Verus (SMT/Z3) contracts on the source, Rocq over abstract models.
+  description: 'Operating system parts for microcontrollers, in Rust and WebAssembly.
+    ASIL-D targeted, not certified. Verus (SMT/Z3) contracts on the source, Rocq over abstract models.
 
     '
 sources:

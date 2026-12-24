@@ -15,6 +15,11 @@ links:
 
 # gale: one verified core, three modes, two axes
 
+> **Since 2026-12-24 Zephyr is no longer a host.** Zephyr support ended: `ffi/`, `zephyr/` and the
+> modules only they used are removed, and the Zephyr rows and step 6 below no longer apply. No
+> host uses the "primitives" mode today. The text below is the decision as it was made on
+> 2026-11-08.
+
 ## Context
 
 gale started as verified Rust replacements for Zephyr kernel primitives. The repo still describes
