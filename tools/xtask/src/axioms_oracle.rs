@@ -21,7 +21,7 @@
 //!                 trust-ledger 1 (rocq:Section-Variable); axioms-audit 0 -- a
 //!                 discharged hypothesis is a premise, not an axiom (a stated
 //!                 blind spot). Control (a Section with only Let): both 0.
-//!   P4 native     Atomic.lean: a theorem `by native_decide` against a ledger
+//!   P4 native     SysTick.lean: a theorem `by native_decide` against a ledger
 //!                 seeded with the same theorem `by decide`: axioms-audit 1
 //!                 (measured: the kernel replay REJECTS the `_nativeDecide`
 //!                 auxiliary -- replay has no compiled code for
@@ -41,7 +41,7 @@ use std::process::Command;
 const ID: &str = "VER-HONESTY-AXIOMS-GATE-001";
 const EXEC: &str = "proofs/executor_proofs.v";
 const MUTEX: &str = "proofs/mutex_proofs.v";
-const ATOMIC: &str = "proofs/lean/Atomic.lean";
+const SYSTICK: &str = "proofs/lean/SysTick.lean";
 const BUILD: &str = "proofs/BUILD.bazel";
 const LEDGER: &str = "tools/xtask/axioms-audit.ledger";
 
@@ -86,7 +86,7 @@ fn replace(tree: &Path, file: &str, from: &str, to: &str) -> Result<(), String> 
 }
 
 fn restore(tree: &Path) -> Result<(), String> {
-    let o = Command::new("git").arg("-C").arg(tree).args(["checkout", "--", EXEC, MUTEX, ATOMIC, BUILD]).output().map_err(|e| e.to_string())?;
+    let o = Command::new("git").arg("-C").arg(tree).args(["checkout", "--", EXEC, MUTEX, SYSTICK, BUILD]).output().map_err(|e| e.to_string())?;
     if !o.status.success() {
         return Err(format!("git checkout failed: {}", String::from_utf8_lossy(&o.stderr)));
     }
@@ -105,7 +105,7 @@ pub fn main(args: &[String]) -> i32 {
             return crate::verdict::EXIT_USAGE;
         }
     };
-    let st = Command::new("git").arg("-C").arg(&tree).args(["status", "--porcelain", "--", EXEC, MUTEX, ATOMIC, BUILD, LEDGER]).output();
+    let st = Command::new("git").arg("-C").arg(&tree).args(["status", "--porcelain", "--", EXEC, MUTEX, SYSTICK, BUILD, LEDGER]).output();
     match st {
         Ok(o) if o.status.success() && o.stdout.is_empty() => {}
         _ => {
@@ -182,14 +182,14 @@ pub fn main(args: &[String]) -> i32 {
 
     // P4: native_decide.
     applied &= step("P4", &mut || {
-        append(&tree, ATOMIC, P4_CONTROL)?;
+        append(&tree, SYSTICK, P4_CONTROL)?;
         if lane {
             let w = gate(&tree, &["axioms-audit", "--write", "--id", ID]);
             let g = gate(&tree, &["check", "axioms-audit"]);
             let t = gate(&tree, &["check", "trust-ledger"]);
             row("P4 control (decide) after seeding: axioms-audit 0, trust-ledger 0", w.code == 0 && g.code == 0 && t.code == 0, format!("(write {}, gate {}, trust-ledger {})", w.code, g.code, t.code));
         }
-        replace(&tree, ATOMIC, P4_CONTROL, P4_PLANT)?;
+        replace(&tree, SYSTICK, P4_CONTROL, P4_PLANT)?;
         let g = gate(&tree, &["check", "axioms-audit"]);
         let t = gate(&tree, &["check", "trust-ledger"]);
         row(

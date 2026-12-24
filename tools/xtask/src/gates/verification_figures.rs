@@ -19,7 +19,7 @@
 //! | `rocq-files`, `rocq-proven`, `rocq-primitive`, `rocq-admitted` | top-level `proofs/*.v` that a `rocq_proof_test` in `proofs/BUILD.bazel` names (refused unless that is every `proofs/*.v`); proven = no line-initial `Admitted.`/`admit.` (`proof_completeness::count_admits`); primitive = proven minus `executor_proofs.v` |
 //! | `lean-files` | `proofs/lean/*.lean` that a `lean_proof_test` in `proofs/lean/BUILD.bazel` names (refused unless that is every one) |
 //! | `src-files`, `verus-strip-gate-files` | `src/**/*.rs` (trusted_base's scan), and the `FILES` list of `tools/verus-strip/tests/gate.rs` |
-//! | `kani-main` | `#[kani::proof]`/`proof_for_contract` in the compiled roots of the root package and `ffi/` (`kani_coverage::scan`): the crates the "Kani BMC" job runs. An UPPER BOUND on what that job checks: reachability and `cfg` are not read |
+//! | `kani-main` | `#[kani::proof]`/`proof_for_contract` in the compiled roots of the root package (`kani_coverage::scan`): the crate the "Kani BMC" job runs. An UPPER BOUND on what that job checks: reachability and `cfg` are not read |
 //! | `kani-drivers`, `kani-driver-crates` | the same count, and the crate count, over the packages under `drivers/` |
 //!
 //! # Rules (each has a planted case in the self-test)
@@ -42,11 +42,11 @@
 //!
 //! # Why job names go through a ledger
 //!
-//! "Verus SMT (39 modules)" and "Kani BMC (185 harnesses)" are required
-//! contexts: branch protection matches them by name, so renaming them is an
-//! org-admin change made together with the branch-protection list. Until then
-//! the disagreement is printed on every run and listed, with its reason, in
-//! `verification-figures.toml`; deleting the entry makes the gate fail.
+//! A required context is matched by branch protection by name, so renaming one
+//! is an org-admin change made together with the branch-protection list. Until
+//! then the disagreement is printed on every run and listed, with its reason, in
+//! `verification-figures.toml`; deleting the entry makes the gate fail. The two
+//! first entries were removed when the jobs became "Verus SMT" and "Kani BMC".
 //!
 //! # What it cannot see
 //!
@@ -128,35 +128,27 @@ const fn c(file: &'static str, template: &'static str, figs: &'static [Fig]) -> 
 
 const R: &str = "README.md";
 const POLL: &str = "src/poll.rs";
-const SCHED: &str = "src/sched.rs";
 
 /// Every figure README.md states. Editing a figure's sentence means editing
 /// its line here (`anchor-missing` fails otherwise). AGENTS.md states none.
 pub const CLAIMS: &[Claim] = &[
-    c(R, "Verus (SMT/Z3) contracts on {N} modules", &[Fig::VerusModules]),
-    c(R, "{N} fully proven Rocq files", &[Fig::RocqProven]),
     c(R, "Verus SMT on {N} modules", &[Fig::VerusModules]),
     c(R, "{N} named `external_body` trust units", &[Fig::ExternalBody]),
-    c(R, "{N} modules -- ipc, net_buf, pm, mmu,\n> usage -- are wholly `external_body`", &[Fig::WhollyExternalBody]),
     c(R, "{N} Rocq abstract-model invariant proofs", &[Fig::RocqProven]),
     c(R, "{N} Rust modules in the Verus target", &[Fig::VerusModules]),
-    c(R, "{N} modules (ipc, net_buf, pm, mmu, usage) are wholly `external_body`", &[Fig::WhollyExternalBody]),
     c(R, "That count includes {N} vacuous proof fns", &[Fig::Vacuous]),
+    c(R, "{N} array helpers in `poll` are `external_body`", &[Fig::ExternalBodyIn(POLL)]),
     c(R, "Trusted-base inventory ({N} `#[verifier::external_body]`", &[Fig::ExternalBody]),
-    c(R, "shims + {N} `assume_specification` calls)", &[Fig::AssumeSpec]),
-    c(R, "Partial: {N} array helpers are `external_body`", &[Fig::ExternalBodyIn(POLL)]),
-    c(R, "Partial: {N} functions are `external_body` (`RunQueue::add`", &[Fig::ExternalBodyIn(SCHED)]),
     c(R, "Verus-annotated Rust ({N} modules,", &[Fig::VerusModules]),
-    c(R, "Verus verification ({N} modules, SMT/Z3; {N} wholly external_body)", &[Fig::VerusModules, Fig::WhollyExternalBody]),
+    c(R, "Verus verification ({N} modules, SMT/Z3)", &[Fig::VerusModules]),
     c(R, "Rocq proofs ({N} primitive files)", &[Fig::RocqPrimitive]),
     c(R, "Lean 4 proofs ({N} files)", &[Fig::LeanFiles]),
     c(R, "checks the contracts on {N} modules", &[Fig::VerusModules]),
     c(R, "That count includes {N} vacuous proof fns, and {N} functions are `external_body`", &[Fig::Vacuous, Fig::ExternalBody]),
     c(R, "**Rocq:** {N} files under `proofs/`", &[Fig::RocqFiles]),
     c(R, "; {N} of them with no `Admitted.`: {N} over Z-valued math", &[Fig::RocqProven, Fig::RocqPrimitive]),
-    c(R, "The other {N} (poll, sched, thread_lifecycle)", &[Fig::RocqAdmitted]),
     c(R, "**Lean 4:** {N} files, each a `lean_proof_test`", &[Fig::LeanFiles]),
-    c(R, "up to {N} harnesses in the root package and `ffi/`", &[Fig::KaniMain]),
+    c(R, "up to {N} harnesses in the root package", &[Fig::KaniMain]),
     c(R, "the {N} harnesses in the {N} crates under `drivers/`", &[Fig::KaniDrivers, Fig::KaniDriverCrates]),
     c(R, "its file list covers {N} of the {N} src/ files", &[Fig::StripGateFiles, Fig::SrcFiles]),
 ];
@@ -441,10 +433,10 @@ pub fn measure(repo: &Path) -> Result<Measured, String> {
 
     // Kani.
     let (crates, _) = crate::gates::kani_coverage::scan(repo)?;
-    let main: usize = crates.iter().filter(|(k, _)| k.is_empty() || *k == "ffi").map(|(_, c)| c.compiled).sum();
+    let main: usize = crates.iter().filter(|(k, _)| k.is_empty()).map(|(_, c)| c.compiled).sum();
     let drivers: Vec<_> = crates.iter().filter(|(k, _)| k.starts_with("drivers/")).collect();
     if main == 0 || drivers.is_empty() {
-        return Err("found no Kani harness at the root, in ffi/ or under drivers/ -- an empty scan is not a count".into());
+        return Err("found no Kani harness at the root or under drivers/ -- an empty scan is not a count".into());
     }
     m.figs.insert(Fig::KaniMain, main);
     m.figs.insert(Fig::KaniDrivers, drivers.iter().map(|(_, c)| c.compiled).sum());

@@ -20,7 +20,7 @@ Rules:
    fields.
 4. In the prose description, reference the oracle by path (Kani
    harness, Verus proof file, Rocq .v file, or Lean .lean file) AND
-   cite the Zephyr kernel specification or `docs/` proof document
+   cite the requirement or `docs/` proof document
    section that the bug violates. Include the concrete thread
    interleaving / input that triggers it.
 5. If the bug is proof-code drift (proof correct, Rust code
@@ -28,7 +28,7 @@ Rules:
    explicitly. Drift needs different remediation than a primitive
    bug: either re-verify the current code or revert the code to
    match the proof.
-6. Optional: `related-cve:` with the Zephyr CVE class this mirrors
+6. Optional: `related-cve:` with the CVE class this mirrors
    (e.g., `CVE-2023-5564` for double-free-under-concurrency,
    `CVE-2022-3806` for cbprintf overflow).
 7. Add `status: draft`. Gale ships kernel code — no draft →

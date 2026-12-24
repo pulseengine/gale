@@ -56,7 +56,7 @@
         "artifacts/requirements.yaml"
       ],
       "negative_controls": [
-        "drivers/uart-thin/src/lib.rs"
+        "src/sem.rs"
       ]
     }
   ]

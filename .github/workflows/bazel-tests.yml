@@ -14,7 +14,7 @@ on:
   # GitHub merge queue: this workflow emits required contexts, so it must
   # run on merge_group or a queued PR waits on checks nothing reports
   # (tools/check-required-contexts.py fails a PR that drops this).
-  # Required: Verus-Strip Gate, FFI Feature Sizes (run in full). The
+  # Required: Verus-Strip Gate (runs in full). The
   # Test + Lint matrix is not required. gale has no merge queue today (no
   # merge_queue rule on main); if one is turned on, the matrix runs there too,
   # because a job-level `if:` other than the classifier form or a job-level
@@ -63,7 +63,7 @@ jobs:
 
   # Note on Bazel coverage: `bazel test //...` requires the Nix-provisioned
   # rules_rocq_rust / rules_lean toolchains (lake, mathlib) to even LOAD
-  # the tree, and Zephyr-dependent modules require rules_renode. That setup
+  # the tree. That setup
   # lives in .github/workflows/formal-verification.yml, which runs
   # `bazel test //:verus_test` and the Rocq/Lean targets with Nix. A second
   # `bazel test //...` here would duplicate that infra tax without adding
@@ -125,24 +125,26 @@ jobs:
           key: vswasm-${{ runner.os }}-${{ hashFiles('tools/verus-strip/Cargo.lock', 'tools/xtask/Cargo.lock') }}
           restore-keys: vswasm-${{ runner.os }}-
 
-      # wasmtime v50.0.1, the official release tarball from
-      # github.com/bytecodealliance/wasmtime/releases/tag/v50.0.1. The sha256
+      # wasmtime v51.0.2, the official release tarball from
+      # github.com/bytecodealliance/wasmtime/releases/tag/v51.0.2. The sha256
       # was computed from a local download and equals the asset digest the
-      # GitHub release API reports for wasmtime-v50.0.1-x86_64-linux.tar.xz.
-      # The version moves with varve.toml: pin-agreement checks it against the
-      # wasmtime the pinned layer ships (gale#586).
+      # GitHub release API reports for wasmtime-v51.0.2-x86_64-linux.tar.xz.
+      # Ahead of varve.toml for now: the pinned layer ships 50.0.1, which has
+      # RUSTSEC-2026-0691/-0692/-0693. pin-agreement prints the exception below
+      # on every run (gale#586).
       - name: Install wasmtime (pinned by sha256)
         env:
-          WASMTIME_TARBALL: wasmtime-v50.0.1-x86_64-linux.tar.xz
-          WASMTIME_SHA256: 685466455dd42a14774a86c36c8f2e45cbb9bd6d92a850139315df60a75498a5
+          WASMTIME_TARBALL: wasmtime-v51.0.2-x86_64-linux.tar.xz
+          WASMTIME_SHA256: e612cc8230a5c48671944e35d5f49ebe485c4280ab5caed201ec52b6e5f6ebfe
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
+          # pin-agreement: pinned-older security: NEWER than the layer on purpose; the layer wasmtime 50.0.1 has RUSTSEC-2026-0691/-0692/-0693; delete this line when varve.toml moves to a layer with a fixed wasmtime
           curl -sSfL -o "$WASMTIME_TARBALL" \
-            "https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.1/$WASMTIME_TARBALL"
+            "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.2/$WASMTIME_TARBALL"
           echo "$WASMTIME_SHA256  $WASMTIME_TARBALL" | sha256sum -c -
           tar -xJf "$WASMTIME_TARBALL"
-          echo "$RUNNER_TEMP/wasmtime-v50.0.1-x86_64-linux" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/wasmtime-v51.0.2-x86_64-linux" >> "$GITHUB_PATH"
 
       - name: Build verus-strip (native and wasm32-wasip2)
         env:
@@ -193,20 +195,21 @@ jobs:
           key: tgwasm-${{ runner.os }}-${{ hashFiles('tools/gust-target-gen/Cargo.lock', 'tools/xtask/Cargo.lock') }}
           restore-keys: tgwasm-${{ runner.os }}-
 
-      # wasmtime v50.0.1, the same official release tarball and sha256 as the
+      # wasmtime v51.0.2, the same official release tarball and sha256 as the
       # verus-strip-wasm job above.
       - name: Install wasmtime (pinned by sha256)
         env:
-          WASMTIME_TARBALL: wasmtime-v50.0.1-x86_64-linux.tar.xz
-          WASMTIME_SHA256: 685466455dd42a14774a86c36c8f2e45cbb9bd6d92a850139315df60a75498a5
+          WASMTIME_TARBALL: wasmtime-v51.0.2-x86_64-linux.tar.xz
+          WASMTIME_SHA256: e612cc8230a5c48671944e35d5f49ebe485c4280ab5caed201ec52b6e5f6ebfe
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
+          # pin-agreement: pinned-older security: NEWER than the layer on purpose; the layer wasmtime 50.0.1 has RUSTSEC-2026-0691/-0692/-0693; delete this line when varve.toml moves to a layer with a fixed wasmtime
           curl -sSfL -o "$WASMTIME_TARBALL" \
-            "https://github.com/bytecodealliance/wasmtime/releases/download/v50.0.1/$WASMTIME_TARBALL"
+            "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.2/$WASMTIME_TARBALL"
           echo "$WASMTIME_SHA256  $WASMTIME_TARBALL" | sha256sum -c -
           tar -xJf "$WASMTIME_TARBALL"
-          echo "$RUNNER_TEMP/wasmtime-v50.0.1-x86_64-linux" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/wasmtime-v51.0.2-x86_64-linux" >> "$GITHUB_PATH"
 
       - name: Build gust-target-gen (native and wasm32-wasip2)
         env:
@@ -229,109 +232,3 @@ jobs:
           --native target/release/gust-target-gen
           --wasm target/wasm32-wasip2/release/gust-target-gen.wasm
           --runtime "$(command -v wasmtime)"
-
-  feature-sizes:
-    name: FFI Feature Sizes
-    runs-on: ubuntu-22.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # installs 1.100.0 (stable-branch SHA)
-        with:
-          toolchain: 1.100.0
-          targets: thumbv7m-none-eabi
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            ffi/target
-          key: ffi-size-${{ runner.os }}-${{ hashFiles('ffi/Cargo.toml', 'ffi/Cargo.lock') }}
-          restore-keys: ffi-size-${{ runner.os }}-
-
-      - name: Measure per-feature sizes
-        run: |
-          TARGET="thumbv7m-none-eabi"
-          # DERIVED, not enumerated. This was a hardcoded list of 30 beside a Cargo.toml
-          # that defines 43, so 13 features were never built in isolation by this
-          # REQUIRED check: atomic cbprintf condvar cpu_mask ipc ipi mmu net_buf pm
-          # spinlock spinlock_validate usage zms. A #[cfg(feature = "condvar")] block
-          # that only compiles because another feature happens to be on would pass.
-          # Verified before widening: all 13 build clean in isolation, so this closes
-          # the hole without changing what the code has to do.
-          #
-          # The parse is GUARDED. A regex that silently matched nothing would
-          # reintroduce the same narrowing in a new place, so a short list is a hard
-          # failure rather than a quiet pass.
-          FEATURES=$(python3 - <<'PYEOF'
-          import re, sys
-          c = open("ffi/Cargo.toml").read()
-          m = re.search(r"^all\s*=\s*\[(.*?)\]", c, re.S | re.M)
-          if not m:
-              sys.exit("could not find all = [...] in ffi/Cargo.toml")
-          print(" ".join(sorted(set(re.findall(r'"([a-z0-9_]+)"', m.group(1))))))
-          PYEOF
-          )
-          # `printf %s\\n $FEATURES | grep -c .` counts by WORD-SPLITTING, which bash
-          # does and zsh does not — the count read 1 when this was drafted in zsh.
-          # `wc -w` counts words without depending on the shell splitting for us.
-          COUNT=$(printf "%s" "$FEATURES" | wc -w | tr -d " ")
-          echo "features derived from ffi/Cargo.toml: $COUNT"
-          if [ "$COUNT" -lt 40 ]; then
-            echo "::error::only $COUNT features parsed; expected >=40 — the parse broke, refusing to run a narrowed check"
-            exit 1
-          fi
-          OUTPUT=""
-          BENCH_OUTPUT=""
-
-          for feat in $FEATURES; do
-            cargo build --locked --manifest-path ffi/Cargo.toml --release \
-              --no-default-features --features "$feat" \
-              --target "$TARGET" 2>/dev/null
-            LIB="ffi/target/${TARGET}/release/libgale_ffi.a"
-            TEXT_SIZE=$(nm --print-size --size-sort "$LIB" 2>/dev/null \
-              | awk '{s += strtonum("0x"$2)} END {print s+0}')
-            SYMS=$(nm "$LIB" 2>/dev/null | grep -c ' T gale_' || echo 0)
-            OUTPUT="${OUTPUT}| ${feat} | ${TEXT_SIZE} | ${SYMS} |\n"
-            BENCH_OUTPUT="${BENCH_OUTPUT}ffi_${feat}_bytes ${TEXT_SIZE} ns/iter (+/- 0)\n"
-          done
-
-          # All features combined
-          cargo build --locked --manifest-path ffi/Cargo.toml --release \
-            --target "$TARGET" 2>/dev/null
-          LIB="ffi/target/${TARGET}/release/libgale_ffi.a"
-          TOTAL=$(nm --print-size --size-sort "$LIB" 2>/dev/null \
-            | awk '{s += strtonum("0x"$2)} END {print s+0}')
-          TOTAL_SYMS=$(nm "$LIB" 2>/dev/null | grep -c ' T gale_' || echo 0)
-          OUTPUT="${OUTPUT}| **all** | **${TOTAL}** | **${TOTAL_SYMS}** |\n"
-          BENCH_OUTPUT="${BENCH_OUTPUT}ffi_all_bytes ${TOTAL} ns/iter (+/- 0)\n"
-
-          {
-            echo "## FFI Feature Sizes (thumbv7m-none-eabi, release)"
-            echo ""
-            echo "| Feature | Text (bytes) | Symbols |"
-            echo "|---------|-------------|---------|"
-            printf "$OUTPUT"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          printf "$BENCH_OUTPUT" > feature-sizes.txt
-          cat "$GITHUB_STEP_SUMMARY"
-
-      - name: Track feature sizes over time
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        continue-on-error: true
-        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1
-        with:
-          name: FFI Feature Sizes (thumbv7m-none-eabi)
-          tool: cargo
-          output-file-path: feature-sizes.txt
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          auto-push: true
-          comment-on-alert: true
-          alert-threshold: "120%"
-          fail-on-alert: false
-          max-items-in-chart: 50
-          save-data-file: true

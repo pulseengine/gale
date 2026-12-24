@@ -4,21 +4,18 @@
 #   Nix is installed because rules_rocq_rust (in MODULE.bazel) requires
 #   nix-build for toolchain resolution, even when only running Verus.
 #
-# Kani: runs via cargo kani. Two invocations -- main crate (112 harnesses
-#   compiled: 87 in tests/ + 25 in plain/src; the 25 Verus originals in src/
-#   are never built) and FFI crate (258), 370 total. The job name still says
-#   185: it is a required context (.github/required-contexts.txt), so renaming
-#   it is the owner's call.
+# Kani: runs via cargo kani on the main crate (112 harnesses compiled: 87 in
+#   tests/ + 25 in plain/src; the 25 Verus originals in src/ are never built).
 #   kani-drivers runs `cargo kani` in each of the 14 driver crates (101
 #   harnesses; none was run by CI before). Figures measured 2026-11-20 by
 #   `cargo xtask check kani-coverage`, which prints them and gates that every
 #   harness crate is run by some invocation that can fail; the figures in this
 #   comment are not gated.
 #
-# Rocq: 13 proof files, 13 bazel test targets in the job below.
-#   64 Admitted in 3 of them, as `cargo xtask check trust-ledger` prints
-#   (rocq:Admitted); 164 `Qed.`/`Defined.` terminators in 10 of them, a grep
-#   count (`grep -oE '\b(Qed|Defined)\.' proofs/*.v`, 2026-11-22) that no
+# Rocq: 7 proof files, 7 bazel test targets in the job below.
+#   22 Admitted in 1 of them, as `cargo xtask check trust-ledger` prints
+#   (rocq:Admitted); 132 `Qed.`/`Defined.` terminators in 6 of them, a grep
+#   count (`grep -oE '\b(Qed|Defined)\.' proofs/*.v`, 2026-12-24) that no
 #   gate prints. Neither figure is gated here.
 #   Uses Bazel (rules_rocq_rust) to translate plain/*.rs to Rocq via
 #   coq-of-rust, then checks all proofs. Nix provides the Rocq toolchain.
@@ -62,7 +59,7 @@ jobs:
       - name: Proofs never skip
         run: echo "Proofs never skip. Every proof job runs in full on every change (owner, 2026-11-20; sieve.toml never_skip_jobs)."
   verus:
-    name: Verus SMT (39 modules)
+    name: Verus SMT
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -81,7 +78,7 @@ jobs:
         timeout-minutes: 30
 
   kani:
-    name: Kani BMC (185 harnesses)
+    name: Kani BMC
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -109,18 +106,11 @@ jobs:
           cargo kani --tests 2>&1 | tee kani-reports/main.log
         timeout-minutes: 45
 
-      - name: Run Kani FFI harnesses
-        run: |
-          set -o pipefail
-          cargo kani --tests --all-features 2>&1 | tee ../kani-reports/ffi.log
-        working-directory: ffi
-        timeout-minutes: 45
-
       - name: Every kani::cover! is SATISFIED (none UNSATISFIABLE or UNREACHABLE; an empty log fails)
-        run: cargo xtask check spec-cover --kani-log kani-reports/main.log --kani-log kani-reports/ffi.log
+        run: cargo xtask check spec-cover --kani-log kani-reports/main.log
 
   # Found 2026-11-19: the job above and nightly's kani-extended ran `cargo kani`
-  # at the root and in ffi/ only, so the harnesses in drivers/* were checked by
+  # at the root only, so the harnesses in drivers/* were checked by
   # nothing. One step per crate, not a loop or a matrix: each crate reports on
   # its own line, and a step cannot swallow another's failure.
   # `cargo xtask check kani-coverage` (kill-criteria.yml) fails if a crate with
@@ -295,16 +285,10 @@ jobs:
           bazel test \
             //proofs:sem_proofs_test \
             //proofs:mutex_proofs_test \
-            //proofs:condvar_proofs_test \
             //proofs:msgq_proofs_test \
-            //proofs:stack_proofs_test \
             //proofs:pipe_proofs_test \
-            //proofs:timer_proofs_test \
             //proofs:event_proofs_test \
-            //proofs:mem_slab_proofs_test \
             //proofs:poll_proofs_test \
-            //proofs:sched_proofs_test \
-            //proofs:thread_lifecycle_proofs_test \
             //proofs:executor_proofs_test \
             --test_output=errors
         timeout-minutes: 45
@@ -336,9 +320,9 @@ jobs:
 
   # The axiom audit (REQ-HONESTY-AXIOMS-001, VER-HONESTY-AXIOMS-GATE-001,
   # docs/design/axioms-trusted-audit.md). Reads the COMPILED objects, never
-  # the source: rocqchk -o per Rocq library (13), and the trusted program
+  # the source: rocqchk -o per Rocq library (7), and the trusted program
   # tools/xtask/axioms/AxiomAudit.lean (imports only Lean; kernel replay +
-  # collectAxioms) per Lean module (8), against tools/xtask/axioms-audit.ledger.
+  # collectAxioms) per Lean module (7), against tools/xtask/axioms-audit.ledger.
   # Its own job (owner, 2026-11-25); a required context since the owner's
   # decision of 2026-11-28 (.github/required-contexts.txt), so renaming it is an
   # org-admin change. Proofs never skip: listed in sieve.toml never_skip_jobs,

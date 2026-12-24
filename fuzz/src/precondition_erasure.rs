@@ -1,10 +1,9 @@
 //! Precondition-erasure fuzz harness: case table + generic runner.
 //!
-//! Each `PreconditionCase` wraps one decision function exported to C via
-//! `ffi/src/lib.rs`. For every case we record:
+//! Each `PreconditionCase` wraps one decision function. For every case we record:
 //!
 //!   * `name`     — stable identifier for crash reports.
-//!   * `ffi_sym`  — the matching `extern "C"` symbol in `ffi/src/lib.rs`.
+//!   * `ffi_sym`  — the interface name of the function, kept for stable reports.
 //!   * `uca`      — list of UCAs this case exercises (see
 //!                  artifacts/stpa_controllers_ucas.yaml).
 //!   * `valid`    — the Verus `requires` predicate, evaluated on the input.
@@ -31,16 +30,9 @@
 //! | sem_take_decide   | gale_k_sem_take_decide            | U-1 (adj)     |
 //! | mutex_lock_decide | gale_k_mutex_lock_decide          | U-1 (adj), M10|
 //! | mutex_unlock_decide| gale_k_mutex_unlock_decide       | U-8 (adj)     |
-//! | spin_lock_valid   | gale_spin_lock_valid              | U-8, U-9      |
-//! | spin_unlock_valid | gale_spin_unlock_valid            | U-8           |
-//! | futex_wake_decide | gale_k_futex_wake_decide          | U-11 (adj)    |
-//! | condvar_broadcast | gale_k_condvar_broadcast_decide   | U-11          |
-//! | timer_expire_decide| gale_k_timer_expire_decide       | U-12          |
 //!
 //! "adj" = the primitive shares the precondition-erasure pattern with the
-//! named UCA even if the UCA itself cites a sibling function. These are
-//! the four primitives explicitly requested plus five adjacent decision
-//! points that share the same bug class.
+//! named UCA even if the UCA itself cites a sibling function. 
 
 /// Coverage notes: diagnostics for the deterministic sweep, not fuzz findings.
 ///
@@ -69,12 +61,8 @@ macro_rules! coverage_note {
 
 use std::panic::{self, AssertUnwindSafe};
 
-use gale::condvar::broadcast_decide;
-use gale::futex::wake_decide;
 use gale::mutex::{lock_decide, unlock_decide, LockDecision, UnlockDecisionKind};
 use gale::sem::{give_decide, take_decide, GiveDecision, TakeDecision};
-use gale::spinlock_validate::{spin_lock_valid, spin_unlock_valid, CPU_MASK, MAX_CPUS};
-use gale::timer::expire_decide;
 
 /// Packed argument bundle — every case picks what it needs.
 #[derive(Clone, Copy, Debug)]
@@ -330,159 +318,6 @@ pub static CASES: &[PreconditionCase] = &[
             // the Released branch was taken, which requires lock_count > 1.
             if d == UnlockDecisionKind::Released && a.a == 0 {
                 return Ok(Some("Released branch with lock_count == 0 underflows"));
-            }
-            Ok(None)
-        },
-    },
-    // U-8 and U-9: spin_lock_valid has Verus `requires cpu_id_valid(current_cpu_id)`
-    // (i.e. current_cpu_id < MAX_CPUS == 4). CPU_MASK == 3 masks the low
-    // 2 bits. A caller with cpu_id == 5 hits `5 & 3 == 1`, which can
-    // collide with a legitimate other CPU — deadlock hidden. This case
-    // is the one that was fixed 2026-04-23 via runtime fast-reject; we
-    // still exercise it to pin the behaviour.
-    PreconditionCase {
-        name: "spin_lock_valid",
-        ffi_sym: "gale_spin_lock_valid",
-        uca: &["U-8", "U-9"],
-        valid: |a| a.b < MAX_CPUS,
-        invoke: |a| {
-            let thread_cpu = a.a as usize;
-            let current_cpu_id = a.b;
-            let r = spin_lock_valid(thread_cpu, current_cpu_id);
-            // Ensures (spinlock_validate.rs:110-122):
-            //   thread_cpu == 0 ==> valid
-            //   thread_cpu != 0 && (thread_cpu & CPU_MASK) == (current_cpu_id as usize) ==> !valid
-            //   thread_cpu != 0 && (thread_cpu & CPU_MASK) != (current_cpu_id as usize) ==> valid
-            let expected = if thread_cpu == 0 {
-                true
-            } else {
-                (thread_cpu & CPU_MASK) != (current_cpu_id as usize)
-            };
-            if r != expected {
-                return Ok(Some("spin_lock_valid disagrees with ensures"));
-            }
-            // U-9 indicator: in the violation region (cpu_id >= MAX_CPUS),
-            // the function silently returns a valid-looking answer. We
-            // flag this only inside the violation region so it shows up
-            // as coverage, not as a "bug" — the proof has no claim here.
-            if current_cpu_id >= MAX_CPUS && thread_cpu != 0 && r {
-                // Returned "valid to acquire" under an out-of-domain
-                // cpu_id. The 2026-04-23 fix makes the FFI fast-reject
-                // this case; the plain fn does not. Report as coverage
-                // note (not a divergence — see U-9 narrative).
-                coverage_note!(
-                    "COVERAGE U-9 spin_lock_valid returned TRUE with cpu_id={} (>= MAX_CPUS), thread_cpu=0x{:x}",
-                    current_cpu_id, thread_cpu
-                );
-            }
-            Ok(None)
-        },
-    },
-    // U-8: spin_unlock_valid has `requires cpu_id_valid && thread_ptr_valid`.
-    // The thread_ptr_valid part is where U-8 lives: the FFI encodes
-    // "no owner" as 0, aliasing it with a legitimate tid=0.
-    PreconditionCase {
-        name: "spin_unlock_valid",
-        ffi_sym: "gale_spin_unlock_valid",
-        uca: &["U-8"],
-        valid: |a| a.b < MAX_CPUS && (a.c as usize & CPU_MASK) == 0,
-        invoke: |a| {
-            let thread_cpu = a.a as usize;
-            let current_cpu_id = a.b;
-            let current_thread = a.c as usize;
-            let r = spin_unlock_valid(thread_cpu, current_cpu_id, current_thread);
-            let expected_encoded = (current_cpu_id as usize) | current_thread;
-            let expected = thread_cpu == expected_encoded;
-            if r != expected {
-                return Ok(Some("spin_unlock_valid disagrees with ensures"));
-            }
-            // U-8 indicator: current_thread == 0 is the aliased sentinel.
-            if current_thread == 0 && r {
-                coverage_note!(
-                    "COVERAGE U-8 spin_unlock_valid accepted current_thread=0 with cpu_id={}",
-                    current_cpu_id
-                );
-            }
-            Ok(None)
-        },
-    },
-    // U-11 (adj): futex wake_decide. No `requires` clause, but FX6
-    // claims no overflow on the remaining count. Boundary is
-    // `num_waiters = 0` and `num_waiters = u32::MAX`.
-    PreconditionCase {
-        name: "futex_wake_decide",
-        ffi_sym: "gale_k_futex_wake_decide",
-        uca: &["U-11 (adj)"],
-        valid: |_| true,
-        invoke: |a| {
-            let d = wake_decide(a.a, a.flag0);
-            // Ensures (futex.rs:76-88):
-            //   num_waiters == 0 ==> woken == 0 && remaining == 0
-            //   wake_all && num_waiters > 0 ==> woken == num_waiters, remaining == 0
-            //   !wake_all && num_waiters > 0 ==> woken == 1, remaining == num_waiters - 1
-            let (exp_woken, exp_remaining) = if a.a == 0 {
-                (0u32, 0u32)
-            } else if a.flag0 {
-                (a.a, 0u32)
-            } else {
-                (1u32, a.a - 1)
-            };
-            if d.woken != exp_woken || d.remaining != exp_remaining {
-                return Ok(Some("wake_decide disagrees with ensures"));
-            }
-            Ok(None)
-        },
-    },
-    // U-11: condvar broadcast_decide is declared `ensures result == num_waiters`,
-    // but the caller-side contract says num_waiters must be bounded by
-    // MAX_WAITERS == 64 (wait_queue.rs:31). The Rust fn is a pass-through
-    // with no runtime cap — precondition is entirely erased at the FFI.
-    PreconditionCase {
-        name: "condvar_broadcast_decide",
-        ffi_sym: "gale_k_condvar_broadcast_decide",
-        uca: &["U-11"],
-        // MAX_WAITERS == 64 lives in wait_queue; inlined here because it
-        // is not re-exported.
-        valid: |a| a.a <= 64,
-        invoke: |a| {
-            let r = broadcast_decide(a.a);
-            if r != a.a {
-                return Ok(Some("broadcast_decide is not pass-through"));
-            }
-            // Coverage note: the function accepts out-of-domain input
-            // silently. A downstream caller using `r` as an index into
-            // a length-64 wait queue will OOB.
-            if a.a > 64 {
-                coverage_note!(
-                    "COVERAGE U-11 broadcast_decide accepted num_waiters={} (> MAX_WAITERS=64)",
-                    a.a
-                );
-            }
-            Ok(None)
-        },
-    },
-    // U-12: timer expire_decide saturates at u32::MAX. The proof is
-    // fine; the FFI silently wraps downstream, so the caller cannot
-    // distinguish "saturated" from "one increment".
-    PreconditionCase {
-        name: "timer_expire_decide",
-        ffi_sym: "gale_k_timer_expire_decide",
-        uca: &["U-12"],
-        valid: |_| true,
-        invoke: |a| {
-            let r = expire_decide(a.a, a.b);
-            let exp_new_status = if a.a < u32::MAX { a.a + 1 } else { u32::MAX };
-            let exp_is_periodic = a.b > 0;
-            if r.new_status != exp_new_status || r.is_periodic != exp_is_periodic {
-                return Ok(Some("expire_decide disagrees with ensures"));
-            }
-            // Coverage note: the saturated case is indistinguishable to
-            // the caller from a fresh expiration.
-            if a.a == u32::MAX {
-                coverage_note!(
-                    "COVERAGE U-12 timer status saturated at u32::MAX (period={})",
-                    a.b
-                );
             }
             Ok(None)
         },

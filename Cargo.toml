@@ -3,7 +3,7 @@ name = "gale"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "Gale — formally verified Zephyr kernel primitives for ASIL-D safety-critical systems"
+description = "Gale — operating system parts for microcontrollers, in Rust and WebAssembly, aimed at ASIL-D (not certified)"
 publish = false
 
 [lib]

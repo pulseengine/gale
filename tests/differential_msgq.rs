@@ -1,6 +1,6 @@
-//! Differential equivalence tests — Message Queue (FFI vs Model).
+//! Differential equivalence tests — Message Queue (second implementation vs gale).
 //!
-//! Verifies that the FFI message queue functions produce the same results as
+//! Verifies that a separately written message queue implementation gives the same results as
 //! the Verus-verified model functions in gale::msgq.
 
 #![allow(
@@ -25,7 +25,7 @@ use gale::error::*;
 use gale::msgq::{self, GetDecision, MsgQ, PutDecision};
 
 // =====================================================================
-// FFI replicas — pure Rust reimplementations of the FFI logic
+// The second implementation, written out separately from src/
 // =====================================================================
 
 /// Decision output matching GaleMsgqPutDecision.
@@ -42,7 +42,7 @@ const FFI_MSGQ_WAKE_READER: u8 = 1;
 const FFI_MSGQ_PUT_PEND: u8 = 2;
 const FFI_MSGQ_RETURN_FULL: u8 = 3;
 
-/// Replica of gale_k_msgq_put_decide (ffi/src/lib.rs).
+/// Second implementation of gale_k_msgq_put_decide.
 fn ffi_msgq_put_decide(
     write_idx: u32,
     used_msgs: u32,
@@ -118,7 +118,7 @@ const FFI_MSGQ_WAKE_WRITER: u8 = 1;
 const FFI_MSGQ_GET_PEND: u8 = 2;
 const FFI_MSGQ_RETURN_EMPTY: u8 = 3;
 
-/// Replica of gale_k_msgq_get_decide (ffi/src/lib.rs).
+/// Second implementation of gale_k_msgq_get_decide.
 fn ffi_msgq_get_decide(
     read_idx: u32,
     used_msgs: u32,

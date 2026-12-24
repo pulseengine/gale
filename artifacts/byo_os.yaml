@@ -261,6 +261,9 @@ artifacts:
     title: "gale verified primitives (sem/mutex/msgq/event/poll/device_init) — drop-in or composed"
     status: proposed
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the drop-in use under Zephyr
+      ended; the primitives are composed into gust.
+
       The component library: gale's formally-verified primitives (Verus/Rocq/Lean
       + Kani), usable drop-in (zephyr/*.c) OR composed into the BYO-OS. For the
       async driver framework, `device_init` (bring-up ordering) and `poll`

@@ -2078,7 +2078,7 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     let utree = |ffi: &str, rs: &str, lean: &str| {
         census_of([
             ("a/src/lib.rs", rs),
-            ("ffi/src/lib.rs", ffi),
+            ("ports/a/src/lib.rs", ffi),
             ("ports/p/src/lib.rs", "fn p() { unsafe { q() } }"),
             ("proofs/p.v", base_v),
             ("proofs/L.lean", lean),
@@ -2112,12 +2112,12 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     ck("PLANTED SEED an @ outside the base branch's history fails",
         says(upr(&seed3.replace(sha, &"e".repeat(40)), &ut, &ubase), "base branch's history"));
     ck("PLANTED SEED an admit beside the seed of its class fails",
-        says(upr(&format!("{seed3}admit unsafe:block ffi/src/lib.rs +2 @{sha} #467 twice\n"), &ut, &ubase), "the seed is the whole class"));
+        says(upr(&format!("{seed3}admit unsafe:block ports/a/src/lib.rs +2 @{sha} #467 twice\n"), &ut, &ubase), "the seed is the whole class"));
     // The reset hole: a later change seeding a class that exists.
     let new_src = format!("{old_src}{}", names(&["unsafe:block"]));
     let merged_base = led(&seed3, &ut, Some(&new_src));
     let seed4 = seed3.replace("+3", "+4");
-    ck("PLANTED SEED RESET the next change re-seeds the class (3 -> 4, seed row edited) fails", says(upr(&seed4, &hidden, &merged_base), "ffi/src/lib.rs"));
+    ck("PLANTED SEED RESET the next change re-seeds the class (3 -> 4, seed row edited) fails", says(upr(&seed4, &hidden, &merged_base), "ports/a/src/lib.rs"));
     ck("PLANTED SEED RESET ... also when the seed had been deleted from the base ledger first",
         says(upr(&seed4, &hidden, &led("", &ut, Some(&new_src))), "already knows this class"));
     let gone = led("", &tree(base_rs, base_v), Some(&new_src));
@@ -2132,7 +2132,7 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     ck("PLANTED SEED RESET a base source that does not name its own ledger's classes (the table moved) fails",
         says(upr(&seed3, &ut, &led("", &tree(base_rs, base_v), Some("mod classes;"))), "not where its classes were defined"));
     ck("SEED control: a merged seed with no growth passes, and growth takes an admit", upr(&seed3, &ut, &merged_base).is_ok()
-        && upr(&format!("{seed3}admit unsafe:block ffi/src/lib.rs +1 @{sha} #467 one more\n"), &hidden, &merged_base).is_ok());
+        && upr(&format!("{seed3}admit unsafe:block ports/a/src/lib.rs +1 @{sha} #467 one more\n"), &hidden, &merged_base).is_ok());
     ck("PLANTED SEED under a release ceiling a seed fails (it does not raise it)",
         says(compare(&led(&seed3, &ut, None), &ut, &ids, Some(&eq_at)), "a seed does not raise it"));
     ck("PLANTED SEED a seed of a class with no row is stale",
@@ -2161,7 +2161,7 @@ pub fn self_test(repo: &Path, _t: Option<&str>) -> Verdict {
     ck("scope: the same block counts in plain/src and not in src/ (the Verus twin)", ucount("plain/src/a.rs") == 2 && ucount("src/a.rs") == 0);
     let elsewhere = |p: &str, t: &str| check_scanned(&census_of([(p, t), ("proofs/p.v", base_v), ("proofs/L.lean", no_sorry), ("proofs/BUILD.bazel", "")]));
     ck("PLANTED REFUSE an unsafe block under a directory no area lists", elsewhere("kernel/src/lib.rs", ublocks).is_err_and(|e| e.contains("kernel/src/lib.rs")));
-    ck("PLANTED REFUSE an `unsafe` token no rule places", elsewhere("ffi/src/lib.rs", "fn f() {}\nunsafe static X: u8 = 0;\n").is_err_and(|e| e.contains("ffi/src/lib.rs:2")));
+    ck("PLANTED REFUSE an `unsafe` token no rule places", elsewhere("ports/a/src/lib.rs", "fn f() {}\nunsafe static X: u8 = 0;\n").is_err_and(|e| e.contains("ports/a/src/lib.rs:2")));
     ck("control: a file without unsafe under an unlisted directory is fine", elsewhere("kernel/src/lib.rs", "fn f() {}").is_ok());
     ck("CLASSES lists every unsafe_census class", unsafe_census::COLUMNS.iter().all(|(u, _, _)| CLASSES.iter().any(|(k, _, _)| k == u)));
     for (what, got) in unsafe_census::self_check() {

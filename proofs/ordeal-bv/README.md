@@ -7,31 +7,13 @@ QF_BV solver whose LRAT checker is **machine-proven sound in Lean 4** — so the
 becomes an independently re-checkable certificate ("the solver is untrusted; only the
 proven checker is trusted", CompCert-style).
 
-## Pilot 1 — `cpu_mask.rs` power-of-two obligation
-
-`src/cpu_mask.rs:179`, `by(bit_vector)`:
-
-> given `cpu_id < 32` and `mask == 1u32 << cpu_id`, then `mask` is one of the 32 powers
-> of two `{1, 2, …, 2^31}`.
-
-`cpu_mask_pot.smt2` encodes the **negation** (premises ∧ `mask` is *not* any power of two)
-in SMT-LIB2 QF_BV; ordeal returns **`unsat`** ⇒ the lemma holds.
-
-**Result (ordeal 0.9.1, `ordeal check`):**
-- `cpu_mask_pot.smt2` → **`unsat`**, **28,210-byte checker-validated LRAT certificate**.
-- Discrimination sanity (encoding is not vacuously unsat): a satisfiable instance
-  (`cpu_id=0 → mask=1`) returns **`sat`** with a self-checked model; the unreachable value
-  `mask == 3` returns `unsat` (374-byte cert), confirming the `1<<cpu_id` reachability
-  constraint bites.
-
-The UNSAT verdict is only returned *after* ordeal's Lean-proven `ordeal-lrat` checker
-validates the certificate; the certificate is portable and re-checkable with zero trust in
-the solver (`cert.recheck()`).
+Pilots 1 (`cpu_mask.rs`) and 3 (`spinlock_validate.rs`) were removed on 2026-12-24 together
+with their modules. The counts of 54 obligations below are from before that and were not
+taken again.
 
 ## Pilot 2 — `mpu.rs` power-of-two obligation (this commit)
 
-`src/mpu.rs:98`, `is_power_of_two`, `by(bit_vector)`. Unlike pilot 1 (a single
-implication `premise ⇒ pow2`), this obligation is a **biconditional** — so it splits into
+`src/mpu.rs:98`, `is_power_of_two`, `by(bit_vector)`. This obligation is a **biconditional** — so it splits into
 **two** directional QF_BV obligations, both re-discharged:
 
 > for all `n: u32`:  `(n > 0 ∧ n & (n-1) == 0)  ⟺  n ∈ {1, 2, …, 2^31}`
@@ -53,28 +35,6 @@ direction of the `⟺` is one refutation).
   returning `unsat` here would be caught.
 
 Both directions of the `⟺` hold over the full `u32` domain, independently re-checkable.
-
-## Pilot 3 — `spinlock_validate.rs` owner encode/decode round-trip (this commit)
-
-`src/spinlock_validate.rs`, the SV4/SV5 obligations the module's own proof notes flag as
-needing `by(bit_vector)`: the spinlock owner word packs `(cpu, thread)` as `owner = thread |
-cpu` (with `cpu < MAX_CPUS = 4` and `thread` aligned so its low 2 bits are free), and the
-decode must **losslessly recover both** — the real concurrency-safety property (a corrupted
-owner would mis-attribute a lock).
-
-Two directions, both certificate-checked (implicitly-conjoined asserts; ordeal 0.9.1 takes no
-boolean `and`/`define-fun`):
-
-- `sv_cpu_recover.smt2` — **SV4**: `(thread | cpu) & 3 == cpu`. Refute the negation under the
-  premises. → **`unsat`**, **1,064-byte LRAT**.
-- `sv_thread_recover.smt2` — **SV5**: `(thread | cpu) & 0xFFFFFFFC == thread`. →
-  **`unsat`**, **22,082-byte LRAT**.
-- Discrimination sanity (`sv_cpu_recover_mutant.smt2`, non-vacuous): drop the
-  **thread-alignment** premise and CPU recovery becomes falsifiable — ordeal returns
-  **`sat`** with model `cpu=0, thread=2` (an unaligned thread's low bit corrupts `owner&3`),
-  confirming the alignment premise is load-bearing.
-
-Both round-trip directions hold over the full 32-bit domain, independently re-checkable.
 
 ## Pilot 4 — `fault_decode.rs` CFSR sub-register partition (this commit)
 
@@ -98,7 +58,7 @@ attributes the `CFSR=0x00000082` MemManage evidence in the v0.5.0 I-ISO oracle).
   `cfsr = 0x80000000` (bit 31 set but covered by no slice), the exact counterexample a
   vacuous checker would miss.
 
-**4 of 54** obligation-sites now piloted (cpu_mask, mpu, spinlock_validate, fault_decode).
+Two obligation-sites are piloted (mpu, fault_decode).
 
 ## Transcription-proof vs obligation-proof
 
@@ -106,10 +66,10 @@ There are **two** grades of evidence here, and the distinction is the whole poin
 
 - **Transcription-proof** (Section A of `run.sh`, `ordeal check`): the `.smt2` is a
   *hand-transcription* of the leaf into SMT-LIB2. The LRAT cert proves *that transcription*
-  is unsat — it does **not** prove it is the exact VC Verus checked. Pilots 1–4 (cpu_mask,
-  mpu, spinlock_validate, fault_decode) are here.
+  is unsat — it does **not** prove it is the exact VC Verus checked. The mpu and
+  fault_decode pilots are here.
 - **Obligation-proof** (Section B of `run.sh`, `ordeal verus`): the input is the **exact
-  by(bit_vector) VC Verus/AIR streams to Z3** — Verus's own `cpu_id!`/`mask@` naming,
+  by(bit_vector) VC Verus/AIR streams to Z3** — Verus's own naming,
   `zero_extend` idioms, and `%%location_label%%` goal. ordeal's **Verus-VC bridge**
   (FEAT-009 / #65, shipped in ordeal **0.12.0**, verified here on **0.14.0** from crates.io)
   slices the QF_BV obligation Verus marked for bitvector reasoning, solves it, and
@@ -118,28 +78,24 @@ There are **two** grades of evidence here, and the distinction is the whole poin
 
 ### Upgraded to obligation-proof (real VC)
 
-ordeal 0.14.0 ships gale's real Verus VCs as test fixtures
-(`tests/fixtures/verus_gale_{cpu_mask,mpu_pow2}_raw.smt2`); they are carried here verbatim
-(with a provenance header) as `verus_*_realvc.smt2`:
+ordeal 0.14.0 ships gale's real Verus VC for `mpu` as a test fixture
+(`tests/fixtures/verus_gale_mpu_pow2_raw.smt2`); it is carried here verbatim
+(with a provenance header) as `verus_mpu_pow2_realvc.smt2`:
 
 | leaf | gale source | `ordeal verus` verdict | checked LRAT |
 |------|-------------|------------------------|--------------|
-| `cpu_mask` `1u32<<cpu_id` power-of-two | `src/cpu_mask.rs:171` | `unsat  src/cpu_mask.rs:171:9: 171:15 (#0)` | **28 250 bytes** |
 | `mpu` `is_power_of_two` biconditional | `src/mpu.rs:98` | `unsat  src/mpu.rs:98:9: 98:15 (#0)` | **63 664 bytes** |
 
-Both are `1 discharged, 0 failed, 0 skipped` and the cert re-checks before `unsat` is
-returned (`cert.recheck()` in the bridge). Note the real-VC LRAT (28 250 B) is *larger*
-than the hand-transcription's (28 210 B) — the extra bytes are Verus's let-bindings and
-extend idioms that the transcription elided; the same obligation, but literally the query
-Verus posed.
+It is `1 discharged, 0 failed, 0 skipped`, and the cert re-checks before `unsat` is
+returned (`cert.recheck()` in the bridge).
 
 ### Still transcription-only (await the slicer / a Verus run)
 
-`spinlock_validate` (SV4/SV5) and `fault_decode` (CFSR partition) remain
-**transcription-proof**: their real Verus logs are not shipped as ordeal fixtures, and a
-local Verus is not on PATH in this environment to regenerate them. Upgrading them needs
-either those logs published as fixtures or `verus --log-all` run on gale's tree and fed to
-`ordeal verus`. Until then their `safety_case.yaml` evidence is **not** flipped (below).
+`fault_decode` (CFSR partition) remains **transcription-proof**: its real Verus log is
+not shipped as an ordeal fixture, and a local Verus is not on PATH in this environment to
+regenerate it. Upgrading it needs
+either that log published as a fixture or `verus --log-all` run on gale's tree and fed to
+`ordeal verus`. Until then its `safety_case.yaml` evidence is **not** flipped (below).
 
 ## Reproduce
 
@@ -156,6 +112,6 @@ either those logs published as fixtures or `verus --log-all` run on gale's tree 
   itself now ships in ordeal 0.12.0+/verified on 0.14.0), plus gale publishing / running the
   Verus logs for the remaining leaves.
 - Evidence binding (done this commit): rivet `VER-BV-ORDEAL-001`; and in
-  `artifacts/safety_case.yaml` the **cpu_mask + mpu** BV leaves are flipped from
-  "unchecked Z3" to "ordeal LRAT cert (re-checkable, obligation-proof)". spinlock_validate
-  and fault_decode stay on their prior evidence until their real VCs are available.
+  `artifacts/safety_case.yaml` the **mpu** BV leaf is flipped from
+  "unchecked Z3" to "ordeal LRAT cert (re-checkable, obligation-proof)". fault_decode
+  stays on its prior evidence until its real VC is available.

@@ -45,7 +45,6 @@ pub const COLUMNS: [(&str, &str, &str); 7] = [
 pub const AREAS: &[(&str, &str, bool)] = &[
     ("os/gust/src/bin", "os/gust/src/bin/", true),
     ("plain/src", "plain/src/", false),
-    ("ffi", "ffi/", false),
     ("drivers", "drivers/", false),
     ("os", "os/", false),
     ("ports", "ports/", false),
@@ -672,7 +671,7 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
     ck("PLANTED include: an outside file that includes through CARGO_MANIFEST_DIR is refused (its package is not the compiled one)",
         esc(pkg, concat!("include", "!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/src/b.rs\"));")).iter().any(|e| e.contains("through CARGO_MANIFEST_DIR")));
     let man = |path: &str, toml: &str, bench: &str| {
-        escapes(&BTreeMap::from([(path, toml), ("drivers/a/src/lib.rs", ""), ("benches/t.rs", bench), ("benches/Cargo.toml", "[lib]\npath = \"gone.rs\""), ("ffi/Cargo.toml", ""), ("benches/u.rs", "")])).len()
+        escapes(&BTreeMap::from([(path, toml), ("drivers/a/src/lib.rs", ""), ("benches/t.rs", bench), ("benches/Cargo.toml", "[lib]\npath = \"gone.rs\""), ("ports/a/Cargo.toml", ""), ("benches/u.rs", "")])).len()
     };
     for (what, toml) in [
         ("[lib] path", "[lib]\npath = \"../../benches/t.rs\""),
@@ -699,7 +698,7 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
     ck("PLANTED manifest: an escaped quote in a value does not hide the line after it",
         man("drivers/a/Cargo.toml", "[package]\ndescription = \"a \\\" b # c\"\n[lib]\npath = \"../../benches/t.rs\"", dirty) == 1);
     ck("manifest: dependencies on the root package and on a counted area, `build = false`, a bench target and a comment pass",
-        man("drivers/a/Cargo.toml", "# path = \"../../benches\"\n[package]\nbuild = false\n[dependencies]\ng = { path = \"../..\" }\nh = { path = \"../../ffi\" }\n[[bench]]\npath = \"../../benches/t.rs\"", dirty) == 0);
+        man("drivers/a/Cargo.toml", "# path = \"../../benches\"\n[package]\nbuild = false\n[dependencies]\ng = { path = \"../..\" }\nh = { path = \"../../ports/a\" }\n[[bench]]\npath = \"../../benches/t.rs\"", dirty) == 0);
     ck("PLANTED manifest: a `[` line inside an array is no section header",
         man("drivers/a/Cargo.toml", "[lib]\nx = [\n[\"bench\"]\n]\npath = \"../../benches/t.rs\"", dirty) == 1);
     ck("PLANTED manifest: a key named \"[\" opens no section",
@@ -707,7 +706,7 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
     ck("PLANTED manifest: [lib] of another package that includes through CARGO_MANIFEST_DIR is refused",
         man("drivers/a/Cargo.toml", "[lib]\npath = \"../../benches/t.rs\"", concat!("include", "!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/u.rs\"));")) == 1);
     ck("PLANTED a symlink and a submodule are found wherever they are, a file is not",
-        links("100644 a 0\tffi/src/lib.rs\0120000 a 0\tdrivers/b\0160000 a 0\tos\0120000 a 0\tdocs/x\0") == ["drivers/b", "os", "docs/x"]);
+        links("100644 a 0\tports/a/src/lib.rs\0120000 a 0\tdrivers/b\0160000 a 0\tos\0120000 a 0\tdocs/x\0") == ["drivers/b", "os", "docs/x"]);
     ck("PLANTED manifest: the root package is checked too", man("Cargo.toml", "[lib]\npath = \"benches/t.rs\"", dirty) == 1);
     ck("include: a file in a counted area passes, it has its own rows", esc(concat!("include", "!(\"b.rs\");"), clean).is_empty());
     for (what, inc) in [
@@ -732,13 +731,13 @@ pub(crate) fn self_check() -> Vec<(String, bool)> {
         includes(concat!("// include", "!(\"x.rs\")\nconst S: &str = \"include", "!(\";\nconst T: &str = include_str", "!(\"x\");\nfn f() { let path = \"x\"; let a = [path = \"y\"]; }")).is_empty());
 
     let a = |name: &str, images: bool, files: usize, block: usize| Area { name: name.into(), images, files, n: [block, 0, 0, 0, 0, 0, 1] };
-    let two = [a("os/gust/src/bin", true, 3, 40), a("ffi", false, 2, 7)];
+    let two = [a("os/gust/src/bin", true, 3, 40), a("ports", false, 2, 7)];
     ck("totals: the images are not in the library subtotal", {
         let (l, i, t) = totals(&two);
         (l.n[0], l.files, i.n[0], i.files, t.n[0], t.files) == (7, 2, 40, 3, 47, 5)
     });
     ck("PLANTED an area with no file is refused, and so is no area", {
-        check_areas(&two).is_ok() && check_areas(&[a("ffi", false, 0, 0)]).is_err() && check_areas(&[]).is_err()
+        check_areas(&two).is_ok() && check_areas(&[a("ports", false, 0, 0)]).is_err() && check_areas(&[]).is_err()
     });
     ck("the JSON member parses and keeps the split", {
         let j = crate::gates::target_reference::parse_json(&render_json(&two));

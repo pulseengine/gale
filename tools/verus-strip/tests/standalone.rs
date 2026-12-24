@@ -9,9 +9,10 @@
 use std::fs;
 use std::path::Path;
 
-/// The 9 modules that need standalone files for rocq_of_rust proofs.
-const STANDALONE_MODULES: &[&str] = &[
-    "sem", "mutex", "condvar", "msgq", "stack", "pipe", "timer", "event", "mem_slab",
+/// The 9 modules that have a standalone file for rocq_of_rust proofs.
+/// `standalone_modules_are_the_files_in_plain` holds this list to plain/*.rs.
+const STANDALONE_MODULES: [&str; 9] = [
+    "device_init", "event", "fault_decode", "mpu", "msgq", "mutex", "pipe", "sem", "systick",
 ];
 
 fn find_gale_root() -> &'static Path {
@@ -26,6 +27,20 @@ fn find_gale_root() -> &'static Path {
         }
     }
     panic!("Cannot find gale root (need src/ and plain/ directories)");
+}
+
+/// A module that is added or removed has to change the list above, so the tests
+/// below can neither name a missing file nor quietly check fewer files.
+#[test]
+fn standalone_modules_are_the_files_in_plain() {
+    let mut on_disk: Vec<String> = fs::read_dir(find_gale_root().join("plain"))
+        .expect("Cannot read plain/")
+        .map(|e| e.expect("Cannot read an entry of plain/").path())
+        .filter(|p| p.extension().is_some_and(|x| x == "rs"))
+        .map(|p| p.file_stem().unwrap().to_string_lossy().into_owned())
+        .collect();
+    on_disk.sort();
+    assert_eq!(on_disk, STANDALONE_MODULES, "plain/*.rs and STANDALONE_MODULES differ");
 }
 
 #[test]
@@ -78,14 +93,14 @@ fn standalone_files_parse_as_valid_rust() {
 fn standalone_stubs_contain_required_types() {
     let root = find_gale_root();
 
-    // Test that modules using Thread/WaitQueue get proper stubs
-    for name in &["sem", "mutex", "condvar"] {
+    // Test that modules using WaitQueue (sem and mutex also Thread) get proper stubs
+    for name in &["sem", "mutex", "msgq", "pipe"] {
         let src_path = root.join(format!("src/{name}.rs"));
         let src_content = fs::read_to_string(&src_path).unwrap();
         let stripped = verus_strip::strip_file(&src_content);
         let standalone = verus_strip::make_standalone(&stripped.output);
 
-        // These modules reference Thread, WaitQueue, ThreadId, ThreadState
+        // The stubs for Thread, WaitQueue, ThreadId, ThreadState
         assert!(
             standalone.contains("pub struct Thread"),
             "{name}.rs: missing Thread struct in standalone output"

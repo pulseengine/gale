@@ -604,7 +604,7 @@ fn my_assume_specification_helper() {}
     inv.rust_files = 2;
     inv.rocq_files = 1;
     let area = |name: &str, images, files, block| Area { name: name.into(), images, files, n: [block, 2, 0, 0, 0, 0, 0] };
-    inv.unsafe_areas = vec![area("os/gust/src/bin", true, 3, 40), area("ffi", false, 2, 7)];
+    inv.unsafe_areas = vec![area("os/gust/src/bin", true, 3, 40), area("ports", false, 2, 7)];
     let block = render_doc_block(&inv);
     let good = format!("# Doc\n\nprose\n\n{block}\n\nmore prose\n");
     ck("a doc carrying the rendered block passes", check_doc(&good, &inv).is_ok());
@@ -616,7 +616,7 @@ fn my_assume_specification_helper() {}
     let row = good.replace("| `src/b.rs` | 5 | 0 |", "| `src/b.rs` | 4 | 0 |");
     ck("a hand-edited row fails", row != good && check_doc(&row, &inv).is_err());
 
-    let urow = good.replace("| `ffi` | 2 | 7 |", "| `ffi` | 2 | 6 |");
+    let urow = good.replace("| `ports` | 2 | 7 |", "| `ports` | 2 | 6 |");
     ck("a hand-edited unsafe figure fails", urow != good && check_doc(&urow, &inv).is_err());
     let mut more = Inventory { rust_files: 2, rocq_files: 1, ..Default::default() };
     more.external_body = inv.external_body.clone();

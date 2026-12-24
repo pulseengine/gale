@@ -1,5 +1,7 @@
 # Evidence-on-wasm for switch-thin — the first MC/DC + object-disposition run
 
+> The words "full" and "proved" in these results come from witness, which can give them wrongly (see the warning on its release pages). Treat them as unchecked.
+
 **Date:** 2026-08-11 · **T2 / REQ-OS-OBJVERIFY-001, the evidence-on-wasm leg** ·
 witness 0.39.0, meld 0.41.3, loom 1.2.0, synth 0.52.0
 

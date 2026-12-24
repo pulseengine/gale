@@ -1,5 +1,7 @@
 # Committed evidence
 
+> The words "full" and "proved" in these results come from witness, which can give them wrongly (see the warning on its release pages). Treat them as unchecked.
+
 Rendered reports **and the raw manifests they came from**. The raw
 `*.witness.json` is here deliberately: it carries `branch_inline_chains`, which
 the rendered rollup discards, and witness needs real chains (not synthetic

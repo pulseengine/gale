@@ -39,7 +39,7 @@ links:
 
 | mode | what it is | proven by |
 |------|-----------|-----------|
-| **Drop-in** | gale replaces an existing OS's C kernel primitives in place (`zephyr/*.c`) | 36 QEMU kernel-test suites + wasm-dist modules (sem/mutex/msgq) |
+| **Drop-in** (ended 2026-12-24 with Zephyr support) | gale replaces an existing OS's C kernel primitives in place | last in v0.10.0 |
 | **Build-your-own** | compose gale primitives + kiln-async + async HAL + wasm bodies into a bespoke OS — no Zephyr | `gust` boots on bare Cortex-M3 (`gale#65`) |
 
 The payoff jess wants (Pixhawk 6X-RT): in build-your-own mode **the C disappears** — no Zephyr,

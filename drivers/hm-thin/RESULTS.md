@@ -1,5 +1,7 @@
 # hm-thin — the isolation core, dissolved. And an honest coverage report
 
+> The words "full" and "proved" in these results come from witness, which can give them wrongly (see the warning on its release pages). Treat them as unchecked.
+
 **Date:** 2026-08-07 · **T2 / REQ-OS-OBJVERIFY-001 stage 2** · meld 0.41.3, loom 1.2.0,
 synth 0.52.0 built with `--features verify`
 

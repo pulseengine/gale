@@ -51,6 +51,11 @@ artifacts:
     title: Formally verified kernel primitives for ASIL-D
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): gale no longer replaces Zephyr's
+      primitives, because Zephyr support ended. What stays is the second half:
+      the primitives gust uses, written in Rust, with their properties checked
+      by Verus and Rocq.
+
       Replace Zephyr kernel synchronization primitives (sem.c, mutex.c, etc.)
       with formally verified Rust implementations that preserve identical
       functional behavior while proving safety properties to ASIL-D level
@@ -70,6 +75,10 @@ artifacts:
     status: approved
     release: v0.1.0
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       A counting semaphore that matches the Zephyr k_sem API semantics:
       initialization with count and limit, give (signal), take (wait),
       and reset.  Must maintain priority-ordered wait queue for blocked
@@ -338,6 +347,10 @@ artifacts:
     title: Reentrant mutex with ownership tracking
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       A reentrant mutex that matches the Zephyr k_mutex API semantics:
       initialization, lock (reentrant), unlock with ownership checks,
       and priority-ordered wait queue for blocked threads.  Must maintain
@@ -578,8 +591,11 @@ artifacts:
   - id: SYSREQ-CV-001
     type: system-req
     title: Condition variable with signal/broadcast/wait
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A condition variable that matches the Zephyr k_condvar API semantics:
       initialization, signal (wake one), broadcast (wake all), and wait
       (block on condition).  Must maintain priority-ordered wait queue
@@ -602,8 +618,11 @@ artifacts:
   - id: SWREQ-CV-C01
     type: sw-req
     title: "C1: after init, wait queue is empty"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       After initialization, the condition variable's wait queue has
       zero entries and the invariant holds.
       Maps to condvar.c:21-30.
@@ -620,8 +639,11 @@ artifacts:
   - id: SWREQ-CV-C02
     type: sw-req
     title: "C2: signal wakes at most one waiter (highest priority)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When signal is called and the wait queue is non-empty, exactly
       one thread (the highest-priority waiter) is woken and the wait
       queue length decreases by 1.
@@ -641,8 +663,11 @@ artifacts:
   - id: SWREQ-CV-C03
     type: sw-req
     title: "C3: signal on empty condvar is a no-op"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When signal is called and the wait queue is empty, the condvar
       state is unchanged.
       Maps to condvar.c:44-61.
@@ -659,8 +684,11 @@ artifacts:
   - id: SWREQ-CV-C04
     type: sw-req
     title: "C4: broadcast wakes all waiters, returns woken count"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Broadcast clears the wait queue entirely and returns the number
       of threads woken, equal to the previous queue length.
       Maps to condvar.c:73-96.
@@ -679,8 +707,11 @@ artifacts:
   - id: SWREQ-CV-C05
     type: sw-req
     title: "C5: broadcast on empty condvar returns 0"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When broadcast is called on an empty wait queue, zero threads
       are woken and the condvar state is unchanged.
       Maps to condvar.c:73-96.
@@ -697,8 +728,11 @@ artifacts:
   - id: SWREQ-CV-C06
     type: sw-req
     title: "C6: wait adds thread to wait queue (blocking path)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When wait_blocking is called, the thread is blocked and inserted
       into the wait queue in priority order.  Queue length increases by 1.
       Maps to condvar.c:99-121.
@@ -717,8 +751,11 @@ artifacts:
   - id: SWREQ-CV-C07
     type: sw-req
     title: "C7: signal/broadcast preserve wait queue ordering"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       After signal or broadcast, the condvar invariant (wait queue
       sorted by priority) is maintained.
       Maps to condvar.c:44-96.
@@ -736,8 +773,11 @@ artifacts:
   - id: SWREQ-CV-C08
     type: sw-req
     title: "C8: no arithmetic overflow in broadcast woken count"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The broadcast woken count cannot overflow because it is bounded
       by MAX_WAITERS (64), which fits in u32.
     tags: [condvar, safety, overflow, asil-d]
@@ -757,6 +797,10 @@ artifacts:
     title: Message queue with ring buffer semantics
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       A message queue that matches the Zephyr k_msgq API semantics:
       initialization, put (enqueue), put_front (priority enqueue),
       get (dequeue), peek, and purge.  Must maintain ring buffer index
@@ -1032,8 +1076,11 @@ artifacts:
   - id: SYSREQ-SK-001
     type: system-req
     title: LIFO stack with push/pop semantics
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A LIFO stack that matches the Zephyr k_stack API semantics:
       initialization with capacity, push (increment), and pop (decrement).
       Must maintain count/capacity bounds and never exhibit undefined
@@ -1056,8 +1103,11 @@ artifacts:
   - id: SWREQ-SK-SK01
     type: sw-req
     title: "SK1: 0 <= count <= capacity (bounds invariant)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The stack count is always between 0 and capacity inclusive.
       This is the fundamental invariant maintained across all operations.
       Maps to stack.c:27-190.
@@ -1076,8 +1126,11 @@ artifacts:
   - id: SWREQ-SK-SK02
     type: sw-req
     title: "SK2: capacity > 0 (always after init)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The stack capacity is always strictly positive.
       Enforced by init rejecting capacity == 0 with -EINVAL.
       Maps to stack.c:27-42.
@@ -1096,8 +1149,11 @@ artifacts:
   - id: SWREQ-SK-SK03
     type: sw-req
     title: "SK3: push when not full increments count by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When push is called and count < capacity, count increments by 1
       and returns OK.
       Maps to stack.c:101-136.
@@ -1116,8 +1172,11 @@ artifacts:
   - id: SWREQ-SK-SK04
     type: sw-req
     title: "SK4: push when full returns ENOMEM, state unchanged"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When push is called and count >= capacity, returns ENOMEM
       without modifying the stack state.
       Maps to stack.c:101-136.
@@ -1136,8 +1195,11 @@ artifacts:
   - id: SWREQ-SK-SK05
     type: sw-req
     title: "SK5: pop when not empty decrements count by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When pop is called and count > 0, count decrements by 1
       and returns OK.
       Maps to stack.c:148-190.
@@ -1156,8 +1218,11 @@ artifacts:
   - id: SWREQ-SK-SK06
     type: sw-req
     title: "SK6: pop when empty returns EBUSY, state unchanged"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When pop is called and count == 0, returns EBUSY
       without modifying the stack state.
       Maps to stack.c:148-190.
@@ -1176,8 +1241,11 @@ artifacts:
   - id: SWREQ-SK-SK07
     type: sw-req
     title: "SK7: num_free + num_used == capacity (conservation)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The sum of free and used slots always equals the capacity.
       Maps to stack.c:27-190.
     tags: [stack, conservation, asil-d]
@@ -1193,8 +1261,11 @@ artifacts:
   - id: SWREQ-SK-SK08
     type: sw-req
     title: "SK8: no arithmetic overflow in any operation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on count or capacity causes integer
       overflow.  All arithmetic is guarded by bounds checks.
     tags: [stack, safety, overflow, asil-d]
@@ -1210,8 +1281,11 @@ artifacts:
   - id: SWREQ-SK-SK09
     type: sw-req
     title: "SK9: push-pop roundtrip preserves state"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A push followed by a pop returns count to its original value.
     tags: [stack, roundtrip, asil-d]
     fields:
@@ -1230,6 +1304,10 @@ artifacts:
     title: Byte stream pipe with read/write/reset/close
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       A byte stream pipe that matches the Zephyr k_pipe API semantics:
       initialization, write_check (validate and commit bytes),
       read_check (validate and consume bytes), reset, and close.
@@ -1445,8 +1523,11 @@ artifacts:
   - id: SYSREQ-TM-001
     type: system-req
     title: Timer status counter with init/start/stop/expire/status_get
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A timer status counter that matches the Zephyr k_timer API semantics:
       initialization, start (reset status), stop (reset status and clear
       running), expire (increment status), and status_get (atomic read and
@@ -1470,8 +1551,11 @@ artifacts:
   - id: SWREQ-TM-TM01
     type: sw-req
     title: "TM1: status >= 0 (non-negative)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The timer status counter is always non-negative. This is the
       fundamental invariant maintained across all operations.
     tags: [timer, invariant, asil-d]
@@ -1489,8 +1573,11 @@ artifacts:
   - id: SWREQ-TM-TM02
     type: sw-req
     title: "TM2: status_get atomically reads and resets"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When status_get is called, the current status value is returned
       and the status counter is reset to zero in a single logical step.
     tags: [timer, status-get, asil-d]
@@ -1508,8 +1595,11 @@ artifacts:
   - id: SWREQ-TM-TM03
     type: sw-req
     title: "TM3: start resets status"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When start is called, the status counter is reset to zero
       regardless of its previous value.
     tags: [timer, start, asil-d]
@@ -1527,8 +1617,11 @@ artifacts:
   - id: SWREQ-TM-TM04
     type: sw-req
     title: "TM4: stop resets status and clears running"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When stop is called, the status counter is reset to zero and the
       running flag is cleared.
     tags: [timer, stop, asil-d]
@@ -1546,8 +1639,11 @@ artifacts:
   - id: SWREQ-TM-TM05
     type: sw-req
     title: "TM5: expire increments status by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When expire is called, the status counter is incremented by exactly 1.
     tags: [timer, expire, asil-d]
     fields:
@@ -1564,8 +1660,11 @@ artifacts:
   - id: SWREQ-TM-TM06
     type: sw-req
     title: "TM6: period==0 means one-shot"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When the timer period is zero, the timer operates in one-shot mode
       and does not auto-restart after expiration.
     tags: [timer, one-shot, asil-d]
@@ -1583,8 +1682,11 @@ artifacts:
   - id: SWREQ-TM-TM07
     type: sw-req
     title: "TM7: period>0 means periodic"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When the timer period is greater than zero, the timer operates in
       periodic mode and auto-restarts after each expiration.
     tags: [timer, periodic, asil-d]
@@ -1602,8 +1704,11 @@ artifacts:
   - id: SWREQ-TM-TM08
     type: sw-req
     title: "TM8: no overflow on expire"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on the status counter causes integer overflow.
       Expire uses checked or saturating arithmetic.
     tags: [timer, safety, overflow, asil-d]
@@ -1623,6 +1728,10 @@ artifacts:
     title: Event bitmask with post/set/clear/wait_any/wait_all
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       An event object that matches the Zephyr k_event API semantics:
       post (OR bits), set (replace), clear (AND complement), set_masked
       (selective update), wait_any (any bit match), and wait_all (all bits
@@ -1799,8 +1908,11 @@ artifacts:
   - id: SYSREQ-MS-001
     type: system-req
     title: Memory slab block counter with alloc/free
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A memory slab allocator that matches the Zephyr k_mem_slab API
       semantics: initialization with num_blocks and block_size, alloc
       (increment used), and free (decrement used).  Must maintain
@@ -1824,8 +1936,11 @@ artifacts:
   - id: SWREQ-MS-MS01
     type: sw-req
     title: "MS1: 0 <= num_used <= num_blocks (bounds invariant)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The used block count is always between 0 and num_blocks inclusive.
       This is the fundamental invariant maintained across all operations.
     tags: [mem-slab, invariant, asil-d]
@@ -1845,8 +1960,11 @@ artifacts:
   - id: SWREQ-MS-MS02
     type: sw-req
     title: "MS2: num_blocks > 0 (always after init)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The total number of blocks is always strictly positive.
       Enforced by init rejecting num_blocks == 0 with -EINVAL.
     tags: [mem-slab, invariant, asil-d]
@@ -1864,8 +1982,11 @@ artifacts:
   - id: SWREQ-MS-MS03
     type: sw-req
     title: "MS3: block_size > 0 (always after init)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The block size is always strictly positive.
       Enforced by init rejecting block_size == 0 with -EINVAL.
     tags: [mem-slab, invariant, asil-d]
@@ -1883,8 +2004,11 @@ artifacts:
   - id: SWREQ-MS-MS04
     type: sw-req
     title: "MS4: alloc increments num_used by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When alloc is called and num_used < num_blocks, num_used increments
       by 1 and returns OK.
     tags: [mem-slab, alloc, asil-d]
@@ -1902,8 +2026,11 @@ artifacts:
   - id: SWREQ-MS-MS05
     type: sw-req
     title: "MS5: alloc full returns ENOMEM"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When alloc is called and num_used >= num_blocks, returns ENOMEM
       without modifying the slab state.
     tags: [mem-slab, alloc, error, asil-d]
@@ -1923,8 +2050,11 @@ artifacts:
   - id: SWREQ-MS-MS06
     type: sw-req
     title: "MS6: free decrements num_used by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When free is called and num_used > 0, num_used decrements by 1
       and returns OK.
     tags: [mem-slab, free, asil-d]
@@ -1940,8 +2070,11 @@ artifacts:
   - id: SWREQ-MS-MS07
     type: sw-req
     title: "MS7: conservation (num_used + num_free == num_blocks)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The sum of used and free blocks always equals the total number
       of blocks.
     tags: [mem-slab, conservation, asil-d]
@@ -1957,8 +2090,11 @@ artifacts:
   - id: SWREQ-MS-MS08
     type: sw-req
     title: "MS8: no overflow on alloc/free"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on num_used or num_blocks causes integer
       overflow. All arithmetic is guarded by bounds checks.
     tags: [mem-slab, safety, overflow, asil-d]
@@ -1976,8 +2112,11 @@ artifacts:
   - id: SYSREQ-FI-001
     type: system-req
     title: FIFO queue with put/get semantics
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A FIFO queue that matches the Zephyr k_fifo API semantics:
       initialization, put (enqueue at tail), and get (dequeue from head).
       Built on top of k_queue. Must maintain item count bounds and never
@@ -2000,8 +2139,11 @@ artifacts:
   - id: SWREQ-FI-FI01
     type: sw-req
     title: "FI1: 0 <= count (non-negative count)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The FIFO item count is always non-negative.
       This is the fundamental invariant maintained across all operations.
     tags: [fifo, invariant, asil-d]
@@ -2019,8 +2161,11 @@ artifacts:
   - id: SWREQ-FI-FI02
     type: sw-req
     title: "FI2: put increments count by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When put is called, the item count increments by 1.
       Maps to queue.c:197-213.
     tags: [fifo, put, asil-d]
@@ -2038,8 +2183,11 @@ artifacts:
   - id: SWREQ-FI-FI03
     type: sw-req
     title: "FI3: get when not empty decrements count by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When get is called and count > 0, count decrements by 1
       and returns OK.
       Maps to queue.c:335-370.
@@ -2058,8 +2206,11 @@ artifacts:
   - id: SWREQ-FI-FI04
     type: sw-req
     title: "FI4: get when empty returns ENOENT, state unchanged"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When get is called and count == 0, returns ENOENT
       without modifying the queue state.
       Maps to queue.c:335-370.
@@ -2078,8 +2229,11 @@ artifacts:
   - id: SWREQ-FI-FI05
     type: sw-req
     title: "FI5: put-get roundtrip preserves state"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A put followed by a get returns count to its original value.
     tags: [fifo, roundtrip, asil-d]
     fields:
@@ -2094,8 +2248,11 @@ artifacts:
   - id: SWREQ-FI-FI06
     type: sw-req
     title: "FI6: no arithmetic overflow in any operation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on the item count causes integer overflow.
       All arithmetic is guarded by bounds checks.
     tags: [fifo, safety, overflow, asil-d]
@@ -2113,8 +2270,11 @@ artifacts:
   - id: SYSREQ-LI-001
     type: system-req
     title: LIFO queue with put/get semantics
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A LIFO queue that matches the Zephyr k_lifo API semantics:
       initialization, put (push to head), and get (pop from head).
       Built on top of k_queue. Must maintain item count bounds and never
@@ -2137,8 +2297,11 @@ artifacts:
   - id: SWREQ-LI-LI01
     type: sw-req
     title: "LI1: 0 <= count (non-negative count)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The LIFO item count is always non-negative.
       This is the fundamental invariant maintained across all operations.
     tags: [lifo, invariant, asil-d]
@@ -2156,8 +2319,11 @@ artifacts:
   - id: SWREQ-LI-LI02
     type: sw-req
     title: "LI2: put increments count by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When put is called, the item count increments by 1.
       Maps to queue.c:206-213.
     tags: [lifo, put, asil-d]
@@ -2175,8 +2341,11 @@ artifacts:
   - id: SWREQ-LI-LI03
     type: sw-req
     title: "LI3: get when not empty decrements count by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When get is called and count > 0, count decrements by 1
       and returns OK.
       Maps to queue.c:335-370.
@@ -2195,8 +2364,11 @@ artifacts:
   - id: SWREQ-LI-LI04
     type: sw-req
     title: "LI4: get when empty returns ENOENT, state unchanged"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When get is called and count == 0, returns ENOENT
       without modifying the queue state.
       Maps to queue.c:335-370.
@@ -2215,8 +2387,11 @@ artifacts:
   - id: SWREQ-LI-LI05
     type: sw-req
     title: "LI5: put-get roundtrip preserves state"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A put followed by a get returns count to its original value.
     tags: [lifo, roundtrip, asil-d]
     fields:
@@ -2231,8 +2406,11 @@ artifacts:
   - id: SWREQ-LI-LI06
     type: sw-req
     title: "LI6: no arithmetic overflow in any operation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on the item count causes integer overflow.
       All arithmetic is guarded by bounds checks.
     tags: [lifo, safety, overflow, asil-d]
@@ -2250,8 +2428,11 @@ artifacts:
   - id: SYSREQ-QU-001
     type: system-req
     title: Generic queue with append/prepend/get semantics
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A generic queue that matches the Zephyr k_queue API semantics:
       initialization, append (enqueue at tail), prepend (enqueue at head),
       and get (dequeue from head). Must maintain item count bounds and
@@ -2274,8 +2455,11 @@ artifacts:
   - id: SWREQ-QU-QU01
     type: sw-req
     title: "QU1: 0 <= count (non-negative count)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The queue item count is always non-negative.
       This is the fundamental invariant maintained across all operations.
     tags: [queue, invariant, asil-d]
@@ -2293,8 +2477,11 @@ artifacts:
   - id: SWREQ-QU-QU02
     type: sw-req
     title: "QU2: append increments count by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When append is called, the item count increments by 1.
       Maps to queue.c:197-213.
     tags: [queue, append, asil-d]
@@ -2312,8 +2499,11 @@ artifacts:
   - id: SWREQ-QU-QU03
     type: sw-req
     title: "QU3: prepend increments count by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When prepend is called, the item count increments by 1.
       Maps to queue.c:206-213.
     tags: [queue, prepend, asil-d]
@@ -2331,8 +2521,11 @@ artifacts:
   - id: SWREQ-QU-QU04
     type: sw-req
     title: "QU4: get when not empty decrements count by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When get is called and count > 0, count decrements by 1
       and returns OK.
       Maps to queue.c:335-370.
@@ -2351,8 +2544,11 @@ artifacts:
   - id: SWREQ-QU-QU05
     type: sw-req
     title: "QU5: get when empty returns ENOENT, state unchanged"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When get is called and count == 0, returns ENOENT
       without modifying the queue state.
       Maps to queue.c:335-370.
@@ -2371,8 +2567,11 @@ artifacts:
   - id: SWREQ-QU-QU06
     type: sw-req
     title: "QU6: no arithmetic overflow in any operation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on the item count causes integer overflow.
       All arithmetic is guarded by bounds checks.
     tags: [queue, safety, overflow, asil-d]
@@ -2390,8 +2589,11 @@ artifacts:
   - id: SYSREQ-MB-001
     type: system-req
     title: Mailbox with put/get and message matching
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A mailbox that matches the Zephyr k_mbox API semantics:
       initialization, put (send message), get (receive message), with
       sender/receiver thread matching and data exchange.  Must validate
@@ -2415,8 +2617,11 @@ artifacts:
   - id: SWREQ-MB-MB01
     type: sw-req
     title: "MB1: tx_target_thread valid or K_ANY"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The transmit message target thread must be either a valid thread
       identifier or K_ANY (wildcard). Invalid targets are rejected.
     tags: [mbox, validation, asil-d]
@@ -2434,8 +2639,11 @@ artifacts:
   - id: SWREQ-MB-MB02
     type: sw-req
     title: "MB2: rx_source_thread valid or K_ANY"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The receive message source thread must be either a valid thread
       identifier or K_ANY (wildcard). Invalid sources are rejected.
     tags: [mbox, validation, asil-d]
@@ -2453,8 +2661,11 @@ artifacts:
   - id: SWREQ-MB-MB03
     type: sw-req
     title: "MB3: message match requires compatible thread IDs"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A transmit message matches a receive message only if the tx target
       is K_ANY or equals the receiver thread, AND the rx source is K_ANY
       or equals the sender thread.
@@ -2474,8 +2685,11 @@ artifacts:
   - id: SWREQ-MB-MB04
     type: sw-req
     title: "MB4: data exchange respects min(tx_size, rx_size)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The actual data exchanged is the minimum of the transmit and receive
       buffer sizes. Neither buffer is overflowed.
       Maps to mailbox.c:155-207.
@@ -2494,8 +2708,11 @@ artifacts:
   - id: SWREQ-MB-MB05
     type: sw-req
     title: "MB5: no unmatched message leaves stale state"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When no match is found, both sender and receiver state remain
       unchanged. No partial state modifications occur.
     tags: [mbox, safety, asil-d]
@@ -2511,8 +2728,11 @@ artifacts:
   - id: SWREQ-MB-MB06
     type: sw-req
     title: "MB6: no arithmetic overflow in any operation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on message sizes or internal counters causes
       integer overflow. All arithmetic is guarded by bounds checks.
     tags: [mbox, safety, overflow, asil-d]
@@ -2530,8 +2750,11 @@ artifacts:
   - id: SYSREQ-FX-001
     type: system-req
     title: Fast userspace mutex with wait/wake
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A futex that matches the Zephyr k_futex API semantics:
       wait (block only when val == expected) and wake (resume waiters).
       Must maintain wait queue integrity and never exhibit undefined
@@ -2554,8 +2777,11 @@ artifacts:
   - id: SWREQ-FX-FX01
     type: sw-req
     title: "FX1: wait blocks only when val == expected"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When wait is called and the atomic value equals expected, the
       calling thread is added to the wait queue and blocks.
       Maps to futex.c:69-94.
@@ -2574,8 +2800,11 @@ artifacts:
   - id: SWREQ-FX-FX02
     type: sw-req
     title: "FX2: wait with val != expected returns EAGAIN"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When wait is called and the atomic value does not equal expected,
       the call returns -EAGAIN immediately without blocking.
       Maps to futex.c:81-83.
@@ -2592,8 +2821,11 @@ artifacts:
   - id: SWREQ-FX-FX03
     type: sw-req
     title: "FX3: wake returns number of threads woken"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The wake function returns the count of threads actually removed
       from the wait queue and made ready.
       Maps to futex.c:27-57.
@@ -2612,8 +2844,11 @@ artifacts:
   - id: SWREQ-FX-FX04
     type: sw-req
     title: "FX4: wake_all=false wakes at most one thread"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When wake is called with wake_all=false, at most one thread is
       removed from the wait queue.
       Maps to futex.c:41-48.
@@ -2632,8 +2867,11 @@ artifacts:
   - id: SWREQ-FX-FX05
     type: sw-req
     title: "FX5: wake_all=true wakes all waiters"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When wake is called with wake_all=true, all threads are removed
       from the wait queue.
       Maps to futex.c:41-48.
@@ -2652,8 +2890,11 @@ artifacts:
   - id: SWREQ-FX-FX06
     type: sw-req
     title: "FX6: no overflow in woken count"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on the woken counter causes integer
       overflow. All arithmetic is guarded by bounds checks.
     tags: [futex, safety, overflow, asil-d]
@@ -2673,6 +2914,10 @@ artifacts:
     title: Timeout subsystem with tick arithmetic
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       A timeout subsystem that matches the Zephyr _timeout API semantics:
       add, abort, remaining, expires, and announce. Must maintain tick
       arithmetic correctness and never exhibit undefined behavior or
@@ -2848,6 +3093,10 @@ artifacts:
     title: Poll event state machine
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       A poll event subsystem that matches the Zephyr k_poll API semantics:
       event initialization, readiness checking, signal raising, and state
       transitions. Must maintain event state consistency and never exhibit
@@ -3027,8 +3276,11 @@ artifacts:
   - id: SYSREQ-SC-001
     type: system-req
     title: Priority scheduler with run queue and preemption
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A priority-based scheduler that matches the Zephyr scheduler
       semantics: run queue management, priority-ordered selection,
       preemption decisions, thread state machine, suspend/resume, and
@@ -3052,8 +3304,11 @@ artifacts:
   - id: SWREQ-SC-SC01
     type: sw-req
     title: "SC1: runq_add inserts thread into run queue"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Adding a thread to the run queue makes it eligible for selection
       by next_up.
       Maps to sched.c:80-87.
@@ -3070,8 +3325,11 @@ artifacts:
   - id: SWREQ-SC-SC02
     type: sw-req
     title: "SC2: runq_remove removes thread from run queue"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Removing a thread from the run queue makes it ineligible for
       selection by next_up.
       Maps to sched.c:88-95.
@@ -3088,8 +3346,11 @@ artifacts:
   - id: SWREQ-SC-SC03
     type: sw-req
     title: "SC3: runq_best returns highest-priority thread"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The best thread from the run queue is the one with the numerically
       lowest priority value (highest scheduling priority).
       Maps to sched.c:101-108.
@@ -3108,8 +3369,11 @@ artifacts:
   - id: SWREQ-SC-SC04
     type: sw-req
     title: "SC4: next_up selects best runnable thread"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       next_up returns the highest-priority ready thread, considering
       the idle thread as fallback.
       Maps to sched.c:185-282.
@@ -3128,8 +3392,11 @@ artifacts:
   - id: SWREQ-SC-SC05
     type: sw-req
     title: "SC5: should_preempt returns true when thread has higher priority"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Preemption is indicated when the candidate thread has strictly
       higher priority than the current thread, or when preemption is
       explicitly allowed via swap_ok.
@@ -3149,8 +3416,11 @@ artifacts:
   - id: SWREQ-SC-SC06
     type: sw-req
     title: "SC6: ready_thread adds thread to run queue and updates cache"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Making a thread ready adds it to the run queue and triggers
       a cache update to check if preemption is needed.
       Maps to sched.c:348-375.
@@ -3167,8 +3437,11 @@ artifacts:
   - id: SWREQ-SC-SC07
     type: sw-req
     title: "SC7: suspend removes thread from run queue"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Suspending a thread removes it from the run queue and sets its
       state to suspended.
       Maps to sched.c:491-523.
@@ -3185,8 +3458,11 @@ artifacts:
   - id: SWREQ-SC-SC08
     type: sw-req
     title: "SC8: resume adds suspended thread back to run queue"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Resuming a suspended thread adds it back to the run queue and
       triggers rescheduling.
       Maps to sched.c:533-548.
@@ -3203,8 +3479,11 @@ artifacts:
   - id: SWREQ-SC-SC09
     type: sw-req
     title: "SC9: yield moves current thread to end of priority queue"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Yielding moves the current thread to the end of its priority
       level's queue, allowing same-priority threads to run.
       Maps to sched.c:284-292.
@@ -3221,8 +3500,11 @@ artifacts:
   - id: SWREQ-SC-SC10
     type: sw-req
     title: "SC10: thread state machine transitions are valid"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Thread states (READY, RUNNING, SUSPENDED, PENDING, HALTED)
       follow valid transitions. Invalid transitions are rejected.
     tags: [sched, fsm, asil-d]
@@ -3238,8 +3520,11 @@ artifacts:
   - id: SWREQ-SC-SC11
     type: sw-req
     title: "SC11: run queue never contains duplicate threads"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A thread appears in the run queue at most once. Adding an
       already-queued thread is a no-op.
     tags: [sched, invariant, asil-d]
@@ -3255,8 +3540,11 @@ artifacts:
   - id: SWREQ-SC-SC12
     type: sw-req
     title: "SC12: priority ordering preserved across operations"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The run queue maintains priority ordering after any add, remove,
       or yield operation.
     tags: [sched, priority, invariant, asil-d]
@@ -3272,8 +3560,11 @@ artifacts:
   - id: SWREQ-SC-SC13
     type: sw-req
     title: "SC13: idle thread is always selectable"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The idle thread is always present and selectable by next_up as
       a fallback when no other threads are ready.
     tags: [sched, idle, asil-d]
@@ -3289,8 +3580,11 @@ artifacts:
   - id: SWREQ-SC-SC14
     type: sw-req
     title: "SC14: cooperative threads not preempted"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Threads with cooperative priority (negative priority values) are
       not preempted by threads of equal or lower priority.
     tags: [sched, cooperative, asil-d]
@@ -3308,8 +3602,11 @@ artifacts:
   - id: SWREQ-SC-SC15
     type: sw-req
     title: "SC15: meta-IRQ threads preempt cooperative threads"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Meta-IRQ priority threads can preempt even cooperative threads,
       providing a mechanism for ISR-like urgency in thread context.
     tags: [sched, meta-irq, asil-d]
@@ -3325,8 +3622,11 @@ artifacts:
   - id: SWREQ-SC-SC16
     type: sw-req
     title: "SC16: no overflow in priority arithmetic"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on thread priorities, run queue indices,
       or scheduling counters causes integer overflow. All arithmetic
       is guarded by bounds checks.
@@ -3345,8 +3645,11 @@ artifacts:
   - id: SYSREQ-TS-001
     type: system-req
     title: Time-slicing for preemptive round-robin scheduling
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A time-slice subsystem that matches the Zephyr timeslicing
       semantics: per-thread and global slice durations, eligibility
       checking based on priority and thread state, slice expiry
@@ -3371,8 +3674,11 @@ artifacts:
   - id: SWREQ-TS-TS01
     type: sw-req
     title: "TS1: slice_time returns per-thread slice or global default"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When a thread has a non-zero per-thread slice, that value is returned.
       Otherwise the global slice_ticks is returned.
       Maps to timeslicing.c:25-37.
@@ -3389,8 +3695,11 @@ artifacts:
   - id: SWREQ-TS-TS02
     type: sw-req
     title: "TS2: ineligible threads get zero slice size"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Threads that are idle, prevented from running, or cooperative
       with priority higher than slice_max_prio receive a zero slice
       size, disabling time-slicing for them.
@@ -3410,8 +3719,11 @@ artifacts:
   - id: SWREQ-TS-TS03
     type: sw-req
     title: "TS3: reset cancels pending timeout and re-arms if eligible"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       z_reset_time_slice aborts any pending slice timeout, clears the
       expired flag, and re-arms the timeout only if the thread has
       a non-zero slice size.
@@ -3429,8 +3741,11 @@ artifacts:
   - id: SWREQ-TS-TS04
     type: sw-req
     title: "TS4: expired slice triggers move_to_end_of_prio_q"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When z_time_slice detects an expired slice on an eligible thread
       that is not prevented from running, the thread is moved to the
       end of its priority queue for round-robin rotation.
@@ -3450,8 +3765,11 @@ artifacts:
   - id: SWREQ-TS-TS05
     type: sw-req
     title: "TS5: global set updates slice_ticks and slice_max_prio"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       k_sched_time_slice_set updates the global slice duration and
       maximum eligible priority, then resets the current thread's
       slice unless it defines its own per-thread slice.
@@ -3469,8 +3787,11 @@ artifacts:
   - id: SWREQ-TS-TS06
     type: sw-req
     title: "TS6: no overflow in slice tick arithmetic"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on slice tick values, priority comparisons,
       or timeout computations causes integer overflow. All arithmetic
       is guarded by bounds checks.
@@ -3489,8 +3810,11 @@ artifacts:
   - id: SYSREQ-KH-001
     type: system-req
     title: Kernel heap allocator with blocking wait
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A kernel heap allocator that matches the Zephyr k_heap
       semantics: init, alloc/aligned_alloc with blocking wait,
       calloc with overflow-safe size computation, realloc with
@@ -3515,8 +3839,11 @@ artifacts:
   - id: SWREQ-KH-KH01
     type: sw-req
     title: "KH1: init establishes empty heap with wait queue"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       k_heap_init initializes the wait queue, resets the spinlock,
       and delegates to sys_heap_init for the backing memory region.
       Maps to kheap.c:26-33.
@@ -3535,8 +3862,11 @@ artifacts:
   - id: SWREQ-KH-KH02
     type: sw-req
     title: "KH2: alloc blocks until memory available or timeout"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       k_heap_alloc attempts allocation; if it fails and timeout is not
       K_NO_WAIT, the thread pends on the wait queue and retries upon
       wake. Returns NULL on timeout.
@@ -3556,8 +3886,11 @@ artifacts:
   - id: SWREQ-KH-KH03
     type: sw-req
     title: "KH3: aligned_alloc enforces power-of-two alignment"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       k_heap_aligned_alloc requires align to be a power of two (or zero),
       then delegates to the blocking alloc helper with the specified
       alignment.
@@ -3577,8 +3910,11 @@ artifacts:
   - id: SWREQ-KH-KH04
     type: sw-req
     title: "KH4: calloc guards against size_t multiplication overflow"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       k_heap_calloc uses size_mul_overflow to check num * size before
       allocating. Returns NULL if the multiplication would overflow.
       The allocated memory is zeroed.
@@ -3596,8 +3932,11 @@ artifacts:
   - id: SWREQ-KH-KH05
     type: sw-req
     title: "KH5: free unpends all waiters and reschedules"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       k_heap_free frees memory back to the sys_heap, then unpends
       all threads waiting on the heap's wait queue and triggers
       rescheduling if any were woken.
@@ -3615,8 +3954,11 @@ artifacts:
   - id: SWREQ-KH-KH06
     type: sw-req
     title: "KH6: no overflow in heap size arithmetic"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on heap sizes, alignment values, or
       allocation counts causes integer overflow. All arithmetic
       is guarded by bounds checks or overflow-safe intrinsics.
@@ -3635,8 +3977,11 @@ artifacts:
   - id: SYSREQ-TL-001
     type: system-req
     title: Thread lifecycle management (create/start/abort/join)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A thread lifecycle subsystem that matches the Zephyr thread
       semantics: thread creation with stack and entry point, delayed
       start, priority and option configuration, abort with cleanup,
@@ -3661,8 +4006,11 @@ artifacts:
   - id: SWREQ-TL-TH01
     type: sw-req
     title: "TH1: create initializes thread with valid stack, entry, and priority"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       k_thread_create sets up a new thread with the specified stack,
       stack size, entry point, arguments, priority, and options.
       The thread begins in a non-started state if delay is non-zero.
@@ -3682,8 +4030,11 @@ artifacts:
   - id: SWREQ-TL-TH02
     type: sw-req
     title: "TH2: setup_new_thread configures base fields and arch state"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       z_setup_new_thread initializes the thread struct, sets priority,
       configures thread options (essential, user, inherit_perms), sets
       up the stack, and prepares architecture-specific context.
@@ -3703,8 +4054,11 @@ artifacts:
   - id: SWREQ-TL-TH03
     type: sw-req
     title: "TH3: priority_get returns current thread priority"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       k_thread_priority_get returns the thread's current scheduling
       priority from base.prio.
       Maps to thread.c:124-131.
@@ -3721,8 +4075,11 @@ artifacts:
   - id: SWREQ-TL-TH04
     type: sw-req
     title: "TH4: is_preempt_thread correctly classifies thread type"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       k_is_preempt_thread returns non-zero if the current thread is
       preemptible (non-negative priority and not in ISR context).
       Maps to thread.c:111-121.
@@ -3739,8 +4096,11 @@ artifacts:
   - id: SWREQ-TL-TH05
     type: sw-req
     title: "TH5: abort cleanup handles resource release and reuse"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       k_thread_abort_cleanup releases thread resources and marks
       the thread struct for potential reuse. Handles the case where
       cleanup is deferred due to scheduling constraints.
@@ -3760,8 +4120,11 @@ artifacts:
   - id: SWREQ-TL-TH06
     type: sw-req
     title: "TH6: no overflow in thread priority or stack arithmetic"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No arithmetic operation on thread priorities, stack sizes, or
       option flags causes integer overflow. All arithmetic is guarded
       by bounds checks.
@@ -3780,8 +4143,11 @@ artifacts:
   - id: SYSREQ-HP-001
     type: system-req
     title: Sys_heap chunk allocator with alloc/free/split/merge
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A chunk-level heap allocator model that matches the Zephyr sys_heap API
       semantics: initialization, allocation, free, aligned allocation,
       split, merge, coalesce, and realloc.  Must maintain chunk conservation,
@@ -3800,8 +4166,11 @@ artifacts:
   - id: SWREQ-HP-HP01
     type: sw-req
     title: "HP1: allocated_bytes <= capacity (bounds invariant)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The total allocated bytes never exceed heap capacity.
       This is the fundamental invariant maintained across all operations.
     tags: [heap, invariant, asil-d]
@@ -3817,8 +4186,11 @@ artifacts:
   - id: SWREQ-HP-HP02
     type: sw-req
     title: "HP2: free_chunks + used_chunks == total_chunks (conservation)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The sum of free and used chunks always equals the total chunk count.
       This conservation law prevents chunk leaks.
     tags: [heap, conservation, asil-d]
@@ -3834,8 +4206,11 @@ artifacts:
   - id: SWREQ-HP-HP03
     type: sw-req
     title: "HP3: alloc succeeds only when enough free space"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Allocation succeeds only when there is sufficient free capacity
       and at least one free chunk. Full heap rejects allocation.
     tags: [heap, alloc, asil-d]
@@ -3851,8 +4226,11 @@ artifacts:
   - id: SWREQ-HP-HP04
     type: sw-req
     title: "HP4: free returns exactly what was allocated (no partial free)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Freeing a chunk returns exactly the allocated byte count back
       to the free pool.
     tags: [heap, free, asil-d]
@@ -3868,8 +4246,11 @@ artifacts:
   - id: SWREQ-HP-HP05
     type: sw-req
     title: "HP5: no double-free (chunk state tracking)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Free is rejected when all chunks are already free, preventing
       double-free corruption.
     tags: [heap, safety, asil-d]
@@ -3885,8 +4266,11 @@ artifacts:
   - id: SWREQ-HP-HP06
     type: sw-req
     title: "HP6: aligned allocation respects alignment constraints"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Aligned allocation accepts only power-of-2 alignment values
       and computes correct padding without overflow.
     tags: [heap, alignment, asil-d]
@@ -3902,8 +4286,11 @@ artifacts:
   - id: SWREQ-HP-HP07
     type: sw-req
     title: "HP7: no overflow in size calculations"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       All size arithmetic (alloc, aligned_alloc, realloc, bytes_to_chunks)
       is overflow-safe via u64 intermediates or bounds checks.
     tags: [heap, safety, overflow, asil-d]
@@ -3919,8 +4306,11 @@ artifacts:
   - id: SWREQ-HP-HP08
     type: sw-req
     title: "HP8: merge adjacent free chunks maintains invariant"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Split and merge operations preserve chunk conservation and
       allocated bytes. Split-then-merge is identity on chunk count.
     tags: [heap, merge, asil-d]
@@ -3938,8 +4328,11 @@ artifacts:
   - id: SYSREQ-MD-001
     type: system-req
     title: Memory domain partition management with non-overlap invariant
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A memory domain partition manager that matches Zephyr's k_mem_domain
       API semantics: initialization, add_partition, remove_partition.
       Must maintain partition non-overlap invariant, address arithmetic
@@ -3958,8 +4351,11 @@ artifacts:
   - id: SWREQ-MD-MD01
     type: sw-req
     title: "MD1: partitions don't overlap (no address collision)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No two active partitions in a memory domain have overlapping
       address ranges. The non-overlap invariant is maintained by
       check_add_partition validation.
@@ -3976,8 +4372,11 @@ artifacts:
   - id: SWREQ-MD-MD02
     type: sw-req
     title: "MD2: partition alignment constraints satisfied (size > 0)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Only partitions with size > 0 are considered active. Zero-size
       slots are treated as free.
     tags: [mem-domain, alignment, asil-d]
@@ -3993,8 +4392,11 @@ artifacts:
   - id: SWREQ-MD-MD03
     type: sw-req
     title: "MD3: partition size > 0 for all active partitions"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       All active partition slots have strictly positive size.
       Enforced by check_add_partition and is_valid().
     tags: [mem-domain, invariant, asil-d]
@@ -4010,8 +4412,11 @@ artifacts:
   - id: SWREQ-MD-MD04
     type: sw-req
     title: "MD4: num_partitions <= MAX_PARTITIONS"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The number of active partitions never exceeds the maximum
       (CONFIG_MAX_DOMAIN_PARTITIONS = 16).
     tags: [mem-domain, bounds, asil-d]
@@ -4027,8 +4432,11 @@ artifacts:
   - id: SWREQ-MD-MD05
     type: sw-req
     title: "MD5: add/remove preserve non-overlap invariant"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Both add_partition and remove_partition preserve the domain
       invariant including the non-overlap property.
     tags: [mem-domain, invariant, asil-d]
@@ -4044,8 +4452,11 @@ artifacts:
   - id: SWREQ-MD-MD06
     type: sw-req
     title: "MD6: no overflow in address arithmetic (start + size <= u32::MAX)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       All address computations (start + size) are checked for u32 overflow
       using u64 intermediates.
     tags: [mem-domain, safety, overflow, asil-d]
@@ -4063,8 +4474,11 @@ artifacts:
   - id: SYSREQ-SL-001
     type: system-req
     title: Spinlock ownership and nesting discipline model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A spinlock state model that matches Zephyr's spinlock_validate.c
       semantics: ownership tracking, nesting depth, and IRQ state.
       Must enforce single-owner discipline and correct nesting depth.
@@ -4082,8 +4496,11 @@ artifacts:
   - id: SWREQ-SL-SL01
     type: sw-req
     title: "SL1: lock can only be acquired when not held"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A spinlock acquisition succeeds only when the lock is free.
       Already-held locks reject acquisition.
     tags: [spinlock, acquire, asil-d]
@@ -4099,8 +4516,11 @@ artifacts:
   - id: SWREQ-SL-SL02
     type: sw-req
     title: "SL2: release only by current owner"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A spinlock can only be released by the thread that currently
       holds it. Non-owner release returns EPERM.
     tags: [spinlock, release, asil-d]
@@ -4116,8 +4536,11 @@ artifacts:
   - id: SWREQ-SL-SL03
     type: sw-req
     title: "SL3: nest_count tracks depth correctly"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Recursive acquisition increments nest_count, release decrements it.
       The count is bounded by MAX_NEST_DEPTH (255).
     tags: [spinlock, nesting, asil-d]
@@ -4133,8 +4556,11 @@ artifacts:
   - id: SWREQ-SL-SL04
     type: sw-req
     title: "SL4: fully released when nest_count reaches 0"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When the last release brings nest_count to 0, the lock becomes
       fully unlocked (owner = None).
     tags: [spinlock, release, asil-d]
@@ -4150,8 +4576,11 @@ artifacts:
   - id: SWREQ-SL-SL05
     type: sw-req
     title: "SL5: no double-acquire without nesting support"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       acquire() (non-recursive) rejects a lock already held by the
       same owner, returning EBUSY.
     tags: [spinlock, safety, asil-d]
@@ -4169,8 +4598,11 @@ artifacts:
   - id: SYSREQ-AT-001
     type: system-req
     title: Atomic operations model with wrapping arithmetic
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       An atomic value model that matches Zephyr's atomic_c.c semantics:
       get, set, add, sub, or, and, xor, nand, cas, test_and_set, clear.
       Must preserve correct wrapping arithmetic and CAS semantics.
@@ -4188,8 +4620,11 @@ artifacts:
   - id: SWREQ-AT-AT01
     type: sw-req
     title: "AT1: add returns old value, stores old + val (wrapping)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Atomic add returns the previous value and stores the sum using
       wrapping u32 arithmetic.
     tags: [atomic, add, asil-d]
@@ -4205,8 +4640,11 @@ artifacts:
   - id: SWREQ-AT-AT02
     type: sw-req
     title: "AT2: sub returns old value, stores old - val (wrapping)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Atomic sub returns the previous value and stores the difference
       using wrapping u32 arithmetic.
     tags: [atomic, sub, asil-d]
@@ -4222,8 +4660,11 @@ artifacts:
   - id: SWREQ-AT-AT03
     type: sw-req
     title: "AT3: cas succeeds only when current == expected"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Compare-and-swap succeeds (stores new value, returns true) only
       when the current value matches the expected value.
     tags: [atomic, cas, asil-d]
@@ -4239,8 +4680,11 @@ artifacts:
   - id: SWREQ-AT-AT04
     type: sw-req
     title: "AT4: cas failure leaves value unchanged"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When CAS fails (current != expected), the stored value is
       not modified.
     tags: [atomic, cas, asil-d]
@@ -4256,8 +4700,11 @@ artifacts:
   - id: SWREQ-AT-AT05
     type: sw-req
     title: "AT5: test_and_set returns old value, sets to 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       test_and_set returns the previous value and unconditionally
       stores 1.
     tags: [atomic, test-and-set, asil-d]
@@ -4273,8 +4720,11 @@ artifacts:
   - id: SWREQ-AT-AT06
     type: sw-req
     title: "AT6: wrapping semantics for add/sub (matching hardware u32 behavior)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Add and sub use wrapping arithmetic: result = (a op b) mod 2^32.
       This matches hardware u32 behavior on Cortex-M.
     tags: [atomic, wrapping, asil-d]
@@ -4292,8 +4742,11 @@ artifacts:
   - id: SYSREQ-SKS-001
     type: system-req
     title: Thread stack geometry validation model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A stack configuration validator that matches Zephyr's setup_thread_stack
       semantics: validates base, size, guard_size, alignment constraints.
       Must prevent stack overflow via guard region validation and reject
@@ -4312,8 +4765,11 @@ artifacts:
   - id: SWREQ-SKS-SK01
     type: sw-req
     title: "SK_S1: size is aligned to alignment"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The stack size must be a multiple of the required alignment.
       Enforced by validate() rejecting size % alignment != 0.
     tags: [stack-config, alignment, asil-d]
@@ -4329,8 +4785,11 @@ artifacts:
   - id: SWREQ-SKS-SK02
     type: sw-req
     title: "SK_S2: guard_size <= size"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The guard region size must be strictly less than total stack size,
       ensuring usable stack space remains.
     tags: [stack-config, guard, asil-d]
@@ -4346,8 +4805,11 @@ artifacts:
   - id: SWREQ-SKS-SK03
     type: sw-req
     title: "SK_S3: base + size doesn't overflow u32"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The stack top address (base + size) must not overflow the u32
       address space.
     tags: [stack-config, safety, overflow, asil-d]
@@ -4363,8 +4825,11 @@ artifacts:
   - id: SWREQ-SKS-SK04
     type: sw-req
     title: "SK_S4: guard region doesn't overlap usable stack"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A valid stack pointer is never in the guard region. Guard
       region and usable region partition the stack.
     tags: [stack-config, guard, asil-d]
@@ -4380,8 +4845,11 @@ artifacts:
   - id: SWREQ-SKS-SK05
     type: sw-req
     title: "SK_S5: alignment is power of 2"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The alignment constraint must be a power of 2. Enforced by
       validate() checking alignment & (alignment - 1) == 0.
     tags: [stack-config, alignment, asil-d]
@@ -4401,6 +4869,10 @@ artifacts:
     title: Device initialization ordering model
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       A device init ordering model that matches Zephyr's device.c/init.c
       semantics: init levels, priority ordering, dependency checking,
       and double-init prevention.
@@ -4508,6 +4980,10 @@ artifacts:
     title: ARM Cortex-M fault register decode model
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       A fault register decode model for ARM Cortex-M CFSR/HFSR/MMFAR/BFAR
       registers. Must exhaustively classify all fault categories and
       validate fault address register validity bits.
@@ -4584,6 +5060,10 @@ artifacts:
     title: Lock-free ring buffer index model
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       A ring buffer index model that matches Zephyr's ring_buffer.c
       semantics: init, put, get, peek, reset.  Must maintain index
       bounds, capacity invariant, and modular arithmetic consistency.
@@ -4737,8 +5217,11 @@ artifacts:
   - id: SYSREQ-US-001
     type: system-req
     title: Userspace syscall validation and permission model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A kernel object permission model that matches Zephyr's userspace.c
       semantics: object validation, per-thread permission bitmask,
       grant/revoke access, initialization tracking, and supervisor bypass.
@@ -4756,8 +5239,11 @@ artifacts:
   - id: SWREQ-US-US01
     type: sw-req
     title: "US1: object access requires permission bit set for calling thread"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A user-mode thread can only access a kernel object if its
       permission bit is set in the object's bitmask.
     tags: [userspace, access, asil-d]
@@ -4773,8 +5259,11 @@ artifacts:
   - id: SWREQ-US-US02
     type: sw-req
     title: "US2: grant_access sets the permission bit"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       After grant_access(tid), the permission bit for thread tid is set.
       Grant is idempotent.
     tags: [userspace, grant, asil-d]
@@ -4791,8 +5280,11 @@ artifacts:
   - id: SWREQ-US-US03
     type: sw-req
     title: "US3: revoke_access clears the permission bit"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       After revoke_access(tid), the permission bit for thread tid is
       cleared. Revoke is idempotent.
     tags: [userspace, revoke, asil-d]
@@ -4809,8 +5301,11 @@ artifacts:
   - id: SWREQ-US-US04
     type: sw-req
     title: "US4: object type validation (type must match expected type)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Syscall validation rejects type mismatches (returns EBADF) unless
       expected_type is Any (wildcard).
     tags: [userspace, type-check, asil-d]
@@ -4826,8 +5321,11 @@ artifacts:
   - id: SWREQ-US-US05
     type: sw-req
     title: "US5: supervisor mode bypasses permission checks"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Supervisor-mode threads always pass access checks regardless
       of permission bits.
     tags: [userspace, supervisor, asil-d]
@@ -4843,8 +5341,11 @@ artifacts:
   - id: SWREQ-US-US06
     type: sw-req
     title: "US6: no permission bits set for uninitialized objects"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Newly created kernel objects have no permission bits set
       (thread_perms == 0).
     tags: [userspace, init, asil-d]
@@ -4860,8 +5361,11 @@ artifacts:
   - id: SWREQ-US-US07
     type: sw-req
     title: "US7: K_OBJ_FLAG_INITIALIZED required for access (MustBeInit)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When init_check is MustBeInit, validation fails with EINVAL
       if the INITIALIZED flag is not set.
     tags: [userspace, init-check, asil-d]
@@ -4877,8 +5381,11 @@ artifacts:
   - id: SWREQ-US-US08
     type: sw-req
     title: "US8: thread ID must be valid (< MAX_THREADS)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Permission operations reject invalid thread IDs (>= MAX_THREADS)
       with EINVAL.
     tags: [userspace, validation, asil-d]
@@ -4896,8 +5403,11 @@ artifacts:
   - id: SYSREQ-WK-001
     type: system-req
     title: Work item state machine model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A work item state machine model that matches Zephyr's work.c
       semantics: init, submit, start_running, finish_running, cancel,
       and finish_cancel. Must maintain correct flag transitions.
@@ -4917,8 +5427,11 @@ artifacts:
   - id: SWREQ-WK-WK01
     type: sw-req
     title: "WK1: init produces IDLE state (no flags set)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       After init, the work item has flags == 0 (idle, not queued,
       not running, not canceling).
     tags: [work, init, asil-d]
@@ -4936,8 +5449,11 @@ artifacts:
   - id: SWREQ-WK-WK02
     type: sw-req
     title: "WK2: submit from IDLE sets QUEUED flag"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Submitting an idle work item sets the QUEUED flag and returns 1
       (newly queued).
     tags: [work, submit, asil-d]
@@ -4957,8 +5473,11 @@ artifacts:
   - id: SWREQ-WK-WK03
     type: sw-req
     title: "WK3: submit while CANCELING returns EBUSY"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A work item that is being canceled cannot be resubmitted.
       Submit returns EBUSY and state is unchanged.
     tags: [work, cancel, asil-d]
@@ -4974,8 +5493,11 @@ artifacts:
   - id: SWREQ-WK-WK04
     type: sw-req
     title: "WK4: submit while already QUEUED is idempotent"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Submitting a work item that is already queued returns 0 and
       state is unchanged.
     tags: [work, submit, asil-d]
@@ -4991,8 +5513,11 @@ artifacts:
   - id: SWREQ-WK-WK05
     type: sw-req
     title: "WK5: cancel clears QUEUED and sets CANCELING if RUNNING"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Cancel always clears the QUEUED flag. If still busy (RUNNING),
       the CANCELING flag is set.
     tags: [work, cancel, asil-d]
@@ -5010,8 +5535,11 @@ artifacts:
   - id: SWREQ-WK-WK06
     type: sw-req
     title: "WK6: state flags are mutually consistent"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Only defined flag bits (RUNNING, CANCELING, QUEUED, FLUSHING)
       may be set. The invariant ensures no undefined bits are used.
     tags: [work, invariant, asil-d]
@@ -5029,8 +5557,11 @@ artifacts:
   - id: SYSREQ-FT-001
     type: system-req
     title: Fatal error classification and recovery model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A fatal error classification model that matches Zephyr's fatal.c
       semantics: reason code mapping, recovery decision based on
       context (thread/ISR) and mode (production/test).
@@ -5050,8 +5581,11 @@ artifacts:
   - id: SWREQ-FT-FT01
     type: sw-req
     title: "FT1: all reason codes map to a valid FatalReason variant"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       All valid numeric reason codes (0-4) map to a defined FatalReason
       variant. Invalid codes return None.
     tags: [fatal, mapping, asil-d]
@@ -5069,8 +5603,11 @@ artifacts:
   - id: SWREQ-FT-FT02
     type: sw-req
     title: "FT2: kernel panic is always non-recoverable"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       KernelPanic always results in Halt in production mode,
       regardless of thread or ISR context.
     tags: [fatal, panic, asil-d]
@@ -5088,8 +5625,11 @@ artifacts:
   - id: SWREQ-FT-FT03
     type: sw-req
     title: "FT3: recoverable decision depends on reason and context"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Thread-context non-panic faults are recoverable (AbortThread).
       ISR-context faults in production generally halt. Test mode is
       more permissive.
@@ -5109,8 +5649,11 @@ artifacts:
   - id: SWREQ-FT-FT04
     type: sw-req
     title: "FT4: reason codes are distinct (no overlap)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Each reason code maps to a unique FatalReason variant. No two
       codes produce the same variant.
     tags: [fatal, distinct, asil-d]
@@ -5130,8 +5673,11 @@ artifacts:
   - id: SYSREQ-MP-001
     type: system-req
     title: Fixed-block memory pool model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A fixed-block memory pool model with alloc/free tracking.
       Must maintain allocation bounds, conservation invariant,
       and overflow safety.
@@ -5151,8 +5697,11 @@ artifacts:
   - id: SWREQ-MP-MP01
     type: sw-req
     title: "MP1: 0 <= allocated <= capacity (bounds invariant)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The number of allocated blocks never exceeds the pool capacity.
     tags: [mempool, invariant, asil-d]
     fields:
@@ -5169,8 +5718,11 @@ artifacts:
   - id: SWREQ-MP-MP02
     type: sw-req
     title: "MP2: alloc when allocated < capacity increments by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When a block is available, alloc increments the allocated count.
     tags: [mempool, alloc, asil-d]
     fields:
@@ -5187,8 +5739,11 @@ artifacts:
   - id: SWREQ-MP-MP03
     type: sw-req
     title: "MP3: alloc when full returns ENOMEM"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When the pool is full (allocated == capacity), alloc returns
       ENOMEM without modifying state.
     tags: [mempool, alloc, asil-d]
@@ -5206,8 +5761,11 @@ artifacts:
   - id: SWREQ-MP-MP04
     type: sw-req
     title: "MP4: free when allocated > 0 decrements by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When blocks are allocated, free decrements the allocated count.
     tags: [mempool, free, asil-d]
     fields:
@@ -5224,8 +5782,11 @@ artifacts:
   - id: SWREQ-MP-MP05
     type: sw-req
     title: "MP5: conservation: free_blocks + allocated == capacity"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The sum of free and allocated blocks always equals the pool
       capacity.
     tags: [mempool, conservation, asil-d]
@@ -5243,8 +5804,11 @@ artifacts:
   - id: SWREQ-MP-MP06
     type: sw-req
     title: "MP6: no arithmetic overflow in any operation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       All arithmetic (alloc, free, total_size) is overflow-safe
       via bounds checks or u64 intermediates.
     tags: [mempool, safety, overflow, asil-d]
@@ -5264,8 +5828,11 @@ artifacts:
   - id: SYSREQ-DY-001
     type: system-req
     title: Dynamic thread pool stack accounting model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A dynamic thread pool model that matches Zephyr's dynamic.c
       semantics: thread stack alloc/free with bounded pool tracking.
     tags: [dynamic, kernel]
@@ -5284,8 +5851,11 @@ artifacts:
   - id: SWREQ-DY-DY01
     type: sw-req
     title: "DY1: 0 <= active <= max_threads (bounds invariant)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The number of active thread stacks never exceeds the pool maximum.
     tags: [dynamic, invariant, asil-d]
     fields:
@@ -5302,8 +5872,11 @@ artifacts:
   - id: SWREQ-DY-DY02
     type: sw-req
     title: "DY2: alloc when active < max_threads increments by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When a stack slot is available, alloc increments the active count.
     tags: [dynamic, alloc, asil-d]
     fields:
@@ -5320,8 +5893,11 @@ artifacts:
   - id: SWREQ-DY-DY03
     type: sw-req
     title: "DY3: alloc when full returns ENOMEM"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When the pool is full, alloc returns ENOMEM without modifying state.
     tags: [dynamic, alloc, asil-d]
     fields:
@@ -5338,8 +5914,11 @@ artifacts:
   - id: SWREQ-DY-DY04
     type: sw-req
     title: "DY4: free when active > 0 decrements by 1, no underflow"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       When stacks are allocated, free decrements the active count.
       Empty pool rejects free.
     tags: [dynamic, free, asil-d]
@@ -5359,8 +5938,11 @@ artifacts:
   - id: SYSREQ-SM-001
     type: system-req
     title: SMP CPU state tracking model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       An SMP CPU lifecycle model that matches Zephyr's smp.c
       semantics: init, start_cpu, stop_cpu, resume_cpu, global
       lock/unlock. Must maintain CPU count bounds and lock consistency.
@@ -5380,8 +5962,11 @@ artifacts:
   - id: SWREQ-SM-SM01
     type: sw-req
     title: "SM1: 0 <= active_cpus <= max_cpus (bounds invariant)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The number of active CPUs is always between 1 (CPU 0 never stops)
       and max_cpus.
     tags: [smp, invariant, asil-d]
@@ -5399,8 +5984,11 @@ artifacts:
   - id: SWREQ-SM-SM02
     type: sw-req
     title: "SM2: start_cpu when active < max increments by 1"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Starting a CPU increments the active count. Returns EBUSY
       when all CPUs are already active.
     tags: [smp, start, asil-d]
@@ -5418,8 +6006,11 @@ artifacts:
   - id: SWREQ-SM-SM03
     type: sw-req
     title: "SM3: stop_cpu when active > 1 decrements (CPU 0 never stops)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Stopping a CPU decrements the active count but never below 1,
       preserving CPU 0 as always active.
     tags: [smp, stop, asil-d]
@@ -5437,8 +6028,11 @@ artifacts:
   - id: SWREQ-SM-SM04
     type: sw-req
     title: "SM4: global lock count is non-negative and bounded"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The global lock count is always non-negative. Lock increments,
       unlock decrements with underflow check.
     tags: [smp, lock, asil-d]
@@ -5458,8 +6052,11 @@ artifacts:
   - id: SYSREQ-PERF-001
     type: system-req
     title: Binary size overhead within 10%
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Gale shall not increase FLASH usage by more than 10% compared to the
       equivalent Zephyr-only build for the same test application.
     tags: [performance, binary-size]
@@ -5477,8 +6074,11 @@ artifacts:
   - id: SYSREQ-PERF-002
     type: system-req
     title: FFI stack usage bounded to 256 bytes
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No Gale FFI function shall allocate more than 256 bytes of stack.
     tags: [performance, stack]
     fields:
@@ -5497,6 +6097,10 @@ artifacts:
     title: No heap allocation in verified code
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
+      Zephyr and ended, so this requirement is open at this level. The ended
+      record keeps its link, because the schema asks for one.
+
       Gale's verified Rust code shall perform zero dynamic memory
       allocation (no_std, no alloc).
     tags: [performance, no-alloc, safety]
@@ -5515,8 +6119,11 @@ artifacts:
   - id: SWREQ-PERF-P01
     type: sw-req
     title: "PERF1: FFI call overhead is bounded (no loops or recursion)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Each C-to-Rust FFI decision call shall complete in bounded time
       with no loops or recursion.  The Rust side performs a fixed
       sequence of comparisons and field updates, then returns a decision
@@ -5539,8 +6146,11 @@ artifacts:
   - id: SYSREQ-MON-001
     type: system-req
     title: Monitoring subsystems excluded from safety path
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Diagnostic and monitoring subsystems (thread_monitor, usage
       statistics, obj_core, spinlock_validate) shall be excluded from
       the Gale-verified kernel path.  These subsystems are optional
@@ -5563,8 +6173,11 @@ artifacts:
   - id: SWREQ-MON-M01
     type: sw-req
     title: "MON1: CONFIG guards for each monitoring subsystem"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Each monitoring subsystem shall be independently disableable via
       Kconfig (CONFIG_THREAD_MONITOR, CONFIG_SCHED_THREAD_USAGE,
       CONFIG_OBJ_CORE, CONFIG_SPIN_VALIDATE).  When disabled, the
@@ -5583,8 +6196,11 @@ artifacts:
   - id: SWREQ-MON-M02
     type: sw-req
     title: "MON2: No monitoring dependency in safety path"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       No Gale-verified kernel primitive shall depend on monitoring
       subsystem code for correct operation.  Monitoring hooks are
       purely observational and may be removed without affecting
@@ -5606,8 +6222,11 @@ artifacts:
   - id: SYSREQ-TRIV-001
     type: system-req
     title: Trivial infrastructure modules left as upstream C
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Kernel infrastructure modules with no safety-critical logic
       (banner, version, errno, float context, busy_wait, boot_args,
       compiler_stack_protect, irq_offload, sys_clock, main_weak,
@@ -5630,8 +6249,11 @@ artifacts:
   - id: SWREQ-TRIV-T01
     type: sw-req
     title: "TRIV1: Documented exclusion rationale for each trivial module"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Each excluded module shall have a documented rationale in the
       design artifacts explaining why it is not safety-relevant.
       The rationale must confirm: no state machines, no arithmetic
@@ -5655,6 +6277,12 @@ artifacts:
     title: Kernel replacement scope — safety-critical logic only
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the scope is the modules in src/;
+      gale no longer replaces a kernel. The clause on trusted items stands.
+      Also, its system-level evidence ran on Zephyr and ended, so this
+      requirement is open at this level. The ended record keeps its link,
+      because the schema asks for one.
+
       Gale shall replace all safety-critical kernel logic:
       synchronization primitives, IPC, scheduling decisions, memory
       allocation tracking, and timeout/timer management.
@@ -5677,7 +6305,7 @@ artifacts:
     type: sw-req
     title: The stated trusted base is the measured trusted base, published machine-readably
     status: verified
-    description: "The trusted-base figures gale states in docs/safety/verification-honesty.md (counts of #[verifier::external_body], assume_specification items, Rocq Admitted theorems and Lean sorry, total and per file) shall be rendered from the source tree and never typed by hand; CI shall fail when the stated block differs from the source by any character; and the same inventory shall be published anonymously as JSON (since schema 2 with each host port's protection declaration as `platforms`, since schema 3 with the unsafe census as `unsafe`, REQ-HONESTY-UNSAFE-CENSUS-001) with the commit and UTC time it was measured, at https://pulseengine.github.io/gale/trusted-base.json, so downstream readers fetch the figure instead of copying it. Raised by gale#467: the doc said 133 external_body and placed both assume_specification items in src/poll.rs; the source had 135, both in src/sched.rs."
+    description: "Since 2026-12-24 (zephyr-delete-1224): src/sched.rs is gone, and with it both assume_specification items. The trusted-base figures gale states in docs/safety/verification-honesty.md (counts of #[verifier::external_body], assume_specification items, Rocq Admitted theorems and Lean sorry, total and per file) shall be rendered from the source tree and never typed by hand; CI shall fail when the stated block differs from the source by any character; and the same inventory shall be published anonymously as JSON (since schema 2 with each host port's protection declaration as `platforms`, since schema 3 with the unsafe census as `unsafe`, REQ-HONESTY-UNSAFE-CENSUS-001) with the commit and UTC time it was measured, at https://pulseengine.github.io/gale/trusted-base.json, so downstream readers fetch the figure instead of copying it. Raised by gale#467: the doc said 133 external_body and placed both assume_specification items in src/poll.rs; the source had 135, both in src/sched.rs."
     tags: [honesty, tcb, claims, ci, gale#467]
     fields:
       priority: must
@@ -5692,7 +6320,7 @@ artifacts:
     title: Every trusted item inside a safety-critical module is discharged or ledgered with a rationale
     status: proposed
     release: v0.13.0
-    description: "Follow-up to SYSREQ-COV-001, whose coverage verification called the safety-critical modules Verus-verified while 6 #[verifier::external_body] items sat in two of them (src/poll.rs 2, src/sched.rs 4, trusted-base.json at fb222ea; requirements review 2026-11-17, row R36b; owner decision on notice 20261117T211732-3e3c34). Each external_body and assume_specification item in a safety-critical module of the SYSREQ-COV-001 coverage matrix SHALL either be discharged by a Verus proof or appear on a committed ledger with the reason it is trusted. A gate SHALL fail on an unledgered item in a listed module, and on a ledger entry whose item is gone. Kill criterion: an unledgered trusted item in a listed module merges. The gate ships a planted external_body as its negative control."
+    description: "Since 2026-12-24 (zephyr-delete-1224): src/sched.rs is gone with its 4 trusted items; src/poll.rs and its 2 stay. Follow-up to SYSREQ-COV-001, whose coverage verification called the safety-critical modules Verus-verified while 6 #[verifier::external_body] items sat in two of them (src/poll.rs 2, src/sched.rs 4, trusted-base.json at fb222ea; requirements review 2026-11-17, row R36b; owner decision on notice 20261117T211732-3e3c34). Each external_body and assume_specification item in a safety-critical module of the SYSREQ-COV-001 coverage matrix SHALL either be discharged by a Verus proof or appear on a committed ledger with the reason it is trusted. A gate SHALL fail on an unledgered item in a listed module, and on a ledger entry whose item is gone. Kill criterion: an unledgered trusted item in a listed module merges. The gate ships a planted external_body as its negative control."
     tags: [coverage, honesty, tcb, verus, gate, req-review]
     fields:
       priority: should
@@ -5732,8 +6360,8 @@ artifacts:
   - id: REQ-DIFF-ZEPHYR-001
     type: sw-req
     title: gale's primitives agree with the real Zephyr C implementation on generated operation sequences, and the Zephyr matrices gate merges
-    status: proposed
-    description: "From gale#478. The existing differential_* tests compare pure-Rust replicas of the FFI against the Verus model; both sides are gale's, so they cannot catch a spec that misreads Zephyr. SHALL: (1) for at least sched, sem and mutex, a harness drives the same proptest-generated operation sequences through the real Zephyr C implementation (the pulseengine/zephyr fork at its pinned revision) and through gale, and compares observable state after every step (return codes, counts, owner, wait-queue order). (2) The Zephyr primitive matrices (zephyr-tests.yml) are required checks, with a committed ratchet listing known-failing suites that can only shrink. Kill-criteria: a generated sequence on which gale and Zephyr C disagree with no ledgered rationale; a matrix suite that newly fails but merges. Constraint: required matrices add runner load against the 2-PR CI ceiling, so measure their duration before making them required. Scheduled after #467 (trusted-base JSON)."
+    status: obsolete
+    description: "ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record as it stood: From gale#478. The existing differential_* tests compare pure-Rust replicas of the FFI against the Verus model; both sides are gale's, so they cannot catch a spec that misreads Zephyr. SHALL: (1) for at least sched, sem and mutex, a harness drives the same proptest-generated operation sequences through the real Zephyr C implementation (the pulseengine/zephyr fork at its pinned revision) and through gale, and compares observable state after every step (return codes, counts, owner, wait-queue order). (2) The Zephyr primitive matrices (zephyr-tests.yml) are required checks, with a committed ratchet listing known-failing suites that can only shrink. Kill-criteria: a generated sequence on which gale and Zephyr C disagree with no ledgered rationale; a matrix suite that newly fails but merges. Constraint: required matrices add runner load against the 2-PR CI ceiling, so measure their duration before making them required. Scheduled after #467 (trusted-base JSON)."
     tags: [differential, zephyr, ci, gale#478]
     links:
       - type: derives-from
@@ -5853,7 +6481,7 @@ artifacts:
     type: sw-req
     title: A heavy CI job skips only through sieve's fail-open classifier, and the proof jobs never skip
     status: implemented
-    description: "Raised by gale#294 and lane L17 (2026-11-22). gale decided which heavy jobs a PR runs with three hand-written detectors: tools/ci/detect-changes.sh (docs-only, in coverage, gust-renode, llvm-lto and zephyr-tests), a path regex in the required \"V-closure needed?\" job, and a step-level guard inside the drv-cross-arch job; \"proofs needed?\" step-skipped Verus, Kani, Rocq and Lean. SHALL: (1) the decision is made by sieve (pulseengine's shared CI path classifier, v0.4.5 since 2026-12-01; lane L18 pinned 0.4.2, 0.4.3 and 0.4.4 before it; v0.4.0 at the switch) from sieve.toml, whose classes are `code` (false only on a docs-only change), `cross_arch` and `v_closure`; (2) a required job is skipped only by a job-level `if:` of exactly the form `!cancelled() && (needs.<C>.result != 'success' || needs.<C>.outputs.<class> != 'false')`, with <C> the one job running `sieve classify --config sieve.toml --base \"$BASE_SHA\" --event \"$EVENT_NAME\" --format github-output --record \"$RUNNER_TEMP/sieve-verdict.json\"`, so a failed, cancelled or silent classifier runs the job, and a skipped job still reports its context; (3) everything runs on any event but pull_request (push, merge_group, schedule; gating on push stays `--event push`), with no base, on a failed or empty diff, on a path no class claims, and on a change to .github/** (except the scoped edits of REQ-CI-SIEVE-003: a leaf-workflow job-body edit, a workflow with no classifier, a GitHub-service file), tools/**, bzl/**, sieve.toml, any Cargo.lock (nested ones included), or a toolchain or Bazel file; (4) the proof jobs (Verus SMT, Kani BMC, Rocq Proofs, Lean Proofs, and Kani BMC (driver crates), which L11 added outside the required contexts) and \"proofs needed?\" never skip (owner, 2026-11-20): they are sieve.toml `[workflows] never_skip_jobs`, carry no `if:` beyond always()/!cancelled(), no step-level skip and no skippable `needs:`; (5) no workflow that hosts a required context has a `paths:` filter on any trigger (sieve v0.4.0 gate a refuses `push: paths:` too), and each also triggers on merge_group; (6) the required context names in .github/required-contexts.txt are unchanged (\"proofs needed?\" and \"V-closure needed?\" still report); (7) every job running `sieve classify --base` checks out with fetch-depth 0 or at least 2, so the merge base and head are readable (a shallow checkout silently runs everything); (8) the verdict of record is each classifier job's own `--record` JSON, uploaded by the job's very next step as `sieve-verdict-<workflow>-<job>-<run_attempt>` (90 days, if-no-files-found: error). On a pull request it is the verdict that skipped jobs; push and merge_group records say run_all, which is correct for gating. sieve writes the record before its outputs and exits 2 with no output if it cannot, so a lost record runs every gated job. Misses are counted later by a follow-up (docs/ci/sieve.md), not in L17: it compares a PR's last records with the push run on main after the merge (gale has no merge queue, so that run runs everything); a commit with no PR record is uncompared, never \"no miss\". Enforced by `sieve check-workflows` (gates a-d plus never_skip_jobs), `sieve check-graph` and `cargo xtask check sieve-pin`, all in the required job \"every required context can actually report\". The switch was gated by equivalence: over gale's last 400 first-parent commits to a0e9d47c, sieve selected nothing less than any old detector it replaced. The independent false-skip controls live in pulseengine/plant, not here. Kill criterion: a required job is skipped on a PR by anything other than the classifier form, a proof job is skipped, or a change to a class's input skips that class's job."
+    description: "Since 2026-12-24 (zephyr-delete-1224): the Zephyr and LLVM LTO jobs named here are gone, and so is their class. Raised by gale#294 and lane L17 (2026-11-22). gale decided which heavy jobs a PR runs with three hand-written detectors: tools/ci/detect-changes.sh (docs-only, in coverage, gust-renode, llvm-lto and zephyr-tests), a path regex in the required \"V-closure needed?\" job, and a step-level guard inside the drv-cross-arch job; \"proofs needed?\" step-skipped Verus, Kani, Rocq and Lean. SHALL: (1) the decision is made by sieve (pulseengine's shared CI path classifier, v0.4.5 since 2026-12-01; lane L18 pinned 0.4.2, 0.4.3 and 0.4.4 before it; v0.4.0 at the switch) from sieve.toml, whose classes are `code` (false only on a docs-only change), `cross_arch` and `v_closure`; (2) a required job is skipped only by a job-level `if:` of exactly the form `!cancelled() && (needs.<C>.result != 'success' || needs.<C>.outputs.<class> != 'false')`, with <C> the one job running `sieve classify --config sieve.toml --base \"$BASE_SHA\" --event \"$EVENT_NAME\" --format github-output --record \"$RUNNER_TEMP/sieve-verdict.json\"`, so a failed, cancelled or silent classifier runs the job, and a skipped job still reports its context; (3) everything runs on any event but pull_request (push, merge_group, schedule; gating on push stays `--event push`), with no base, on a failed or empty diff, on a path no class claims, and on a change to .github/** (except the scoped edits of REQ-CI-SIEVE-003: a leaf-workflow job-body edit, a workflow with no classifier, a GitHub-service file), tools/**, bzl/**, sieve.toml, any Cargo.lock (nested ones included), or a toolchain or Bazel file; (4) the proof jobs (Verus SMT, Kani BMC, Rocq Proofs, Lean Proofs, and Kani BMC (driver crates), which L11 added outside the required contexts) and \"proofs needed?\" never skip (owner, 2026-11-20): they are sieve.toml `[workflows] never_skip_jobs`, carry no `if:` beyond always()/!cancelled(), no step-level skip and no skippable `needs:`; (5) no workflow that hosts a required context has a `paths:` filter on any trigger (sieve v0.4.0 gate a refuses `push: paths:` too), and each also triggers on merge_group; (6) the required context names in .github/required-contexts.txt are unchanged (\"proofs needed?\" and \"V-closure needed?\" still report); (7) every job running `sieve classify --base` checks out with fetch-depth 0 or at least 2, so the merge base and head are readable (a shallow checkout silently runs everything); (8) the verdict of record is each classifier job's own `--record` JSON, uploaded by the job's very next step as `sieve-verdict-<workflow>-<job>-<run_attempt>` (90 days, if-no-files-found: error). On a pull request it is the verdict that skipped jobs; push and merge_group records say run_all, which is correct for gating. sieve writes the record before its outputs and exits 2 with no output if it cannot, so a lost record runs every gated job. Misses are counted later by a follow-up (docs/ci/sieve.md), not in L17: it compares a PR's last records with the push run on main after the merge (gale has no merge queue, so that run runs everything); a commit with no PR record is uncompared, never \"no miss\". Enforced by `sieve check-workflows` (gates a-d plus never_skip_jobs), `sieve check-graph` and `cargo xtask check sieve-pin`, all in the required job \"every required context can actually report\". The switch was gated by equivalence: over gale's last 400 first-parent commits to a0e9d47c, sieve selected nothing less than any old detector it replaced. The independent false-skip controls live in pulseengine/plant, not here. Kill criterion: a required job is skipped on a PR by anything other than the classifier form, a proof job is skipped, or a change to a class's input skips that class's job."
     tags: [ci, sieve, gate, gale#294]
     fields:
       priority: must
@@ -5875,7 +6503,7 @@ artifacts:
     type: sw-verification
     title: "Heavy jobs skip only through sieve, proofs never skip, and the switch selects no less than the detectors it replaced"
     status: implemented
-    description: "Wiring: coverage, gust-renode, llvm-lto and zephyr-tests run `sieve classify` in their classifier job and gate Rust Coverage, Zephyr C Coverage, gust dissolved on Renode, LLVM LTO build + size comparison and Binary size comparison on `code`; drv-cross-arch gained a `classify` job and gates on `cross_arch` (its step-level guard is gone); \"V-closure needed?\" hosts `sieve classify` and gates on `v_closure`; formal-verification's proof jobs lost `needs: guard` and every step-level skip. supply-chain.yml gained the merge_group trigger it lacked (sieve gate a found it; tools/check-required-contexts.py returns OK for a bare `pull_request:` before it checks merge_group). Each of the six classifier jobs records with `--record` and uploads the record in its next step. Results at the lane tip, sieve 0.4.0: check-workflows exit 0 (24 required contexts, 6 never-skip jobs: the four required proof jobs, \"proofs needed?\" and Kani BMC (driver crates); after the rebase onto L11 (351100d5) the driver-crate job lost its own path guard (`needs: guard`, step `if: needs.guard.outputs.drivers`) and `cargo xtask check kani-coverage` still passes, counting every driver crate unguarded; planted on it, `needs: guard` -> never-skip-needs and a step `if:` -> never-skip-step-if, check-workflows exit 1 each; the classifier fails open in 5 scenarios x 3 classes); check-graph exit 0 (1574/1574 controls, no dead hand entry). The same workflows under sieve 0.3.0: check-workflows exit 1 (the `--record` flag is not the exact classifier call there), so the pin and the wiring move together. Equivalence, sieve 0.4.0 (`sieve equivalence --ref a0e9d47c --commits 400`, each old detector run in GATE_PROBE_FILES mode, recipe in docs/ci/sieve.md): against tools/ci/detect-changes.sh (code) 400/400 compared, 400 identical, 0 wider, 0 narrower, exit 0; against the inline V-closure and cross-arch regexes copied verbatim into a one-off oracle (v_closure, cross_arch) 400/400, 63 identical, 337 wider, 0 narrower, exit 0; against the Python reference classify-changes.py (4050000f, with its tools/ci/inputs-bazel.json, Python 3.12), all five heavy-job outputs mapped to code in one run (`--map` is a union in 0.4.0) with cross_arch compared too, 400/400, 371 identical, 29 wider, 0 narrower, exit 0. Earlier, under 0.3.0, the five reference outputs were run one map at a time (wider 40/40/44/33/44, 0 narrower each). A first reference run narrowed cross_arch on 2 commits changing os/gust/Cargo.lock (sieve's nested-lock scoping, sieve REQ-027); sieve.toml keeps every Cargo.lock run-all and the narrowing disappeared. Replaying the last 80 merged PRs found PRs that ran everything only for a path no class claimed: drivers/dma-own (its own workspace, which no class root reached; os/gust/build.rs links only its committed object) is now a `code` Cargo root, and drivers/CROSS-ARCH.md (named by the cross-arch scripts) is claimed by `code`. README.md, docs/safety/verification-honesty.md, docs/architecture/three-modes-two-axes.md and docs/releases/v0.11.0-plan.md stay unclaimed (run everything): nothing reads them, but claiming them in `code` narrowed cross_arch on 4 of 400 commits against the Python reference (measured), and [inert] would narrow `code` against detect-changes.sh and the reference; that choice is the owner's. Paths under gust's pre-rework location are history only; no class root points there. Every job running `sieve classify --base` checks out with fetch-depth 0: in a full clone a normal PR diff classifies with reason null; in a depth-1 clone the same call runs everything with \"git diff failed against <base>\" (measured). Planted on the real tree: a classifier `if:` on the Verus job -> exit 1 (never-skip-if); `paths:` on coverage.yml's pull_request -> exit 1 (paths-filter); `paths:` on rivet-v-closure.yml's push trigger -> exit 1 under 0.4.0 (it was exit 0 under 0.3.0); the old docs-only `if:` form -> exit 1 (if-form); `|| true` on a classify call -> exit 1. The `--record` behaviour was measured on sieve PR #26 (30b587ee, the change released as 0.4.0): the record is valid sieve.classify.v1 with every class and the explain block; an unwritable record path exits 2 and writes no output. temper's gate probe runs sieve on its controls, now one positive and one negative control per class (exit 0; with the cross_arch claim dropped, exit 1). tools/check-required-contexts.py against the live branch protection: PASS, 24 contexts match. Not verified here: the runtime if-no-files-found: error (no Actions runner locally), the observe follow-up (not built), and false-skip controls independent of sieve's own graph (pulseengine/plant)."
+    description: "Since 2026-12-24 (zephyr-delete-1224): the Zephyr and LLVM LTO jobs named here are gone, and so is their class. The figures are from before. Wiring: coverage, gust-renode, llvm-lto and zephyr-tests run `sieve classify` in their classifier job and gate Rust Coverage, Zephyr C Coverage, gust dissolved on Renode, LLVM LTO build + size comparison and Binary size comparison on `code`; drv-cross-arch gained a `classify` job and gates on `cross_arch` (its step-level guard is gone); \"V-closure needed?\" hosts `sieve classify` and gates on `v_closure`; formal-verification's proof jobs lost `needs: guard` and every step-level skip. supply-chain.yml gained the merge_group trigger it lacked (sieve gate a found it; tools/check-required-contexts.py returns OK for a bare `pull_request:` before it checks merge_group). Each of the six classifier jobs records with `--record` and uploads the record in its next step. Results at the lane tip, sieve 0.4.0: check-workflows exit 0 (24 required contexts, 6 never-skip jobs: the four required proof jobs, \"proofs needed?\" and Kani BMC (driver crates); after the rebase onto L11 (351100d5) the driver-crate job lost its own path guard (`needs: guard`, step `if: needs.guard.outputs.drivers`) and `cargo xtask check kani-coverage` still passes, counting every driver crate unguarded; planted on it, `needs: guard` -> never-skip-needs and a step `if:` -> never-skip-step-if, check-workflows exit 1 each; the classifier fails open in 5 scenarios x 3 classes); check-graph exit 0 (1574/1574 controls, no dead hand entry). The same workflows under sieve 0.3.0: check-workflows exit 1 (the `--record` flag is not the exact classifier call there), so the pin and the wiring move together. Equivalence, sieve 0.4.0 (`sieve equivalence --ref a0e9d47c --commits 400`, each old detector run in GATE_PROBE_FILES mode, recipe in docs/ci/sieve.md): against tools/ci/detect-changes.sh (code) 400/400 compared, 400 identical, 0 wider, 0 narrower, exit 0; against the inline V-closure and cross-arch regexes copied verbatim into a one-off oracle (v_closure, cross_arch) 400/400, 63 identical, 337 wider, 0 narrower, exit 0; against the Python reference classify-changes.py (4050000f, with its tools/ci/inputs-bazel.json, Python 3.12), all five heavy-job outputs mapped to code in one run (`--map` is a union in 0.4.0) with cross_arch compared too, 400/400, 371 identical, 29 wider, 0 narrower, exit 0. Earlier, under 0.3.0, the five reference outputs were run one map at a time (wider 40/40/44/33/44, 0 narrower each). A first reference run narrowed cross_arch on 2 commits changing os/gust/Cargo.lock (sieve's nested-lock scoping, sieve REQ-027); sieve.toml keeps every Cargo.lock run-all and the narrowing disappeared. Replaying the last 80 merged PRs found PRs that ran everything only for a path no class claimed: drivers/dma-own (its own workspace, which no class root reached; os/gust/build.rs links only its committed object) is now a `code` Cargo root, and drivers/CROSS-ARCH.md (named by the cross-arch scripts) is claimed by `code`. README.md, docs/safety/verification-honesty.md, docs/architecture/three-modes-two-axes.md and docs/releases/v0.11.0-plan.md stay unclaimed (run everything): nothing reads them, but claiming them in `code` narrowed cross_arch on 4 of 400 commits against the Python reference (measured), and [inert] would narrow `code` against detect-changes.sh and the reference; that choice is the owner's. Paths under gust's pre-rework location are history only; no class root points there. Every job running `sieve classify --base` checks out with fetch-depth 0: in a full clone a normal PR diff classifies with reason null; in a depth-1 clone the same call runs everything with \"git diff failed against <base>\" (measured). Planted on the real tree: a classifier `if:` on the Verus job -> exit 1 (never-skip-if); `paths:` on coverage.yml's pull_request -> exit 1 (paths-filter); `paths:` on rivet-v-closure.yml's push trigger -> exit 1 under 0.4.0 (it was exit 0 under 0.3.0); the old docs-only `if:` form -> exit 1 (if-form); `|| true` on a classify call -> exit 1. The `--record` behaviour was measured on sieve PR #26 (30b587ee, the change released as 0.4.0): the record is valid sieve.classify.v1 with every class and the explain block; an unwritable record path exits 2 and writes no output. temper's gate probe runs sieve on its controls, now one positive and one negative control per class (exit 0; with the cross_arch claim dropped, exit 1). tools/check-required-contexts.py against the live branch protection: PASS, 24 contexts match. Not verified here: the runtime if-no-files-found: error (no Actions runner locally), the observe follow-up (not built), and false-skip controls independent of sieve's own graph (pulseengine/plant)."
     tags: [ci, sieve, gate, verification, gale#294]
     fields:
       method: automated-test
@@ -5927,7 +6555,7 @@ artifacts:
     type: sw-req
     title: A job-body edit to one workflow selects only its jobs' classes, and every other .github/ edit runs everything, except GitHub-service files and workflows with no classifier
     status: implemented
-    description: "Raised by lane L18 (2026-11-22). jig's offline replay of gale's last 80 merged PRs found 75 ran everything, most because any .github/ edit selects every class. SHALL: (1) sieve.toml sets `[workflows] scope_leaf_edits = true` (sieve REQ-030/035/036; pinned sieve v0.4.5, first enabled on v0.4.2), held by `cargo xtask check sieve-pin`; (2) every gating job `if:` is exactly the classifier form `${{ !cancelled() && (needs.<C>.result != 'success' || needs.<C>.outputs.<o> != 'false') }}`, so no job carries a merge_group or other extra term; (3) no step `if:` reads a context other than github or runner; (4) proofs never skip (REQ-CI-SIEVE-001 (4)), the 24 required context names and .github/required-contexts.txt are unchanged, and every classifier job keeps fetch-depth 0 and its --record upload; (5) every other .github/ edit runs everything, except GitHub-service files such as the Dependabot config (sieve REQ-036, unless a tracked file names them) and workflows with no classifier, added ones included (sieve REQ-035, which select no class): that is, a change to a job's `if:`/`needs:`/`outputs:`/`strategy:`/`continue-on-error:` or a step `if:` (a job `if:` measured on 0.4.4 in workflows with and without a classifier), a change outside `jobs:` of a workflow that hosts a classifier (in one that hosts none, a `permissions:` or top-level `env:` change selected no class, measured), an edit to a job running `sieve classify`, an added workflow that hosts a classifier, any other .github/ path (composite actions, .github/zephyr-fork-pin, required-contexts.txt, gate-probe.json), and a checkout that cannot read the merge-base blob (shallow or blobless). Historical note: (3) used to also require that no `run:`, `env:` or `with:` text contain the word `needs`, a workaround for sieve#37 (0.4.2 read the bare word as a `needs` read); 0.4.3 and later read `needs` only inside `${{ }}` or an `if:` value, nothing enforced the rule, and it is dropped; the comments reworded for it stay. The former blocker is resolved in sieve 0.4.4: five Renode workflows call `uses: ./gale/.github/actions/setup-renode` under a `path: gale` checkout, and sieve's repository-wide linter scan must resolve that for any scoped edit to save. 0.4.2 could not resolve it at all; 0.4.3 (sieve#36) resolved it unless a later step rewrote `gale`, but its rewrite check fired on the bare word `gale` in any `run:` script (a comment `(gale#289)` was enough), so every scoped edit still ran everything. 0.4.4 (sieve#41, pulseengine/sieve PR #42) counts a rewrite only when one command both writes and names the path; on this tree all five resolve, and no step in the ten `path: gale` workflows writes under `gale/`. Known limits of that rule (sieve#44): a build tree written under the path through an option sieve does not treat as an output (`west build --build-dir gale/b` scopes, measured), and the shell a container job without a default shell really gets (renode-tests.yml sets none; sieve reads it as bash). (6) No step in a workflow that checks gale out under `path: gale` and then calls a local `uses: ./gale/...` writes under `gale/` (docs/ci/sieve.md, false-skip text check)."
+    description: "Since 2026-12-24 (zephyr-delete-1224): the Zephyr and LLVM LTO jobs named here are gone, and so is their class. Raised by lane L18 (2026-11-22). jig's offline replay of gale's last 80 merged PRs found 75 ran everything, most because any .github/ edit selects every class. SHALL: (1) sieve.toml sets `[workflows] scope_leaf_edits = true` (sieve REQ-030/035/036; pinned sieve v0.4.5, first enabled on v0.4.2), held by `cargo xtask check sieve-pin`; (2) every gating job `if:` is exactly the classifier form `${{ !cancelled() && (needs.<C>.result != 'success' || needs.<C>.outputs.<o> != 'false') }}`, so no job carries a merge_group or other extra term; (3) no step `if:` reads a context other than github or runner; (4) proofs never skip (REQ-CI-SIEVE-001 (4)), the 24 required context names and .github/required-contexts.txt are unchanged, and every classifier job keeps fetch-depth 0 and its --record upload; (5) every other .github/ edit runs everything, except GitHub-service files such as the Dependabot config (sieve REQ-036, unless a tracked file names them) and workflows with no classifier, added ones included (sieve REQ-035, which select no class): that is, a change to a job's `if:`/`needs:`/`outputs:`/`strategy:`/`continue-on-error:` or a step `if:` (a job `if:` measured on 0.4.4 in workflows with and without a classifier), a change outside `jobs:` of a workflow that hosts a classifier (in one that hosts none, a `permissions:` or top-level `env:` change selected no class, measured), an edit to a job running `sieve classify`, an added workflow that hosts a classifier, any other .github/ path (composite actions, .github/zephyr-fork-pin, required-contexts.txt, gate-probe.json), and a checkout that cannot read the merge-base blob (shallow or blobless). Historical note: (3) used to also require that no `run:`, `env:` or `with:` text contain the word `needs`, a workaround for sieve#37 (0.4.2 read the bare word as a `needs` read); 0.4.3 and later read `needs` only inside `${{ }}` or an `if:` value, nothing enforced the rule, and it is dropped; the comments reworded for it stay. The former blocker is resolved in sieve 0.4.4: five Renode workflows call `uses: ./gale/.github/actions/setup-renode` under a `path: gale` checkout, and sieve's repository-wide linter scan must resolve that for any scoped edit to save. 0.4.2 could not resolve it at all; 0.4.3 (sieve#36) resolved it unless a later step rewrote `gale`, but its rewrite check fired on the bare word `gale` in any `run:` script (a comment `(gale#289)` was enough), so every scoped edit still ran everything. 0.4.4 (sieve#41, pulseengine/sieve PR #42) counts a rewrite only when one command both writes and names the path; on this tree all five resolve, and no step in the ten `path: gale` workflows writes under `gale/`. Known limits of that rule (sieve#44): a build tree written under the path through an option sieve does not treat as an output (`west build --build-dir gale/b` scopes, measured), and the shell a container job without a default shell really gets (renode-tests.yml sets none; sieve reads it as bash). (6) No step in a workflow that checks gale out under `path: gale` and then calls a local `uses: ./gale/...` writes under `gale/` (docs/ci/sieve.md, false-skip text check)."
     tags: [ci, sieve, gate, gale#294]
     fields:
       priority: should
@@ -5947,7 +6575,7 @@ artifacts:
     type: sw-verification
     title: "Leaf scoping selects a scoped edit's class and nothing less, and runs everything on every unscoped edit (plants, replay, equivalence)"
     status: implemented
-    description: "Measured with sieve 0.4.4 (2026-11-25; the 0.4.5 pin gives the same classify verdicts and equivalence report, see its release verification), the released binary (shasum-verified darwin archive), git mode, scratch commit objects only, the real tree with nothing simulated. Per-job probe 74/82 scoped; the 8 left are the 6 classifier jobs (`runs sieve classify and changed`) and gustos-publish verify and publish (tag/dispatch `if:` not the classifier form). Replay of the last 80 merged PRs: run_all 71, est. 29.5 runner-min/PR (median measured job durations from 8 push runs per workflow x skipped jobs; an estimate, blind to queueing, caches and retries); the 9 that do not run everything are #537, #456, #447, #448 (no class), #519, #520 (code, cross_arch), #496, #483, #435 (code, v_closure). With scoping off the same tree and binary give run_all 75, est. 0.2 min/PR: #519, #520, #496, #483 and #435 (none touches .github/) already avoid running everything there. Leaf scoping adds exactly 4, all selecting no class and all through sieve REQ-035/036: #537 (Dependabot config, REQ-036), #456 and #447 (compliance.yml, no classifier, REQ-035), #448 (gustos-dissolve.yml, no classifier, REQ-035). The estimate therefore rests on 4 of 80 PRs (4 x 586.6 / 80, about 29.3 min/PR, 586.6 min being the summed median cost of every class); none of it comes from a scoped edit to a workflow that hosts a classifier, which no replayed PR is (the probe shows such edits can scope, 74/82). A step-name edit in each of the five Renode workflows selects no class, on this tree and on f0ac6e3e with scoping on (10/10). Safety plants: (a) [code], [cross_arch], [v_closure], [code], Verus -> no class; (b) four -> run_all; (c) two -> run_all; (d) two -> run_all; (e) depth-1 -> run_all, depth-2 -> [code], blob:none -> run_all; (f) two -> run_all. Rewrite plants (49, a step before \"Install pinned Renode\" in the flight job plus a probe edit in rust-coverage): 35 writes run everything, each refusal naming the planted job (rm, cp, tee, sed -i, tar -C, patch -d, redirection and here-doc into gale/, git -C gale checkout, cd or pushd then git, GIT_WORK_TREE, GIT_DIR, env GIT_DIR, git -c core.worktree, gh pr checkout with working-directory gale, GIT_SSH_COMMAND with git -C gale fetch, writers behind sudo, timeout, bash -c, flock -c, pnpm exec, npm exec --, uv run, $(command -v rm), sudo $RM, a function body, $( (rm) ), ${X:-$(rm)}, python3 -c shutil.rmtree, cc -o gale/x, a write through $GALE_ROOT, a shell: pwsh step that only echoes gale/x); 14 select [code] (cat, nice cat, env FOO=1 cat, git -C gale rev-parse, two git -C gale log forms, printf -v alone, cargo install --path gale, cmake -S gale, cmake --build build, python -m pip install, python -m pytest gale/tests, sudo apt-get install \"$PKG\", and west build --build-dir gale/b, the sieve#44 limit). False-skip text check over the ten path: gale workflows: no command writes under gale/ or $GALE_ROOT; the search control matched 13 of 14 planted lines, missing only the cat read. The 0.4.4 numbers equal those measured on sieve PR #42 heads 7206093, 8143d2b, a5a3bdd, ffe06e0, 05d3492 and 10bac91 (99672bd refused all 74 on `west sdk install ... \"${GITHUB_TOKEN}\"`, fixed before the release). Equivalence (sieve 0.4.4, scoping on, 400 commits to f0ac6e3e): against detect-changes.sh plain, 354 identical, 46 narrower, exit 1; with `--accept-narrowing code:.github/`, 354 identical, 46 accepted narrower, 0 narrower, exit 0 (every one of the 46 changes only .github/workflows/*.yml or the Dependabot config). Against the Python reference union (code, cross_arch) with code and cross_arch narrowing accepted under .github/: 324 identical, 29 wider, 46 accepted narrower (the same 46 commits), 1 narrower, exit 1: 9f354d56 (#123) changes compliance.yml, artifacts/requirements.yaml and docs/release-plan.md and loses cross_arch; the reference ran everything only for the .github/ path, sieve scopes that edit to no class, and the other two paths classify (--paths, 0.4.4) as code and v_closure without cross_arch. Under 0.4.2 and 0.4.3 the ./gale/ refusal made every .github/ edit run everything, so those equivalence runs never exercised scoping. Earlier, sieve 0.4.3 (2026-11-24), git mode, scratch commit objects only, the same scripts as below. On the real tree the blocker was still open then: per-job probe 0/82 scoped; the 82 refusals are 6 classifier jobs (`runs sieve classify and changed`), gustos-publish's 2 jobs (tag/dispatch `if:` not the classifier form) and 74 jobs refused because `uses: ./gale/.github/actions/setup-renode` \"is under `gale`, which a step checked out from another repository or ref, or rewrote\" (0.4.3's sieve#36 rewrite check firing on the bare word `gale` in run: text; deleting steps from a scratch copy showed a comment `(gale#289)` alone triggers it). Replay of the last 80 merged PRs: run_all 75 on the L18 tree, 75 at f0ac6e3e with scoping on and off; est. 0.2 runner-min/PR each. With the five `./gale/` uses simulated resolvable: probe 74/82 scoped (the 8 left: 6 classifier jobs, gustos-publish's 2 jobs); replay run_all 71, est. 29.5 runner-min/PR (median measured job durations from 8 push runs per workflow x skipped jobs; an estimate, blind to queueing, caches and retries); #456 and #447, which 0.4.2 refused for the word `needs` in a comment (sieve#37), scope there. Safety plants on the simulated tree: (a) [code], [cross_arch], [v_closure], [code], Verus -> no class; (b) four -> run_all; (c) two -> run_all (the top-level `env` plant makes drv-cross-arch.yml unparseable, so it runs everything for that reason; c1 covers a change outside `jobs:`); (d) two -> run_all; (e) depth-1 -> run_all, depth-2 -> [code], blob:none with full history -> run_all (`cannot read ... at the merge base`; 0.4.2 scoped the same plant to [code], both safe); (f) two -> run_all. On the real tree every plant row runs everything (the a-rows only show nothing narrows). A Dependabot-config-only edit (#537) ran everything in the simulated replay while docs/ci/sieve.md spelled that file's name (REQ-036 counts any tracked file naming it): 72 run_all, est. 22.2 min/PR on that tree. The doc now describes the file instead, and #537 scopes to no class (measured on a scratch commit of the final tree). Equivalence (sieve 0.4.3, scoping on, 400 commits to f0ac6e3e): detect-changes.sh 400/400 compared, 400 identical, 0 narrower, exit 0; Python reference union (code, cross_arch) 400/400, 371 identical, 29 wider, 0 narrower, exit 0 (`--paths` mode, so scoping is not exercised there). Earlier, sieve 0.4.2, git mode, scratch commit objects only. Safety plants on the L18 tree with the five `./gale/` uses simulated resolvable (on the real tree every row runs everything for the blocker reason): (a) a step added to rust-coverage -> [code], cross-arch -> [cross_arch], v-closure -> [v_closure], zephyr-test (matrix) -> [code], the Verus proof job -> no class (proofs run unconditionally); (b) rust-coverage `if:` gaining a term, `needs:` gaining an entry, gaining `outputs:`, and a step `if:` changed -> run_all each; (c) coverage.yml `concurrency` and drv-cross-arch.yml top-level `env` changed -> run_all each; (d) a step added to coverage.yml's and rivet-v-closure.yml's classifier jobs -> run_all each; (e) the plant (a) commit in a depth-1 clone -> run_all (`git diff failed against <base>`), in a depth-2 clone -> [code], in a blob:none clone whose promisor is unreachable -> run_all (`cannot read ... at the merge base`); a shallow or blobless checkout surfaces only as the verdict of record's reason, never as a red check; (f) the same plant with scope_leaf_edits removed or false -> run_all. sieve-pin: 75/75 self-test (L1-L5 plants on the leaf line), real tree PASS, real tree without the line FAIL exit 1. Per-job probe (one step inserted in each of 82 jobs): 0/82 scoped on the real tree, 74/82 with `./gale/` simulated (the 8 left: 6 classifier jobs, gustos-publish's 2 jobs behind its tag/dispatch `if:`). Historical replay of the last 80 merged PRs (jig's method: one classify per PR, today's config and tree, old workflow blobs, no merge_group or push runs): run_all 75 at f0ac6e3e with 0.4.0 off, 73 with 0.4.0 on, 75 with 0.4.2 off and on, 75 on the L18 tree, 73 on the L18 tree with `./gale/` simulated; estimated saving 0.2, 14.9, 0.2, 0.2, 0.2, 14.9 runner-min/PR (median measured job durations from 8 push runs per workflow x skipped jobs; an estimate). Equivalence (sieve 0.4.2, scoping on, 400 commits to f0ac6e3e): detect-changes.sh 400 identical, 0 narrower; Python reference union 371 identical, 29 wider, 0 narrower; both exit 0 (`--paths` mode, where .github/ still runs everything, so scoping is not exercised there)."
+    description: "Since 2026-12-24 (zephyr-delete-1224): the Zephyr and LLVM LTO jobs named here are gone, and so is their class. The figures are from before. Measured with sieve 0.4.4 (2026-11-25; the 0.4.5 pin gives the same classify verdicts and equivalence report, see its release verification), the released binary (shasum-verified darwin archive), git mode, scratch commit objects only, the real tree with nothing simulated. Per-job probe 74/82 scoped; the 8 left are the 6 classifier jobs (`runs sieve classify and changed`) and gustos-publish verify and publish (tag/dispatch `if:` not the classifier form). Replay of the last 80 merged PRs: run_all 71, est. 29.5 runner-min/PR (median measured job durations from 8 push runs per workflow x skipped jobs; an estimate, blind to queueing, caches and retries); the 9 that do not run everything are #537, #456, #447, #448 (no class), #519, #520 (code, cross_arch), #496, #483, #435 (code, v_closure). With scoping off the same tree and binary give run_all 75, est. 0.2 min/PR: #519, #520, #496, #483 and #435 (none touches .github/) already avoid running everything there. Leaf scoping adds exactly 4, all selecting no class and all through sieve REQ-035/036: #537 (Dependabot config, REQ-036), #456 and #447 (compliance.yml, no classifier, REQ-035), #448 (gustos-dissolve.yml, no classifier, REQ-035). The estimate therefore rests on 4 of 80 PRs (4 x 586.6 / 80, about 29.3 min/PR, 586.6 min being the summed median cost of every class); none of it comes from a scoped edit to a workflow that hosts a classifier, which no replayed PR is (the probe shows such edits can scope, 74/82). A step-name edit in each of the five Renode workflows selects no class, on this tree and on f0ac6e3e with scoping on (10/10). Safety plants: (a) [code], [cross_arch], [v_closure], [code], Verus -> no class; (b) four -> run_all; (c) two -> run_all; (d) two -> run_all; (e) depth-1 -> run_all, depth-2 -> [code], blob:none -> run_all; (f) two -> run_all. Rewrite plants (49, a step before \"Install pinned Renode\" in the flight job plus a probe edit in rust-coverage): 35 writes run everything, each refusal naming the planted job (rm, cp, tee, sed -i, tar -C, patch -d, redirection and here-doc into gale/, git -C gale checkout, cd or pushd then git, GIT_WORK_TREE, GIT_DIR, env GIT_DIR, git -c core.worktree, gh pr checkout with working-directory gale, GIT_SSH_COMMAND with git -C gale fetch, writers behind sudo, timeout, bash -c, flock -c, pnpm exec, npm exec --, uv run, $(command -v rm), sudo $RM, a function body, $( (rm) ), ${X:-$(rm)}, python3 -c shutil.rmtree, cc -o gale/x, a write through $GALE_ROOT, a shell: pwsh step that only echoes gale/x); 14 select [code] (cat, nice cat, env FOO=1 cat, git -C gale rev-parse, two git -C gale log forms, printf -v alone, cargo install --path gale, cmake -S gale, cmake --build build, python -m pip install, python -m pytest gale/tests, sudo apt-get install \"$PKG\", and west build --build-dir gale/b, the sieve#44 limit). False-skip text check over the ten path: gale workflows: no command writes under gale/ or $GALE_ROOT; the search control matched 13 of 14 planted lines, missing only the cat read. The 0.4.4 numbers equal those measured on sieve PR #42 heads 7206093, 8143d2b, a5a3bdd, ffe06e0, 05d3492 and 10bac91 (99672bd refused all 74 on `west sdk install ... \"${GITHUB_TOKEN}\"`, fixed before the release). Equivalence (sieve 0.4.4, scoping on, 400 commits to f0ac6e3e): against detect-changes.sh plain, 354 identical, 46 narrower, exit 1; with `--accept-narrowing code:.github/`, 354 identical, 46 accepted narrower, 0 narrower, exit 0 (every one of the 46 changes only .github/workflows/*.yml or the Dependabot config). Against the Python reference union (code, cross_arch) with code and cross_arch narrowing accepted under .github/: 324 identical, 29 wider, 46 accepted narrower (the same 46 commits), 1 narrower, exit 1: 9f354d56 (#123) changes compliance.yml, artifacts/requirements.yaml and docs/release-plan.md and loses cross_arch; the reference ran everything only for the .github/ path, sieve scopes that edit to no class, and the other two paths classify (--paths, 0.4.4) as code and v_closure without cross_arch. Under 0.4.2 and 0.4.3 the ./gale/ refusal made every .github/ edit run everything, so those equivalence runs never exercised scoping. Earlier, sieve 0.4.3 (2026-11-24), git mode, scratch commit objects only, the same scripts as below. On the real tree the blocker was still open then: per-job probe 0/82 scoped; the 82 refusals are 6 classifier jobs (`runs sieve classify and changed`), gustos-publish's 2 jobs (tag/dispatch `if:` not the classifier form) and 74 jobs refused because `uses: ./gale/.github/actions/setup-renode` \"is under `gale`, which a step checked out from another repository or ref, or rewrote\" (0.4.3's sieve#36 rewrite check firing on the bare word `gale` in run: text; deleting steps from a scratch copy showed a comment `(gale#289)` alone triggers it). Replay of the last 80 merged PRs: run_all 75 on the L18 tree, 75 at f0ac6e3e with scoping on and off; est. 0.2 runner-min/PR each. With the five `./gale/` uses simulated resolvable: probe 74/82 scoped (the 8 left: 6 classifier jobs, gustos-publish's 2 jobs); replay run_all 71, est. 29.5 runner-min/PR (median measured job durations from 8 push runs per workflow x skipped jobs; an estimate, blind to queueing, caches and retries); #456 and #447, which 0.4.2 refused for the word `needs` in a comment (sieve#37), scope there. Safety plants on the simulated tree: (a) [code], [cross_arch], [v_closure], [code], Verus -> no class; (b) four -> run_all; (c) two -> run_all (the top-level `env` plant makes drv-cross-arch.yml unparseable, so it runs everything for that reason; c1 covers a change outside `jobs:`); (d) two -> run_all; (e) depth-1 -> run_all, depth-2 -> [code], blob:none with full history -> run_all (`cannot read ... at the merge base`; 0.4.2 scoped the same plant to [code], both safe); (f) two -> run_all. On the real tree every plant row runs everything (the a-rows only show nothing narrows). A Dependabot-config-only edit (#537) ran everything in the simulated replay while docs/ci/sieve.md spelled that file's name (REQ-036 counts any tracked file naming it): 72 run_all, est. 22.2 min/PR on that tree. The doc now describes the file instead, and #537 scopes to no class (measured on a scratch commit of the final tree). Equivalence (sieve 0.4.3, scoping on, 400 commits to f0ac6e3e): detect-changes.sh 400/400 compared, 400 identical, 0 narrower, exit 0; Python reference union (code, cross_arch) 400/400, 371 identical, 29 wider, 0 narrower, exit 0 (`--paths` mode, so scoping is not exercised there). Earlier, sieve 0.4.2, git mode, scratch commit objects only. Safety plants on the L18 tree with the five `./gale/` uses simulated resolvable (on the real tree every row runs everything for the blocker reason): (a) a step added to rust-coverage -> [code], cross-arch -> [cross_arch], v-closure -> [v_closure], zephyr-test (matrix) -> [code], the Verus proof job -> no class (proofs run unconditionally); (b) rust-coverage `if:` gaining a term, `needs:` gaining an entry, gaining `outputs:`, and a step `if:` changed -> run_all each; (c) coverage.yml `concurrency` and drv-cross-arch.yml top-level `env` changed -> run_all each; (d) a step added to coverage.yml's and rivet-v-closure.yml's classifier jobs -> run_all each; (e) the plant (a) commit in a depth-1 clone -> run_all (`git diff failed against <base>`), in a depth-2 clone -> [code], in a blob:none clone whose promisor is unreachable -> run_all (`cannot read ... at the merge base`); a shallow or blobless checkout surfaces only as the verdict of record's reason, never as a red check; (f) the same plant with scope_leaf_edits removed or false -> run_all. sieve-pin: 75/75 self-test (L1-L5 plants on the leaf line), real tree PASS, real tree without the line FAIL exit 1. Per-job probe (one step inserted in each of 82 jobs): 0/82 scoped on the real tree, 74/82 with `./gale/` simulated (the 8 left: 6 classifier jobs, gustos-publish's 2 jobs behind its tag/dispatch `if:`). Historical replay of the last 80 merged PRs (jig's method: one classify per PR, today's config and tree, old workflow blobs, no merge_group or push runs): run_all 75 at f0ac6e3e with 0.4.0 off, 73 with 0.4.0 on, 75 with 0.4.2 off and on, 75 on the L18 tree, 73 on the L18 tree with `./gale/` simulated; estimated saving 0.2, 14.9, 0.2, 0.2, 0.2, 14.9 runner-min/PR (median measured job durations from 8 push runs per workflow x skipped jobs; an estimate). Equivalence (sieve 0.4.2, scoping on, 400 commits to f0ac6e3e): detect-changes.sh 400 identical, 0 narrower; Python reference union 371 identical, 29 wider, 0 narrower; both exit 0 (`--paths` mode, where .github/ still runs everything, so scoping is not exercised there)."
     tags: [ci, sieve, gate, verification, gale#294]
     fields:
       method: automated-test
@@ -5959,16 +6587,52 @@ artifacts:
       model: claude-opus-5-5
       timestamp: 2026-11-22T22:00:00Z
 
+  - id: REQ-CI-SIEVE-004
+    type: sw-req
+    title: The Zephyr CI jobs run on every pull request that changes something a Zephyr build reads, and on no other
+    status: obsolete
+    description: "ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record as it stood: Raised 2026-12-18: on the last 30 merged PRs (#559 to #604) the sieve-controlled jobs used 295 hours and 3 of 1,860 jobs skipped, because every heavy job read one class, `code`. SHALL: (1) sieve.toml has a class `zephyr` whose inputs sieve derives from the ffi crate's Cargo graph and the Zephyr module, plus the one repo script those workflows run (tools/coverage-delta.py); (2) the jobs of zephyr-tests.yml and llvm-lto.yml and the Zephyr legs of coverage.yml read only `zephyr`; (3) `code`, `cross_arch` and `v_closure` select no less than before on any tracked file; (4) every path no class claims, every toolchain, Bazel and sieve file, the fork pin, and every event but pull_request still run everything, so each merge to main runs all Zephyr jobs. Limit: src/ alone does not select `zephyr`; those builds read plain/, and the required job Verus-Strip Gate, which never skips, fails if the two differ."
+    tags: [ci, sieve, gate, zephyr]
+    fields:
+      priority: should
+      req-type: constraint
+      verification-criteria: "check-workflows and check-graph exit 0; a file-by-file comparison of the old and new sieve.toml over every tracked file, and over the last 400 first-parent commits, shows no class but the Zephyr jobs' narrower; planted edits to a Zephyr C source, Kconfig, CMakeLists, module.yml, the ffi crate, plain/, the fork pin, zephyr-tests.yml and coverage-delta.py each select `zephyr`, and edits to gust, a driver, tools/xtask and artifacts do not"
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+      - type: traces-to
+        target: REQ-CI-SIEVE-001
+    provenance:
+      created-by: ai-assisted
+      model: claude-opus-5-5
+      timestamp: 2026-12-19T00:00:00Z
+
+  - id: VER-CI-SIEVE-004
+    type: sw-verification
+    title: "The zephyr class narrows only the Zephyr jobs, and each planted Zephyr input still selects them"
+    status: obsolete
+    description: "ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record as it stood: Measured 2026-12-19 with the released sieve 0.4.5. Old against new sieve.toml: 1,459 tracked files one at a time and 400 first-parent commits, 0 narrower in `code`, `cross_arch` and `v_closure` (6, 8 and 8 commits wider). Replay of 30 merged PRs (#559 to #604) in git mode: 17 still start the Zephyr jobs, and 7,609 of 17,382 measured Zephyr job minutes (44 %) would not have been spent. check-graph was also run on a draft of the class against the compiler's dependency file of a thumbv7m ffi build (2609/2609 controls). Replay of 322 failed runs back to 2026-06: of 29 pull-request runs that failed in a build or test step, 7 would not have selected `zephyr`: 3 changed zephyr-tests.yml itself, which today runs everything, and 4 were CI-only edits without a plausible link to the failure; their logs have expired, so the causes are not proven. Not covered: the C inputs come from the module directory, not from a build trace, and the planted edits test selection only; no faulty Zephyr build was run in CI."
+    tags: [ci, sieve, gate, zephyr, verification]
+    fields:
+      method: automated-test
+    links:
+      - type: verifies
+        target: REQ-CI-SIEVE-004
+    provenance:
+      created-by: ai-assisted
+      model: claude-opus-5-5
+      timestamp: 2026-12-19T00:00:00Z
+
   - id: REQ-CI-SIEVE-OBSERVE-001
     type: sw-req
     title: Each sieve skip in the judged window (the last N first-parent commits of main) is checked against main after the merge, and what cannot be compared is reported as uncompared
     status: implemented
-    description: "Follow-up to REQ-CI-SIEVE-001 clause (8). A pull request's verdict of record skips jobs; the push run on main after the merge runs every gated job (the classifier workflows also carry merge_group triggers, but no merge-group run is read). SHALL: (1) `cargo xtask observe [--since-days N | --commits N] [--format text|json]` judges the first-parent commits of origin/main; for each it takes the pull request merged as that commit (a PR that only lists the commit does not count), for each workflow running `sieve classify` that PR's LAST record per classifier job (the latest pull_request run of the workflow on the PR head SHA, and in it the sieve-verdict-<workflow>-<job>-<run_attempt> artifact with the highest attempt; an older attempt is never a fallback, even when the newest record has expired), and the latest push run of the same workflow on the merge commit with its job conclusions over every attempt (a failure in any attempt counts as failed); (2) it runs `sieve observe --config sieve.toml --verdict <record> --results <jobs.json> --format json` and counts each listed job as a miss, and it trusts the output only when sieve's exit code (0 or 1) agrees with the listed misses; (3) a pair it cannot compare (no PR merged as the commit, no PR run, no record, an expired record, no push run yet, a push run or job not completed, sieve comparing no skipped job of the pair -- the PR skipped nothing, or each skipped job concluded cancelled, skipped, startup_failure, neutral, stale or null on main, which sieve reports under uncompared_skipped_jobs with compared_skipped_jobs 0 -- a failed GitHub call or download, sieve refusing) is UNCOMPARED with its reason, never \"no miss\"; sieve output without a `misses` array, a non-negative integer `compared_skipped_jobs` or an `uncompared_skipped_jobs` array, and a GitHub record missing a field it reads, are failed calls, never a 0, \"\" or \"none\" default; an unreadable workflow file refuses; the report reads `m miss(es) of N compared, U uncompared` and also counts the skipped jobs sieve judged; (4) exit 1 any miss; exit 3 (refused, not a pass) when no skipped job was compared at all or any pair is uncompared by a failed GitHub call, download or sieve call; else exit 0 (benign uncompared pairs are warnings); exit 2 usage; (4a) the window: each run judges only the last N first-parent commits (the workflow: 20, daily), nothing carries over between runs and a failed call is not retried, so a commit that leaves the window uncompared is never judged; (5) GitHub is read through `gh` behind a trait, so the planted cases run on fixtures; (6) .github/workflows/sieve-observe.yml runs it daily (schedule) and on workflow_dispatch only, with no pull_request trigger, not as a required context, with the read-only token (contents, actions and pull-requests read), the pinned sieve from .github/actions/setup-sieve, `cargo xtask observe --self-test` before judging, and the text report in the job summary; a miss or a refusal fails the job. What it cannot see: a job that passed on main reveals nothing; a skipped job that would have passed is invisible by design; a failure on main caused only by commits merged while the PR was open still counts against the PR's verdict; a PR with no run on its last head SHA has no record; and only workflows that run `sieve classify` today are judged. Kill criterion: a job fails on main after its PR's last verdict of record skipped it and the counter does not report a miss, or an uncompared pair (no PR, no record, an expired record, a run in progress, a skipped job cancelled or skipped on main) is counted as compared or as no miss, or a run that compared no skipped job, or hit a failed GitHub call, exits 0, or a missing or malformed sieve or GitHub field is read as a clean default."
+    description: "Follow-up to REQ-CI-SIEVE-001 clause (8). A pull request's verdict of record skips jobs; the push run on main after the merge runs every gated job (the classifier workflows also carry merge_group triggers, but no merge-group run is read). SHALL: (1) `cargo xtask observe [--since-days N | --commits N] [--format text|json]` judges the first-parent commits of origin/main; for each it takes the pull request merged as that commit (a PR that only lists the commit does not count), for each workflow running `sieve classify` that PR's LAST record per classifier job (the latest pull_request run of the workflow on the PR head SHA, and in it the sieve-verdict-<workflow>-<job>-<run_attempt> artifact with the highest attempt; an older attempt is never a fallback, even when the newest record has expired), and the latest push run of the same workflow on the merge commit with its job conclusions over every attempt (a failure in any attempt counts as failed); (2) it runs `sieve observe --config sieve.toml --verdict <record> --results <jobs.json> --format json` and counts each listed job as a miss, and it trusts the output only when sieve's exit code (0 or 1) agrees with the listed misses; (3) a pair it cannot compare (no PR merged as the commit, no PR run, no record, an expired record, no push run yet, a push run or job not completed, sieve comparing no skipped job of the pair -- the PR skipped nothing, or each skipped job concluded cancelled, skipped, startup_failure, neutral, stale or null on main, which sieve reports under uncompared_skipped_jobs with compared_skipped_jobs 0 -- a failed GitHub call or download, sieve refusing) is UNCOMPARED with its reason, never \"no miss\"; sieve output without a `misses` array, a non-negative integer `compared_skipped_jobs` or an `uncompared_skipped_jobs` array, and a GitHub record missing a field it reads, are failed calls, never a 0, \"\" or \"none\" default; an unreadable workflow file refuses; the report reads `m miss(es) of N compared, U uncompared` and also counts the skipped jobs sieve judged; (4) exit 1 any miss; exit 4 (nothing to judge, not a pass; the workflow shows a warning) when sieve answered for every pair and no pull request had skipped a job, and the last 14 days hold a compared skip or no merge; exit 3 (refused, not a pass) when no skipped job was compared for any other reason or any pair is uncompared by a failed GitHub call, download or sieve call; else exit 0 (benign uncompared pairs are warnings); exit 2 usage; (4a) the window: each run judges only the last N first-parent commits (the workflow: 20, daily), nothing carries over between runs and a failed call is not retried, so a commit that leaves the window uncompared is never judged; (5) GitHub is read through `gh` behind a trait, so the planted cases run on fixtures; (6) .github/workflows/sieve-observe.yml runs it daily (schedule) and on workflow_dispatch only, with no pull_request trigger, not as a required context, with the read-only token (contents, actions and pull-requests read), the pinned sieve from .github/actions/setup-sieve, `cargo xtask observe --self-test` before judging, and the text report in the job summary; a miss or a refusal fails the job. What it cannot see: a job that passed on main reveals nothing; a skipped job that would have passed is invisible by design; a failure on main caused only by commits merged while the PR was open still counts against the PR's verdict; a PR with no run on its last head SHA has no record; and only workflows that run `sieve classify` today are judged. Kill criterion: a job fails on main after its PR's last verdict of record skipped it and the counter does not report a miss, or an uncompared pair (no PR, no record, an expired record, a run in progress, a skipped job cancelled or skipped on main) is counted as compared or as no miss, or a run that compared no skipped job, or hit a failed GitHub call, exits 0, or a missing or malformed sieve or GitHub field is read as a clean default."
     tags: [ci, sieve, gate, gale#294]
     fields:
       priority: should
       req-type: constraint
-      verification-criteria: "`cargo xtask observe --self-test` with the pinned sieve passes all planted cases and their positive controls: (a) record code=false, the code-gated job failed on main -> 1 miss, exit 1 (control: the job passed -> 0 misses); (b) code=true, the job failed -> 0 misses; (c) no PR for the commit -> uncompared (control: with a PR -> compared); (d) PR runs exist but the record expired -> uncompared (control: not expired -> compared, 1 miss); (e) attempt 1 false and attempt 2 true, the job failed on main -> 0 misses, swapped -> 1 miss; (f) zero compared -> exit 3 (control: one compared -> exit 0); (g) the push run, or one of its jobs, in progress -> uncompared (control: completed -> compared, 1 miss); (h) the skipped gated job cancelled, skipped, startup_failure, neutral, stale or null on main -> uncompared, alone exit 3 (control: failed -> 1 miss); (i) a failed jobs call plus a pair that skipped nothing -> exit 3; (k) nothing skipped anywhere -> exit 3; (j) each of the pulls, PR runs, push runs, artifacts, jobs and record calls failing -> uncompared and exit 3 (control: none fails -> exit 0); (m) malformed sieve output (compared_skipped_jobs missing, a string or non-integer; misses missing or not an array; uncompared_skipped_jobs missing) -> exit 3 (control: well-formed -> exit 0); (n) GitHub records missing a read field -> error (control: well-formed parses); (w) an unreadable workflow file -> refused (control: readable -> listed). Each new plant is red on the code before the fix. The same cases pass as unit tests in `cargo test --manifest-path tools/xtask/Cargo.toml`."
+      verification-criteria: "`cargo xtask observe --self-test` with the pinned sieve passes all planted cases and their positive controls: (a) record code=false, the code-gated job failed on main -> 1 miss, exit 1 (control: the job passed -> 0 misses); (b) code=true, the job failed -> 0 misses; (c) no PR for the commit -> uncompared (control: with a PR -> compared); (d) PR runs exist but the record expired -> uncompared (control: not expired -> compared, 1 miss); (e) attempt 1 false and attempt 2 true, the job failed on main -> 0 misses, swapped -> 1 miss; (f) zero compared -> exit 3 (control: one compared -> exit 0); (g) the push run, or one of its jobs, in progress -> uncompared (control: completed -> compared, 1 miss); (h) the skipped gated job cancelled, skipped, startup_failure, neutral, stale or null on main -> uncompared, alone exit 3 (control: failed -> 1 miss); (i) a failed jobs call plus a pair that skipped nothing -> exit 3; (k) nothing skipped anywhere -> exit 4, but exit 3 beside a commit without a PR, an expired record or a skipped job cancelled on main, and with no commit at all; (j) each of the pulls, PR runs, push runs, artifacts, jobs and record calls failing -> uncompared and exit 3 (control: none fails -> exit 0); (m) malformed sieve output (compared_skipped_jobs missing, a string or non-integer; misses missing or not an array; uncompared_skipped_jobs missing) -> exit 3 (control: well-formed -> exit 0); (n) GitHub records missing a read field -> error (control: well-formed parses); (w) an unreadable workflow file -> refused (control: readable -> listed). Each new plant is red on the code before the fix. The same cases pass as unit tests in `cargo test --manifest-path tools/xtask/Cargo.toml`."
     links:
       - type: derives-from
         target: SYSREQ-BYOOS-001
@@ -5983,7 +6647,7 @@ artifacts:
     type: sw-verification
     title: "The observed-miss counter gives each planted verdict through the real sieve, and leaves what it cannot compare uncompared"
     status: implemented
-    description: "Implementation: tools/xtask/src/observe.rs (`cargo xtask observe`), GitHub reads through `gh api --paginate` and `gh run download` behind the Forge trait, the sieve call behind the Observer trait; .github/workflows/sieve-observe.yml (schedule 05:37 UTC daily and workflow_dispatch, read-only token, ubuntu-24.04, 30-minute timeout, SHA-pinned actions, Rust 1.100.0, pinned sieve via setup-sieve plus the PATH check, `--self-test` before judging, text report in the job summary). CI pins sieve 0.4.5 (.github/actions/setup-sieve; 0.4.4 when this was measured, and with 0.4.5 on 2026-12-01 `cargo xtask observe --self-test` again held 49/49, exit 0); its `observe` output carries compared_skipped_jobs and uncompared_skipped_jobs (measured: a skipped gated job that concluded cancelled, skipped, startup_failure, neutral, stale, null or \"none\" on main is listed under uncompared_skipped_jobs with compared_skipped_jobs 0 and exit 0; success and failure/timed_out are compared, failure/timed_out exit 1). Planted cases, `cargo xtask observe --self-test`, through the real sieve 0.4.4: 49/49 held, exit 0. The same 49 planted against the code before the review fixes (69ad5e01, with its GhForge field mapping moved verbatim into parse functions): 20/49 held, exit 1 -- every new plant (h, h2, i, k, the six j, the six m, the five n, w) and the re-scoped (b) and (e) were red, every control held. An earlier 14-case set held 14/14 with sieve 0.4.0 and 0.4.3; that set did not exercise the failures below. Cases: (a) code=false, the code-gated job failed on main -> 1 miss, exit 1; (a+) the job passed -> 0 misses, exit 0; (b) code=true, the job failed -> 0 misses; (c) no PR -> uncompared, (c+) with a PR -> compared; (d) expired record -> uncompared, (d+) not expired -> 1 miss; (e) attempt 1 false, attempt 2 true, the job failed -> 0 misses, (e+) swapped -> 1 miss; (f) zero compared -> exit 3, (f+) one compared -> exit 0; (g) push run in_progress -> uncompared, (g2) one push job in_progress -> uncompared, (g+) completed -> 1 miss; (h) x6 the skipped job cancelled/skipped/startup_failure/neutral/stale/null on main -> 0 compared, exit 3, (h2) beside a compared pair -> exit 0, (h+) failed -> 1 miss; (i) failed jobs call + a pair with nothing skipped -> exit 3; (k) nothing skipped -> exit 3; (j) x6 each forge call failing -> uncompared, exit 3, (j+) none failing -> exit 0; (m) x6 malformed sieve output -> exit 3, (m+) well-formed -> exit 0; (n) x5 GitHub records missing a field -> error, (n+) x4 well-formed parse; (w) unreadable workflow file -> refused, (w+) readable -> listed. (b) and (e) now carry a second, clean commit: a PR that skipped nothing is uncompared, so alone it would refuse. The same cases are unit tests (26 observe tests; `cargo test --locked --no-fail-fast` in tools/xtask: 56 + 19 passed, with a stand-in for sieve's rule), plus: no PR run, no push run and no record artifact each uncompared; a PR that lists the commit but was not merged as it does not count; a failure in push attempt 1 still counts when attempt 2 is green; a sieve refusal is uncompared; sieve output whose exit code disagrees with its listed misses is not trusted. Mutations: picking the lowest attempt instead of the highest fails 3 unit tests; judging a push run that is not completed fails (g) in the self-test (13/14, exit 1); a sieve path that cannot run refuses (exit 3). The workflow's sieve wiring is covered by `cargo xtask check sieve-pin` (the `sieve --version` step makes it a sieve-running job): without setup-sieve the gate exits 1; `toolchain: stable` makes toolchain-pin exit 1. First real run (2026-11-24, `--commits 10`, origin/main at f0ac6e3e, sieve 0.4.0, the code before the review fixes): 0 misses of 6 compared, 54 uncompared, 0 skipped jobs judged; under the current rule those 6 pairs skipped nothing, so they are uncompared and that run would refuse (exit 3) instead of passing. The 6 compared pairs are #543's six classifier workflows; #543 changed .github/** so its PR ran everything, and the report says no compared pair could have shown a miss. Uncompared: 49 pairs of #532..#542 whose PR runs carry no sieve-verdict artifact (before the --record wiring), and 5 rivet-v-closure pairs with no push run (that workflow had a push `paths:` filter then). An earlier run hit a transient HTTP 401 from the API on one commit; its six pairs were reported uncompared with that reason, not as no miss. Not verified here: the workflow on an Actions runner (it has not run yet), a real miss (none has occurred among the compared pairs), and artifact expiry on real data (the oldest record is from 2026-11-22)."
+    description: "Implementation: tools/xtask/src/observe.rs (`cargo xtask observe`), GitHub reads through `gh api --paginate` and `gh run download` behind the Forge trait, the sieve call behind the Observer trait; .github/workflows/sieve-observe.yml (schedule 05:37 UTC daily and workflow_dispatch, read-only token, ubuntu-24.04, 30-minute timeout, SHA-pinned actions, Rust 1.100.0, pinned sieve via setup-sieve plus the PATH check, `--self-test` before judging, text report in the job summary). CI pins sieve 0.4.5 (.github/actions/setup-sieve; 0.4.4 when this was measured, and with 0.4.5 on 2026-12-01 `cargo xtask observe --self-test` again held 49/49, exit 0); its `observe` output carries compared_skipped_jobs and uncompared_skipped_jobs (measured: a skipped gated job that concluded cancelled, skipped, startup_failure, neutral, stale, null or \"none\" on main is listed under uncompared_skipped_jobs with compared_skipped_jobs 0 and exit 0; success and failure/timed_out are compared, failure/timed_out exit 1). Planted cases, `cargo xtask observe --self-test`, through the real sieve 0.4.4: 49/49 held, exit 0. The same 49 planted against the code before the review fixes (69ad5e01, with its GhForge field mapping moved verbatim into parse functions): 20/49 held, exit 1 -- every new plant (h, h2, i, k, the six j, the six m, the five n, w) and the re-scoped (b) and (e) were red, every control held. An earlier 14-case set held 14/14 with sieve 0.4.0 and 0.4.3; that set did not exercise the failures below. Cases: (a) code=false, the code-gated job failed on main -> 1 miss, exit 1; (a+) the job passed -> 0 misses, exit 0; (b) code=true, the job failed -> 0 misses; (c) no PR -> uncompared, (c+) with a PR -> compared; (d) expired record -> uncompared, (d+) not expired -> 1 miss; (e) attempt 1 false, attempt 2 true, the job failed -> 0 misses, (e+) swapped -> 1 miss; (f) zero compared -> exit 3, (f+) one compared -> exit 0; (g) push run in_progress -> uncompared, (g2) one push job in_progress -> uncompared, (g+) completed -> 1 miss; (h) x6 the skipped job cancelled/skipped/startup_failure/neutral/stale/null on main -> 0 compared, exit 3, (h2) beside a compared pair -> exit 0, (h+) failed -> 1 miss; (i) failed jobs call + a pair with nothing skipped -> exit 3; (k) nothing skipped -> exit 4 (exit 3 until 2026-12-18), (k2)-(k5) the same with an unknown pair or with no commit -> exit 3; (j) x6 each forge call failing -> uncompared, exit 3, (j+) none failing -> exit 0; (m) x6 malformed sieve output -> exit 3, (m+) well-formed -> exit 0; (n) x5 GitHub records missing a field -> error, (n+) x4 well-formed parse; (w) unreadable workflow file -> refused, (w+) readable -> listed. (b) and (e) now carry a second, clean commit: a PR that skipped nothing is uncompared, so alone it would refuse. The same cases are unit tests (26 observe tests; `cargo test --locked --no-fail-fast` in tools/xtask: 56 + 19 passed, with a stand-in for sieve's rule), plus: no PR run, no push run and no record artifact each uncompared; a PR that lists the commit but was not merged as it does not count; a failure in push attempt 1 still counts when attempt 2 is green; a sieve refusal is uncompared; sieve output whose exit code disagrees with its listed misses is not trusted. Mutations: picking the lowest attempt instead of the highest fails 3 unit tests; judging a push run that is not completed fails (g) in the self-test (13/14, exit 1); a sieve path that cannot run refuses (exit 3). The workflow's sieve wiring is covered by `cargo xtask check sieve-pin` (the `sieve --version` step makes it a sieve-running job): without setup-sieve the gate exits 1; `toolchain: stable` makes toolchain-pin exit 1. First real run (2026-11-24, `--commits 10`, origin/main at f0ac6e3e, sieve 0.4.0, the code before the review fixes): 0 misses of 6 compared, 54 uncompared, 0 skipped jobs judged; under the current rule those 6 pairs skipped nothing, so they are uncompared and that run would refuse (exit 3) instead of passing. The 6 compared pairs are #543's six classifier workflows; #543 changed .github/** so its PR ran everything, and the report says no compared pair could have shown a miss. Uncompared: 49 pairs of #532..#542 whose PR runs carry no sieve-verdict artifact (before the --record wiring), and 5 rivet-v-closure pairs with no push run (that workflow had a push `paths:` filter then). An earlier run hit a transient HTTP 401 from the API on one commit; its six pairs were reported uncompared with that reason, not as no miss. Not verified here: the workflow on an Actions runner (it has not run yet), a real miss (none has occurred among the compared pairs), and artifact expiry on real data (the oldest record is from 2026-11-22)."
     tags: [ci, sieve, gate, verification, gale#294]
     fields:
       method: automated-test
@@ -6019,7 +6683,7 @@ artifacts:
     type: sw-verification
     title: "verus-strip as a wasmtime component matches native on 55/55 src files and the --check report; every plant gives its verdict"
     status: implemented
-    description: "Implementation: tools/xtask/src/gates/verus_strip_wasm.rs (`cargo xtask check verus-strip-wasm`), job `verus-strip runs as a WASI component (wasmtime)` in .github/workflows/bazel-tests.yml (wasmtime v42.0.1, wasmtime-v42.0.1-x86_64-linux.tar.xz, sha256 dd5253f3cb521bb094f9951c3d2c45c746b31e5723b07ce56f162ec9bab44d59, equal to the asset digest the release API reports). Measured locally (macOS arm64, wasmtime 42.0.1, Rust 1.100.0, component 1.48 MB): real check `56 compared (55 src files + the --check report): 56 identical, 0 differ`, exit 0. The `--check src plain/src` report reads `Checked 55 files: 53 OK, 2 diverged` (cbprintf.rs, zms.rs) with exit 1 on both sides; that divergence exists on main, is outside the 43-file list of tools/verus-strip/tests/gate.rs, and is not this gate's property. `--self-test`: 9/9 held, exit 0 -- identical staged inputs exit 0; (a) perturbed src/sem.rs on the wasm side exit 1 (`stdout differs at byte ...`); (b) missing runtime exit 3; (c) empty src dir exit 3; (d) 3 inputs against a floor of 4 exit 3; plus first_diff and gate.rs-list checks. The first version of plant (a) appended its item after `} // verus!`, which verus-strip does not emit: the self-test caught that (a) passed (exit 0, WRONG) and the plant now goes inside the block. Manual plant: a component built from a strip_file that appends one comment line after formatting -> exit 1, `1 identical, 55 differ`; restored component -> exit 0, 56 identical. (A first manual plant that prepended the comment before prettyplease was a no-op, since prettyplease drops it: 56 identical, exit 0, and the altered component's bytes differed only in code that does not reach the output.) Usage: missing --native/--wasm/--runtime -> exit 3; only some of them -> exit 2. `cargo test --locked --no-fail-fast` in tools/xtask: 58 + 19 passed. Not verified here: the job on an Actions runner (Linux x86_64) before it has run there. Update 2026-11-28: gust-target-gen no longer panics on bad input (exit 1 input rejected, 2 usage, 3 I/O), so plant (d) now gives exit 3 on both sides and differs on stderr only (`os error 2` vs `os error 44`, `stderr differs at byte 117 (native 120 B, wasm 121 B)`); the component now imports wasi:cli/exit exit-with-code, which wasmtime 42.0.1 provides only under `-S cli-exit-with-code` (the gate passes it). Measured locally (macOS arm64) under wasmtime 42.0.1 and 50.0.1: self-test 10/10, real check 15 identical, 0 differ."
+    description: "Since 2026-12-24 (zephyr-delete-1224): src/ has 23 files. The figures here are from before 34 modules were removed. Implementation: tools/xtask/src/gates/verus_strip_wasm.rs (`cargo xtask check verus-strip-wasm`), job `verus-strip runs as a WASI component (wasmtime)` in .github/workflows/bazel-tests.yml (wasmtime v42.0.1, wasmtime-v42.0.1-x86_64-linux.tar.xz, sha256 dd5253f3cb521bb094f9951c3d2c45c746b31e5723b07ce56f162ec9bab44d59, equal to the asset digest the release API reports). Measured locally (macOS arm64, wasmtime 42.0.1, Rust 1.100.0, component 1.48 MB): real check `56 compared (55 src files + the --check report): 56 identical, 0 differ`, exit 0. The `--check src plain/src` report reads `Checked 55 files: 53 OK, 2 diverged` (cbprintf.rs, zms.rs) with exit 1 on both sides; that divergence exists on main, is outside the 43-file list of tools/verus-strip/tests/gate.rs, and is not this gate's property. `--self-test`: 9/9 held, exit 0 -- identical staged inputs exit 0; (a) perturbed src/sem.rs on the wasm side exit 1 (`stdout differs at byte ...`); (b) missing runtime exit 3; (c) empty src dir exit 3; (d) 3 inputs against a floor of 4 exit 3; plus first_diff and gate.rs-list checks. The first version of plant (a) appended its item after `} // verus!`, which verus-strip does not emit: the self-test caught that (a) passed (exit 0, WRONG) and the plant now goes inside the block. Manual plant: a component built from a strip_file that appends one comment line after formatting -> exit 1, `1 identical, 55 differ`; restored component -> exit 0, 56 identical. (A first manual plant that prepended the comment before prettyplease was a no-op, since prettyplease drops it: 56 identical, exit 0, and the altered component's bytes differed only in code that does not reach the output.) Usage: missing --native/--wasm/--runtime -> exit 3; only some of them -> exit 2. `cargo test --locked --no-fail-fast` in tools/xtask: 58 + 19 passed. Not verified here: the job on an Actions runner (Linux x86_64) before it has run there. Update 2026-11-28: gust-target-gen no longer panics on bad input (exit 1 input rejected, 2 usage, 3 I/O), so plant (d) now gives exit 3 on both sides and differs on stderr only (`os error 2` vs `os error 44`, `stderr differs at byte 117 (native 120 B, wasm 121 B)`); the component now imports wasi:cli/exit exit-with-code, which wasmtime 42.0.1 provides only under `-S cli-exit-with-code` (the gate passes it). Measured locally (macOS arm64) under wasmtime 42.0.1 and 50.0.1: self-test 10/10, real check 15 identical, 0 differ."
     tags: [ci, gate, wasm, verus-strip, verification]
     fields:
       method: automated-test

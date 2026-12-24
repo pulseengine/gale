@@ -1,13 +1,17 @@
-# Gale
+# gale
 
-**Gale is a Rust reimplementation of the Zephyr RTOS kernel primitives, with
-machine-checked proofs on its source** — semaphores, mutexes, queues, scheduler,
-and more — aimed at ASIL-D safety-critical embedded. The same primitives also compile to WebAssembly and
-*dissolve* to bare-metal native code (no runtime ships): that's **gust**, gale's
-smallest mini-OS, which runs on a tiny trusted native shim (just the mmio + irq
-capability). Verification runs on three independent engines — Verus (SMT/Z3), Rocq,
-and Lean. What "verified" does and does not cover is spelled out in the
-[claims ledger](docs/safety/verification-honesty.md); the honest bounds are below.
+gale is a set of operating system parts for microcontrollers, written in Rust and
+compiled through WebAssembly to native code; together they form gust, a small
+operating system.
+
+No WebAssembly runtime ships on the device. gust runs on a small native layer that
+gives access to hardware registers and interrupts. The parts are aimed at safety-critical
+use, but not certified. What the proofs cover and what not is spelled out in the
+[claims ledger](docs/safety/verification-honesty.md); the bounds are also below.
+
+gale no longer supports Zephyr. The last release with that support is v0.10.0; its
+[release page](https://github.com/pulseengine/gale/releases/tag/v0.10.0) says what is
+missing in it.
 
 <sub><b>House jargon, once:</b> <i>dissolve</i> = statically compile the wasm away
 into native so nothing interprets at runtime · <i>meld → loom → synth</i> = the
@@ -16,10 +20,24 @@ dissolve pipeline (fuse components → inline → AOT-compile to the MCU) ·
 only a small mmio capability (<code>gust:hal</code>) · <i>TCB</i> = trusted computing
 base, the native code you must trust.</sub>
 
+> **Known faults in gust's partition switch and memory protection** in v0.4.0 to v0.10.0 and
+> on `main`; (3) since v0.7.0:
+> (1) If your region-swap function reports that the memory protection couldn't be set, the switch
+> ignores this and starts the next partition anyway, usually with the previous one's memory rights.
+> In that case, don't return from your function: bring your outputs to a safe state and stop there.
+> (2) Memory that a partition may write can also be executed as code (see `src/mpu_switch.rs`). You
+> can mark it as never executable in your own `mpu_write` function.
+> (3) If you link `iso-core-fused-cm3.o`, register r11 must be 0 in every call into it. Otherwise the
+> memory protection table may not be set up. There is no fixed release yet.
+>
+> gust:os (gale-nano 0.6.0 to 0.10.0, and the sources since v0.4.0): after 1,024 bytes of log text
+> in total, or one longer text, the whole component stops, including its clock and tasks. There is
+> no fixed version yet; until there is, don't use its log function in a program that has to keep
+> running.
+
 **Build & test**
 [![Rust CI](https://github.com/pulseengine/gale/actions/workflows/bazel-tests.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/bazel-tests.yml)
-[![Zephyr Tests](https://github.com/pulseengine/gale/actions/workflows/zephyr-tests.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/zephyr-tests.yml)
-[![Renode Tests](https://github.com/pulseengine/gale/actions/workflows/renode-tests.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/renode-tests.yml)
+[![gust on Renode](https://github.com/pulseengine/gale/actions/workflows/gust-renode.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/gust-renode.yml)
 [![codecov](https://codecov.io/gh/pulseengine/gale/graph/badge.svg)](https://codecov.io/gh/pulseengine/gale)
 
 **Verification & dynamic analysis**
@@ -28,15 +46,11 @@ base, the native code you must trust.</sub>
 [![Fuzz Smoke](https://github.com/pulseengine/gale/actions/workflows/fuzz-smoke.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/fuzz-smoke.yml)
 [![Nightly](https://github.com/pulseengine/gale/actions/workflows/nightly.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/nightly.yml)
 
-Rust replacement for Zephyr RTOS kernel primitives, ASIL-D targeted (not certified). Proofs are on the source: Verus (SMT/Z3) contracts on 56 modules, 10 fully proven Rocq files over abstract models, Lean for scheduling theory and abstract models. A green formal-verification run certifies the checked subset, not total proof; the limits are below.
-
 > **Honest reading of "formally verified"** (full claims ledger:
 > [docs/safety/verification-honesty.md](docs/safety/verification-honesty.md)):
-> the proofs are on the Rust/wasm **source** — Verus SMT on 56 modules (subject to
-> 135 named `external_body` trust units; 5 modules -- ipc, net_buf, pm, mmu,
-> usage -- are wholly `external_body`, so nothing in them is checked), 10 Rocq abstract-model invariant proofs
-> (incl. the gust executor's no-lost-wakeups), partial proofs for the abstract
-> scheduler model, and Lean scheduling theory. Two limits stated up front: **(1)** Rocq/Lean reason about
+> the proofs are on the Rust/wasm **source** — Verus SMT on 22 modules (subject to
+> 8 named `external_body` trust units), 6 Rocq abstract-model invariant proofs
+> (incl. the gust executor's no-lost-wakeups), and Lean scheduling theory. Two limits stated up front: **(1)** Rocq/Lean reason about
 > abstract models, not the Rust directly; **(2)** the *shipped* artifact for the
 > wasm-dissolve line is native code from `meld→loom→synth` and is **differentially
 > tested against a reference wasm semantics, not proven equivalent** — there is no
@@ -47,120 +61,88 @@ Part of the [PulseEngine](https://github.com/pulseengine) WebAssembly Component 
 
 ## Modules
 
-56 Rust modules in the Verus target (`VERUS_SRCS` in `BUILD.bazel`); the tables list the ones that port a Zephyr kernel primitive, and the rest are named after them. Verus checks their bodies against their contracts¹, except the `external_body` functions, which it trusts; 5 modules (ipc, net_buf, pm, mmu, usage) are wholly `external_body`, so nothing in them is verified (gale#509):
+22 Rust modules in the Verus target (`VERUS_SRCS` in `BUILD.bazel`). Verus checks their bodies against their contracts¹, except the `external_body` functions, which it trusts:
 
 ¹ "Verified" here = the bodies Verus checked against requires/ensures
 contracts. The Verus job (`bazel test //:verus_test`) prints how many it
 verified; this README does not restate that count, because no gate compares
-it with the log. That count includes 72 vacuous proof fns (`ensures true` or
+it with the log. That count includes 20 vacuous proof fns (`ensures true` or
 none, empty body) listed by `cargo xtask check vacuous-lemmas`, which check nothing.
-Trusted-base inventory (135 `#[verifier::external_body]`
-shims + 2 `assume_specification` calls): see
+Trusted-base inventory (8 `#[verifier::external_body]`
+shims): see
 [docs/safety/verification-honesty.md](docs/safety/verification-honesty.md).
 Every verification count in this README (modules, trust units, proof files,
 harnesses) is measured from the tree by `cargo xtask check verification-figures`,
 which fails when one differs.
 
-**Synchronization**
+**Scheduling and time**
 
-| Module | Zephyr Source | Properties | Status |
-|--------|---------------|------------|--------|
-| sem | kernel/sem.c | P01-P10 | Verified + Zephyr tested |
-| mutex | kernel/mutex.c | M01-M11 | Verified + Zephyr tested |
-| condvar | kernel/condvar.c | C01-C08 | Verified + Zephyr tested |
-| spinlock | kernel/spinlock | SL01-SL05 | Verified |
-| futex | kernel/futex.c | FX01-FX06 | Verified |
-| atomic | kernel/atomic.c | AT01-AT06 | Verified |
+| Module | What it does |
+|--------|--------------|
+| executor | runs the tasks of one program and wakes them |
+| partition_switch | switches between programs on a fixed plan |
+| partition_check | checks a partition table (no user yet; meant for checking the table while an image is built) |
+| health_monitor | decides what happens after a fault |
+| thread | thread states and their transitions |
+| priority | bounded priority type |
+| wait_queue | waiting threads in priority order |
+| systick | SysTick register model (no user yet) |
 
-**IPC**
+**Memory protection and faults**
 
-| Module | Zephyr Source | Properties | Status |
-|--------|---------------|------------|--------|
-| msgq | kernel/msg_q.c | MQ01-MQ13 | Verified + Zephyr tested |
-| stack (k_stack) | kernel/stack.c | SK01-SK09 | Verified + Zephyr tested |
-| pipe | kernel/pipe.c | PP01-PP10 | Verified + Zephyr tested |
-| mbox | kernel/mailbox.c | MB01-MB06 | Verified |
-| fifo | kernel/fifo | FI01-FI06 | Verified |
-| lifo | kernel/lifo | LI01-LI06 | Verified |
-| queue | kernel/queue.c | QU01-QU06 | Verified |
-| ring_buf | sys/ring_buffer | RB01-RB08 | Verified |
-| poll | kernel/poll.c | PL01-PL08 | Partial: 2 array helpers are `external_body` |
+| Module | What it does |
+|--------|--------------|
+| mpu | checks ARMv7-M memory protection regions |
+| mpu_switch | works out the region values for a switch |
+| fault_decode | reads the Cortex-M fault registers (no user yet) |
+| failsafe_io | drives outputs to their safe value |
+| error | error codes |
 
-**Timing**
+**Between tasks**
 
-| Module | Zephyr Source | Properties | Status |
-|--------|---------------|------------|--------|
-| timer | kernel/timer.c | TM01-TM08 | Verified |
-| event | kernel/events.c | EV01-EV08 | Verified |
-| timeout | kernel/timeout.c | TO01-TO08 | Verified |
-| timeslice | kernel/timeslice | TS01-TS06 | Verified |
-| work | kernel/work.c | WK01-WK06 | Verified |
+| Module | What it does |
+|--------|--------------|
+| sem | counting semaphore |
+| mutex | reentrant mutex |
+| msgq | message queue |
+| event | event flags |
 
-**Memory**
+**Kept for later, no user**
 
-| Module | Zephyr Source | Properties | Status |
-|--------|---------------|------------|--------|
-| mem_slab | kernel/mem_slab.c | MS01-MS08 | Verified |
-| heap | lib/os/heap | HP01-HP08 | Verified |
-| kheap | kernel/kheap | KH01-KH06 | Verified |
-| mempool | kernel/mempool | MP01-MP06 | Verified |
-| mem_domain | kernel/mem_domain.c | MD01-MD06 | Verified |
-| stack_config | arch/stack | SKS01-SKS05 | Verified |
+Plans name these modules, but nothing uses them, and they have not been checked further since 2026-12-24. 2 array helpers in `poll` are `external_body`.
 
-**Scheduling**
-
-| Module | Zephyr Source | Properties | Status |
-|--------|---------------|------------|--------|
-| sched | kernel/sched.c | SC01-SC16 | Partial: 4 functions are `external_body` (`RunQueue::add`, `RunQueue::remove_best`, `runq_shift_left`, `runq_shift_and_insert`), `remove_best` does not ensure the invariant, Rocq proves SC1–SC3 on the abstract ready queue; Lean scheduling theory is separate |
-| thread | kernel/thread.c | TH01-TH06 | Verified |
-| thread_lifecycle | kernel/thread.c | TL01-TL06 | Verified |
-| priority | kernel/priority | - | Verified + Lean proofs |
-| wait_queue | kernel/waitq | - | Verified |
-| smp_state | kernel/smp | SM01-SM04 | Verified |
-
-**Safety**
-
-| Module | Zephyr Source | Properties | Status |
-|--------|---------------|------------|--------|
-| error | kernel/errno | - | Verified |
-| fatal | kernel/fatal.c | FT01-FT04 | Verified |
-| fault_decode | arch/fault | FD/FH01-FH03 | Verified |
-| device_init | drivers/init | DI01-DI05 | Verified |
-| dynamic | kernel/dynamic.c | DY01-DY04 | Verified |
-| userspace | kernel/userspace.c | US01-US08 | Verified |
-
-Also in the Verus target, not tabulated: `cbprintf`, `cpu_mask`, `executor`, `failsafe_io`, `health_monitor`, `ipc`, `ipi`, `mmu`, `mpu`, `mpu_switch`, `net_buf`, `partition_check`, `partition_switch`, `pm`, `spinlock_validate`, `systick`, `usage`, `zms`.
+Also in the Verus target, not tabulated: `timeout`, `ring_buf`, `device_init`, `poll`, `pipe`.
 
 ## Architecture
 
 ```
-src/*.rs          Verus-annotated Rust (56 modules, single source of truth)
+src/*.rs          Verus-annotated Rust (22 modules, single source of truth)
     |
-    +---> Verus verification (56 modules, SMT/Z3; 5 wholly external_body)
+    +---> Verus verification (22 modules, SMT/Z3)
     |
     +---> verus-strip ---> plain/src/*.rs (auto-generated plain Rust)
     |       |                |
     |       |                +---> cargo test (unit + integration + proptest)
-    |       |                +---> Kani BMC (root + ffi/)   
+    |       |                +---> Kani BMC (root)
     |       |                +---> clippy ASIL-D lint profile
     |       |
-    |       +--standalone--> plain/*.rs ---> Rocq proofs (9 primitive files)
+    |       +--standalone--> plain/*.rs ---> Rocq proofs (5 primitive files)
     |
     +---> proofs/executor_proofs.v ---> Rocq model proof (gust executor, no-lost-wakeups)
     |
-    +---> proofs/lean/*.lean ---> Lean 4 proofs (8 files)
+    +---> proofs/lean/*.lean ---> Lean 4 proofs (7 files)
     |
-    +---> ffi/ ---> C shim ---> Zephyr kernel (qemu_cortex_m3/m4f/m33)
+    +---> drivers/, os/gust/ ---> WebAssembly ---> native objects ---> gust
 ```
 
 ## Verification
 
 ### Formal verification (via Bazel + Nix, CI-gated on source changes):
 
-- **Verus (SMT/Z3):** `bazel test //:verus_test` checks the contracts on 56 modules; it does not restate the verified count its log prints (see ¹ above). That count includes 72 vacuous proof fns, and 135 functions are `external_body` (assumed): all of ipc, net_buf, pm, mmu and usage, plus helpers in poll, sched and the hardware seams (gale#509).
-- **Rocq:** 13 files under `proofs/`, each a `rocq_proof_test`; 10 of them with no `Admitted.`: 9 over Z-valued math for the Zephyr primitives, plus `executor_proofs.v` — an N-bitmask model of the gust executor proving no-lost-wakeups (see below). NOT connected to the Rust code — proofs reason about hand-written mathematical models, not the rocq-of-rust translation. The other 3 (poll, sched, thread_lifecycle) contain admits: the scheduler model has proofs for its ready queue and still contains admits; poll and thread lifecycle remain `Admitted` stubs.
-- **Lean 4:** 8 files, each a `lean_proof_test`: mathematical proofs — RMA bound, priority ceiling protocol, priority queue ordering, partition supply — and abstract models of the MPU region, SysTick, ring buffer and atomics. Theory and models, not implementation proofs.
-- **Kani BMC:** bounded model checking: each harness is checked up to its bounds, not for all executions. The Formal Verification workflow runs `cargo kani` on up to 405 harnesses in the root package and `ffi/` (job "Kani BMC"), and on the 123 harnesses in the 16 crates under `drivers/` plus `os/gust-verdict` (job "Kani BMC (driver crates)"). These are `#[kani::proof]` counts in each crate's compiled roots, an upper bound on what runs: `cargo xtask check kani-coverage` reads which crates a job runs, not whether each harness is reachable.
+- **Verus (SMT/Z3):** `bazel test //:verus_test` checks the contracts on 22 modules; it does not restate the verified count its log prints (see ¹ above). That count includes 20 vacuous proof fns, and 8 functions are `external_body` (assumed): helpers in poll and the hardware seams (gale#509).
+- **Rocq:** 7 files under `proofs/`, each a `rocq_proof_test`; 6 of them with no `Admitted.`: 5 over Z-valued math for the primitives, plus `executor_proofs.v` — an N-bitmask model of the gust executor proving no-lost-wakeups (see below). NOT connected to the Rust code — proofs reason about hand-written mathematical models, not the rocq-of-rust translation. The remaining one, poll, consists of `Admitted` stubs.
+- **Lean 4:** 7 files, each a `lean_proof_test`: mathematical proofs — RMA bound, priority ceiling protocol, priority queue ordering, partition supply — and abstract models of the MPU region, SysTick and ring buffer. Theory and models, not implementation proofs.
+- **Kani BMC:** bounded model checking: each harness is checked up to its bounds, not for all executions. The Formal Verification workflow runs `cargo kani` on up to 112 harnesses in the root package (job "Kani BMC"), and on the 123 harnesses in the 16 crates under `drivers/` plus `os/gust-verdict` (job "Kani BMC (driver crates)"). These are `#[kani::proof]` counts in each crate's compiled roots, an upper bound on what runs: `cargo xtask check kani-coverage` reads which crates a job runs, not whether each harness is reachable.
 
 ### Executor no-lost-wakeups: one property, three independent tracks
 
@@ -200,14 +182,13 @@ track alone can no longer silently invalidate the property.
 ### Functional testing (CI-enforced on every commit):
 
 - **cargo test:** runtime tests on stripped (non-Verus) code — current pass/fail via the Rust CI badge above (`cargo test --workspace`)
-- **Zephyr integration:** the upstream kernel test suites on QEMU (M3 + MPS2/AN385 with MPU) — current pass/fail via the Zephyr Tests badge above
-- **Renode emulation:** 3 boards (Cortex-M4F, M33, R5)
-- **Coverage:** Rust + Zephyr C line coverage → Codecov
+- **Renode emulation:** gust images on Cortex-M models, see the badge above
+- **Coverage:** Rust line coverage → Codecov
 
 > **Honesty note:** Formal verification requires Bazel + Nix and runs via the Formal Verification
-> workflow (triggered on src/proofs/ffi changes + weekly cron). Functional tests run on every commit.
+> workflow (triggered on src/proofs changes + weekly cron). Functional tests run on every commit.
 > See [verification honesty assessment](docs/safety/verification-honesty.md) for the full gap analysis.
-- **Kani BMC:** bounded model checking harnesses (repo root, `ffi/`, `drivers/` and `os/gust-verdict`, in the Formal Verification workflow)
+- **Kani BMC:** bounded model checking harnesses (repo root, `drivers/` and `os/gust-verdict`, in the Formal Verification workflow)
 - **Differential testing:** POSIX/FreeRTOS reference models validate spec independence
 - **Property-based testing:** Proptest with random operation sequences
 - **Fuzz testing:** Coverage-guided mutation via cargo-fuzz
@@ -220,8 +201,7 @@ The main workflows:
 | Workflow | Scope | Status |
 |----------|-------|--------|
 | Rust CI | cargo test, clippy, verus-strip gate | see Rust CI badge above |
-| Zephyr Kernel Tests | upstream kernel test suites on qemu_cortex_m3 | see Zephyr Tests badge above |
-| Renode Emulation Tests | Cortex-M4F (STM32F4) + Cortex-M33 (STM32L552) + Cortex-R5 (ZynqMP) | 3 boards |
+| gust Renode | gust images on emulated Cortex-M boards | see gust on Renode badge above |
 
 ## Traceability
 
@@ -259,15 +239,8 @@ cargo test
 # Verus verification
 bazel test //:verus_test
 
-# verus-strip gate (plain/ sync check; its file list covers 45 of the 57 src/ files, gale#509)
+# verus-strip gate (plain/ sync check; its file list covers 23 of the 23 src/ files)
 cargo test --manifest-path tools/verus-strip/Cargo.toml --test gate
-
-# Zephyr integration (requires west + Zephyr SDK)
-source .venv/bin/activate
-export ZEPHYR_BASE=/path/to/zephyr
-west build -b qemu_cortex_m3 zephyr/tests/kernel/semaphore/semaphore \
-  -- -DZEPHYR_EXTRA_MODULES=$(pwd) -DOVERLAY_CONFIG=$(pwd)/zephyr/gale_overlay.conf
-west build -t run
 ```
 
 ## License

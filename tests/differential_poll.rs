@@ -1,6 +1,6 @@
-//! Differential equivalence tests — Poll (FFI vs Model).
+//! Differential equivalence tests — Poll (second implementation vs gale).
 //!
-//! Verifies that the FFI poll functions produce the same results as
+//! Verifies that a separately written poll implementation gives the same results as
 //! the Verus-verified model functions in gale::poll.
 
 #![allow(
@@ -17,7 +17,7 @@ use gale::poll::{
 };
 
 // =====================================================================
-// FFI replicas — pure Rust reimplementations of the FFI logic
+// The second implementation, written out separately from src/
 // =====================================================================
 
 /// Replica of gale_poll_event_init.

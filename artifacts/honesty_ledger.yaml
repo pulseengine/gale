@@ -10,6 +10,9 @@ artifacts:
     status: proposed
     release: v0.11.0
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the ffi crate is gone. The root
+      job is named "Kani BMC".
+
       Found 2026-11-19: formal-verification.yml and nightly.yml ran `cargo kani`
       only at the repository root and in ffi/, so the harnesses in the driver
       crates (14 crates, 101 #[kani::proof] harnesses at e85b7620) were checked
@@ -429,10 +432,11 @@ artifacts:
       reset an existing class through a seed), `cargo xtask check trusted-base
       --self-test` (a hand-edited unsafe figure, a new block under an unchanged
       doc) and `cargo xtask check published-trusted-base --self-test`, then the
-      first two gates on the tree. FIRST COUNT: at 1f4177fd, over 182 tracked .rs files: 636 unsafe blocks
-      (156 in 129 library files, 480 in the 53 of os/gust/src/bin), 97 unsafe fns,
-      37 unsafe impls, 0 unsafe traits, 50 extern blocks, 230 `#[unsafe(..)]`
-      attributes, 11 `allow(unsafe_code)`; 217 ledger rows.
+      first two gates on the tree. FIRST COUNT: at c9c447fe, over 147 tracked .rs files: 557 unsafe blocks
+      (77 in 94 library files, 480 in the 53 of os/gust/src/bin), 97 unsafe fns,
+      37 unsafe impls, 0 unsafe traits, 50 extern blocks, 7 `#[unsafe(..)]`
+      attributes, 11 `allow(unsafe_code)`; 213 ledger rows. (At 1f4177fd, before the
+      Zephyr code was removed: 636 blocks and 230 attributes in 182 files.)
       NOT SHOWN: soundness of any block; what the requirement lists as unseen;
       whether an admit or the seed was reviewed. The scanner reads tokens, not
       Rust's grammar. Under a release ceiling a seed is refused, so a class added

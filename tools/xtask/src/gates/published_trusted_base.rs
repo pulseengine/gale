@@ -384,7 +384,7 @@ pub fn run(repo: &Path, module: Option<&str>) -> Verdict {
 
 fn self_test_census() -> String {
     let a = |name: &str, images, files, block| Area { name: name.into(), images, files, n: [block, 0, 0, 0, 0, 0, 0] };
-    render_json(&[a("os/gust/src/bin", true, 3, 40), a("ffi", false, 2, 7)])
+    render_json(&[a("os/gust/src/bin", true, 3, 40), a("ports", false, 2, 7)])
 }
 
 /// The self-test's documents, shaped as the Python's `with_(**kw)`, at schema

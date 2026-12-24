@@ -1,5 +1,8 @@
 # Rivet variant handling: design study for Gale
 
+> The prototype files described here modelled the Zephyr builds. They were removed with Zephyr
+> support on 2026-12-24 and are in tag v0.10.0.
+
 Status: research, 2026-04-23. Baseline: `rivet 0.4.3 (2d1a16b2)`.
 Prototype files in this worktree: `artifacts/feature-model.yaml`,
 `artifacts/variants/bindings.yaml`, `artifacts/variants/*.yaml`.

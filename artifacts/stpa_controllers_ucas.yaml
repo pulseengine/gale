@@ -15,8 +15,11 @@ artifacts:
   - id: C-1
     type: controller
     title: Kernel scheduler (Gale)
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Selects the next thread to run. Composed of the Rust decision model
       in src/sched.rs and the C dispatch path in zephyr/gale_sched.c.
       Issues dispatch / preempt / requeue control actions. Its process
@@ -33,8 +36,11 @@ artifacts:
   - id: C-2
     type: controller
     title: Thread lifecycle manager
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Manages thread creation, priority assignment, and abort. Composed
       of src/thread_lifecycle.rs + zephyr/gale_thread_lifecycle.c. Issues
       create / set-priority / abort control actions.
@@ -50,8 +56,11 @@ artifacts:
   - id: C-3
     type: controller
     title: Spinlock monitor
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Enforces mutual exclusion on kernel critical sections. Composed of
       src/spinlock.rs (decision model) and src/spinlock_validate.rs
       (run-time assertion). Issues acquire / release / validate-reentry
@@ -70,6 +79,9 @@ artifacts:
     title: Semaphore controller
     status: draft
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the ffi crate is gone; the
+      controller is src/sem.rs.
+
       Manages counting-semaphore state and wakeups. Composed of src/sem.rs
       + ffi/src/coarse.rs + ffi/src/lib.rs. Issues give / take / wake
       control actions.
@@ -87,6 +99,9 @@ artifacts:
     title: Memory protection controllers (MPU + MMU)
     status: draft
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): src/mmu.rs is gone; the
+      controller is src/mpu.rs.
+
       Enforces kernel / userspace memory isolation. Composed of src/mpu.rs
       (ARMv7-M region validation) and src/mmu.rs (virtual address space).
       Issues configure-region / validate-overlap / align-size control
@@ -105,6 +120,9 @@ artifacts:
     title: Fault handler
     status: draft
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): src/fatal.rs is gone; the
+      controller is src/fault_decode.rs, which nothing uses.
+
       Classifies processor exceptions (Cortex-M CFSR/HFSR) and routes to
       the appropriate recovery path. Composed of src/fault_decode.rs
       and src/fatal.rs. Issues classify / halt / ignore control actions
@@ -140,8 +158,11 @@ artifacts:
   - id: C-8
     type: controller
     title: SMP coordinator
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Manages CPU online/offline transitions and the kernel-global
       lock count used for SMP serialization. Composed of src/smp_state.rs
       + ffi/src/lib.rs SMP shims.
@@ -157,8 +178,11 @@ artifacts:
   - id: C-9
     type: controller
     title: ZMS persistent storage controller
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Manages the sector state machine and write-path accounting for
       Zephyr Memory Storage (NOR flash key-value store). Composed of
       src/zms.rs (verified decision model) and the follow-on
@@ -264,8 +288,8 @@ artifacts:
   - id: U-4
     type: uca
     title: Fatal handler returns Ignore for KernelPanic in test-mode ISR
-    status: approved
-    description: "FatalError::classify (src/fatal.rs:172) returns Ignore for the input (KernelPanic, Isr, test_mode=true), violating the documented FT2 invariant \"panics always halt\". The `ensures` weakens FT2 to !test_mode and `lemma_panic_halts` is an `ensures true` stub, so the oracle doesn't flag the regression; the differential test replicates the bug on the FFI side, so cross-checking also passes. Confirmed 2026-04-21 (findings/fatal.md). UPDATE 2026-10-28 (gale#462): lemma_panic_halts is no longer a stub -- it requires e.reason === KernelPanic and ensures e.classify_spec() === Halt, for every context and both modes; classify now ensures result === self.classify_spec() (its whole decision), and a mutation making a test-mode thread fault halt is rejected by Verus where the old contract let it through."
+    status: obsolete
+    description: "ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record as it stood: FatalError::classify (src/fatal.rs:172) returns Ignore for the input (KernelPanic, Isr, test_mode=true), violating the documented FT2 invariant \"panics always halt\". The `ensures` weakens FT2 to !test_mode and `lemma_panic_halts` is an `ensures true` stub, so the oracle doesn't flag the regression; the differential test replicates the bug on the FFI side, so cross-checking also passes. Confirmed 2026-04-21 (findings/fatal.md). UPDATE 2026-10-28 (gale#462): lemma_panic_halts is no longer a stub -- it requires e.reason === KernelPanic and ensures e.classify_spec() === Halt, for every context and both modes; classify now ensures result === self.classify_spec() (its whole decision), and a mutation making a test-mode thread fault halt is rejected by Verus where the old contract let it through."
     tags: [stpa, uca, fatal, mythos-2026-04-21]
     links:
       - type: issued-by
@@ -287,8 +311,11 @@ artifacts:
   - id: U-5
     type: uca
     title: MMU region aligner silently clamps on overflow
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       region_align_decide (src/mmu.rs:240-256) rounds size up to a page
       boundary; on overflow the computed aligned_size saturates at
       u32::MAX rather than returning an error. `align_result_valid_spec`
@@ -345,8 +372,11 @@ artifacts:
   - id: U-7
     type: uca
     title: SMP coordinator omits CPU identity from stop decision
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       stop_cpu_decide (src/smp_state.rs) takes no cpu_id argument. SM3
       ("CPU 0 must never stop while active > 1") therefore cannot be
       expressed in the decision model, and the gale shim drops the id
@@ -373,8 +403,11 @@ artifacts:
   - id: U-8
     type: uca
     title: Spinlock collapses owner tid 0 onto unowned
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       src/spinlock.rs models ownership as Option<u32>, but the FFI
       layer (ffi/src/lib.rs:9860-9970) encodes "no owner" as the u32
       value 0 — aliasing it with a legitimate thread id of 0. A thread
@@ -402,8 +435,11 @@ artifacts:
   - id: U-9
     type: uca
     title: Spinlock validator accepts same-CPU reacquire on cpu_id >= 4
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       spin_lock_valid hardcodes CPU_MASK = 3 (assumes MP_MAX_NUM_CPUS
       <= 4). Verus enforces cpu_id < 4 as a precondition, but the
       `extern "C"` wrapper erases it — a caller with cpu_id=5 re-
@@ -436,8 +472,11 @@ artifacts:
   - id: U-10
     type: uca
     title: Thread lifecycle accepts out-of-range priority, rejects coop
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       priority_set_decide (src/thread_lifecycle.rs) and the FFI wrapper
       gale_thread_priority_validate accept u32 values in [0, 32). Zephyr
       specifies priority as a signed int in [-CONFIG_NUM_COOP_PRIORITIES,
@@ -546,8 +585,11 @@ artifacts:
   - id: LS-4
     type: loss-scenario
     title: Panic in test-mode ISR swallowed, execution resumed
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A panic condition fires during an ISR while ZTEST test-mode is
       active. classify returns Ignore. The C shim restores ISR context
       and returns, violating FT2 (panics halt). Subsequent code runs
@@ -567,8 +609,11 @@ artifacts:
   - id: LS-5
     type: loss-scenario
     title: Under-sized memory mapping from silent align clamp
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Caller requests mapping of size near u32::MAX. region_align_decide
       computes aligned_size clamped to u32::MAX — the original
       requested range is no longer fully covered. A subsequent access
@@ -617,8 +662,11 @@ artifacts:
   - id: LS-7
     type: loss-scenario
     title: CPU 0 stopped, SMP kernel loses boot thread
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       stop_cpu_decide is called for cpu_id=0 while other CPUs are
       still running. Because the decision function doesn't know which
       CPU is being stopped, it returns OK. The C-side shim proceeds to
@@ -640,8 +688,11 @@ artifacts:
   - id: LS-8
     type: loss-scenario
     title: Thread 0 bypasses spinlock ownership check
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Thread with tid=0 acquires a spinlock. FFI stores owner=0
       (indistinguishable from "unowned"). A concurrent thread checks
       is_held, sees 0, and acquires the same lock — mutual exclusion
@@ -666,8 +717,11 @@ artifacts:
   - id: LS-9
     type: loss-scenario
     title: Validator clears deadlock scenario on cpu_id = 5
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       On a board with CONFIG_MP_MAX_NUM_CPUS=6, thread on cpu_id=5
       reacquires a lock it already holds. spin_lock_valid masks
       cpu_id with CPU_MASK=3, sees 5 & 3 = 1 ≠ 5, and reports "not
@@ -689,8 +743,11 @@ artifacts:
   - id: LS-10
     type: loss-scenario
     title: Scheduler receives out-of-range priority, OOB array read
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Application calls k_thread_priority_set(t, 20) on a kernel with
       NUM_PREEMPT=16. priority_set_decide accepts (20 < 32 = MAX).
       Scheduler indexes its priority-queue array at 20 — out-of-bounds
@@ -717,8 +774,11 @@ artifacts:
   - id: LS-11
     type: loss-scenario
     title: Futex waiter pends on empty queue after stale val read
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A thread calls k_futex_wait(futex, expected). gale_futex.c samples
       `atomic_get(&futex->val)` before taking k_spin_lock(&futex_data->lock).
       A concurrent waker updates futex->val and calls k_futex_wake in that
@@ -744,8 +804,11 @@ artifacts:
   - id: LS-12
     type: loss-scenario
     title: Self-directed IPI lost when signal clears bit outside _sched_spinlock
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       On SMP, CPU A returns from K_SPINLOCK(&_sched_spinlock) inside
       z_get_next_switch_handle and calls signal_pending_ipi(), which
       atomic_clears A's pending-IPI bit and invokes
@@ -772,8 +835,11 @@ artifacts:
   - id: LS-13
     type: loss-scenario
     title: Recursive _sched_spinlock via abort -> free -> unpend
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       halt_thread holds _sched_spinlock and calls k_thread_perms_all_clear,
       which iterates k_object_wordlist_foreach. For a dynamically-allocated
       object with reference count dropping to zero, the callback frees the
@@ -802,8 +868,11 @@ artifacts:
   - id: LS-14
     type: loss-scenario
     title: Interrupted-GC recovery erases recent ZMS writes
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       After a crash mid-GC, zms_init erases the active sector before
       re-scanning for ATEs that are not yet in the source. Any safety-
       critical writes committed post-GC-start are permanently lost.
@@ -825,8 +894,11 @@ artifacts:
   - id: LS-15
     type: loss-scenario
     title: Concurrent ZMS read + GC returns partial / erased data
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A reader walking the ATE chain without the zms_lock observes the
       intermediate state of a concurrent GC: the source sector is being
       erased while the reader is mid-walk, returning 0xFF filler as if
@@ -848,8 +920,11 @@ artifacts:
   - id: LS-16
     type: loss-scenario
     title: NO_DOUBLE_WRITE TOCTOU loses concurrent ZMS update
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Writer A dedup-compares to the stored value and finds it equal;
       before A acquires the lock, writer B commits a new value. A skips
       its write believing the value is already correct, but the stored
@@ -878,6 +953,9 @@ artifacts:
     title: Semaphore controller must reject count >= limit before incrementing
     status: approved
     description: >
+      Since 2026-12-24 (zephyr-delete-1224): the ffi crate is gone; the rule
+      is held by src/sem.rs.
+
       The semaphore controller (C-4) MUST NOT increment the count when
       count >= limit. gale_sem_give_v2 (ffi/src/coarse.rs) must guard
       the increment with `count < limit` (not `count != limit`) and
@@ -951,8 +1029,8 @@ artifacts:
   - id: CC-4
     type: controller-constraint
     title: Fatal handler must halt on KernelPanic regardless of test-mode
-    status: approved
-    description: "The fatal handler (C-6) MUST return Halt (never Ignore) for every KernelPanic, in every context (Thread or ISR), irrespective of the ZTEST test-mode flag. FatalError::classify (src/fatal.rs:172) must enforce FT2 unconditionally, and lemma_panic_halts must carry a non-trivial `ensures` that proves the Halt outcome. UPDATE 2026-10-28 (gale#462): lemma_panic_halts is no longer a stub -- it requires e.reason === KernelPanic and ensures e.classify_spec() === Halt, for every context and both modes; classify now ensures result === self.classify_spec() (its whole decision), and a mutation making a test-mode thread fault halt is rejected by Verus where the old contract let it through."
+    status: obsolete
+    description: "ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record as it stood: The fatal handler (C-6) MUST return Halt (never Ignore) for every KernelPanic, in every context (Thread or ISR), irrespective of the ZTEST test-mode flag. FatalError::classify (src/fatal.rs:172) must enforce FT2 unconditionally, and lemma_panic_halts must carry a non-trivial `ensures` that proves the Halt outcome. UPDATE 2026-10-28 (gale#462): lemma_panic_halts is no longer a stub -- it requires e.reason === KernelPanic and ensures e.classify_spec() === Halt, for every context and both modes; classify now ensures result === self.classify_spec() (its whole decision), and a mutation making a test-mode thread fault halt is rejected by Verus where the old contract let it through."
     tags: [stpa, controller-constraint, fatal, mythos-2026-04-21]
     links:
       - type: constrains-controller
@@ -970,8 +1048,11 @@ artifacts:
   - id: CC-5
     type: controller-constraint
     title: MMU aligner must signal overflow instead of clamping
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The memory-protection controller (C-5) MUST NOT return a silently
       clamped aligned_size. region_align_decide (src/mmu.rs:240-256)
       must return an explicit error (or Option::None) when rounding up
@@ -1021,8 +1102,11 @@ artifacts:
   - id: CC-7
     type: controller-constraint
     title: SMP coordinator must accept cpu_id on stop-CPU decisions
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The SMP coordinator (C-8) MUST NOT authorise stopping a CPU
       without knowing which CPU is being stopped. stop_cpu_decide
       (src/smp_state.rs) must take cpu_id as a parameter, SM3 must be
@@ -1047,8 +1131,11 @@ artifacts:
   - id: CC-8
     type: controller-constraint
     title: Spinlock must use a non-aliased encoding of "unowned"
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The spinlock monitor (C-3) MUST NOT encode "no owner" using a
       value that can collide with a legitimate thread id. The FFI
       layer (ffi/src/lib.rs:9860-9970) must represent Option::None
@@ -1072,8 +1159,11 @@ artifacts:
   - id: CC-9
     type: controller-constraint
     title: Spinlock validator must enforce cpu_id domain at the C boundary
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The spinlock monitor (C-3) MUST NOT accept cpu_id values outside
       the Verus-verified domain. The `extern "C"` wrapper around
       spin_lock_valid must assert `cpu_id < MP_MAX_NUM_CPUS` and
@@ -1097,8 +1187,11 @@ artifacts:
   - id: CC-10
     type: controller-constraint
     title: Thread lifecycle must model Zephyr's signed priority domain
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The thread lifecycle manager (C-2) MUST NOT admit priorities
       outside [-CONFIG_NUM_COOP_PRIORITIES, CONFIG_NUM_PREEMPT_PRIORITIES)
       and MUST NOT reject cooperative (negative) priorities that Zephyr
@@ -1125,8 +1218,11 @@ artifacts:
   - id: CC-11
     type: controller-constraint
     title: Futex wait must sample futex->val under the wait-queue spinlock
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The spinlock/wait-queue controller (C-3) MUST NOT extract
       `futex->val` for the wait decision outside the same critical
       section that synchronises with the wake path. zephyr/gale_futex.c
@@ -1153,8 +1249,11 @@ artifacts:
   - id: CC-12
     type: controller-constraint
     title: signal_pending_ipi must execute inside _sched_spinlock
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The SMP coordinator (C-8) MUST NOT call `signal_pending_ipi()`
       outside the `_sched_spinlock` critical section that protects the
       pending-IPI bit against concurrent `flag_ipi` writes from remote
@@ -1180,8 +1279,11 @@ artifacts:
   - id: CC-13
     type: controller-constraint
     title: Abort path must route allocator free through *_sched_locked
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Control paths that reach allocator free operations while already
       holding `_sched_spinlock` (the abort path via
       `k_thread_perms_all_clear` -> `clear_perms_sched_locked_cb` ->
@@ -1213,8 +1315,11 @@ artifacts:
   - id: CC-14
     type: controller-constraint
     title: ZMS init must pre-scan active sector before GC-restart erase
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The ZMS controller (C-9) MUST NOT erase the active sector during
       interrupted-GC recovery until all ATEs not yet present in the
       source sector have been relocated. With sector_count < 3 the
@@ -1238,8 +1343,11 @@ artifacts:
   - id: CC-15
     type: controller-constraint
     title: ZMS read must hold zms_lock across the full ATE walk
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       The ZMS controller (C-9) MUST acquire zms_lock before entering
       zms_read / zms_read_hist and hold it across the full ATE chain
       traversal. The Verus precondition `requires mutex_held == true`
@@ -1262,8 +1370,11 @@ artifacts:
   - id: CC-16
     type: controller-constraint
     title: NO_DOUBLE_WRITE compare must execute inside zms_lock
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Under CONFIG_ZMS_NO_DOUBLE_WRITE, the flash read + memcmp that
       decides whether to skip a redundant write MUST execute inside
       the zms_lock critical section. Verus invariant ZMS9 encodes
@@ -1293,8 +1404,11 @@ artifacts:
   - id: U-11
     type: uca
     title: Condvar broadcast_decide saturates silently at MAX_WAITERS
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       src/wait_queue.rs:31 defines `MAX_WAITERS: u32 = 64` and Verus
       proves `broadcast_decide` refuses to emit a woken count above
       that (C8). The refusal is a silent no-op from the C caller's
@@ -1325,8 +1439,11 @@ artifacts:
   - id: U-12
     type: uca
     title: Timer status counter ignores u32::MAX overflow return
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       src/timer.rs:155-158 — `expire_decide` correctly returns an
       error when `status == u32::MAX` (TM8 proof-obligation). The FFI
       wrapper and C shim do not propagate this error to the caller as
@@ -1385,8 +1502,11 @@ artifacts:
   - id: U-14
     type: uca
     title: Futex wait samples value outside the wait-queue spinlock
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       zephyr/gale_futex.c read `atomic_get(&futex->val)` before acquiring
       `k_spin_lock(&futex_data->lock)`, then passed the stale value to
       `gale_k_futex_wait_decide`. A concurrent waker updating val + calling
@@ -1425,8 +1545,11 @@ artifacts:
   - id: U-15
     type: uca
     title: signal_pending_ipi called outside _sched_spinlock on SMP
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       zephyr/gale_sched.c called `signal_pending_ipi()` in
       `z_get_next_switch_handle` after the `K_SPINLOCK(&_sched_spinlock)`
       block released. Under SMP, `signal_pending_ipi` performs
@@ -1461,8 +1584,11 @@ artifacts:
   - id: U-16
     type: uca
     title: Allocator free path re-acquires _sched_spinlock recursively
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       `halt_thread` calls `k_thread_perms_all_clear` while holding
       `_sched_spinlock`. On a dynamically-allocated kernel object whose
       reference count drops to zero, the cleanup callback invokes
@@ -1504,8 +1630,11 @@ artifacts:
   - id: U-17
     type: uca
     title: ZMS recovery erases active sector, discarding post-GC writes
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       On power loss during GC, naive zms_init recovery erases the
       active sector and restarts GC — losing any writes committed
       after the GC started. Surfaced by STPA GAP-ZMS-5. Closed by
@@ -1534,8 +1663,11 @@ artifacts:
   - id: U-18
     type: uca
     title: ZMS read walks ATE chain without holding zms_lock
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       A concurrent writer + GC mutates ate_wra / data_wra while a
       reader walks the ATE chain, so the reader can observe partial
       or erased data. Surfaced by STPA GAP-ZMS-8. Closed by
@@ -1563,8 +1695,11 @@ artifacts:
   - id: U-19
     type: uca
     title: NO_DOUBLE_WRITE dedup compare executes outside zms_lock
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record
+      as it stood:
+
       Compare-then-write TOCTOU: a concurrent writer mutates the
       stored value between the memcmp (that decided "no write needed")
       and the skipped subsequent write, producing a stale-write where

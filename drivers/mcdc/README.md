@@ -1,5 +1,7 @@
 # mcdc — evidence-on-wasm for the thin-seam drivers
 
+> The words "full" and "proved" in these results come from witness, which can give them wrongly (see the warning on its release pages). Treat them as unchecked.
+
 The leg `REQ-OS-OBJVERIFY-001` demands and every stage-2 `RESULTS.md` lists as
 missing: witness MC/DC on the WASM the dissolve actually compiles, plus the
 WASM→object disposition join against synth's provenance map.

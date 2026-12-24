@@ -13,6 +13,12 @@ on:
   pull_request:
 permissions:
   contents: read
+
+concurrency:
+  # GitHub also drops a WAITING run when a newer one joins its group, whatever
+  # cancel-in-progress says. So only pull requests share a group.
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   gate-probe:
     # The probe runs the PR head's own detector, so a fork PR would execute

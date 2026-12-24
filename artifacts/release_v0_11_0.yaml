@@ -377,9 +377,9 @@ artifacts:
   - id: VER-HONESTY-SHRINK-MMU-001
     type: sw-verification
     title: src/mmu.rs goes from 20 trusted bodies to 0 with the functions verified, not moved
-    status: proposed
+    status: obsolete
     release: v0.11.0
-    description: "Serves O3 (guard: ledger entries may only shrink). Bet 3 of the v0.11.0 plan (docs/releases/v0.11.0-plan.md). src/mmu.rs goes from 20 #[verifier::external_body] to 0, counted only if the 20 functions still exist and Verus's verified count rises accordingly; removing the attribute by moving code out of the verified scope does not count. Ledger total 135 to 115. Kill criterion 3(b): proving mmu finds 1 further contract its body violates (gale#509 records the first); stop proving that day and this item fails. The follow-up is then a separate claims gate that fails if any doc calls the 5 wholly-trusted modules (118 of the 135) verified, with a planted bad sentence, and is not scored as a ledger shrink."
+    description: "ENDED 2026-12-24: Zephyr support ended, zephyr-delete-1224. The record as it stood: Serves O3 (guard: ledger entries may only shrink). Bet 3 of the v0.11.0 plan (docs/releases/v0.11.0-plan.md). src/mmu.rs goes from 20 #[verifier::external_body] to 0, counted only if the 20 functions still exist and Verus's verified count rises accordingly; removing the attribute by moving code out of the verified scope does not count. Ledger total 135 to 115. Kill criterion 3(b): proving mmu finds 1 further contract its body violates (gale#509 records the first); stop proving that day and this item fails. The follow-up is then a separate claims gate that fails if any doc calls the 5 wholly-trusted modules (118 of the 135) verified, with a planted bad sentence, and is not scored as a ledger shrink."
     tags: [release, v0.11.0, honesty, verus, mmu, tcb]
     fields:
       method: formal-verification

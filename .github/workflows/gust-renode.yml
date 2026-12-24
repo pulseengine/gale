@@ -6,9 +6,8 @@
 # .NET — no system deps. This is the CI runner that makes the gust Renode
 # targets' "first green is in CI" real (no workflow ran them before).
 #
-# Complements renode-tests.yml (Zephyr+Gale sem robots on M4F/M33/R5) and
-# zephyr-tests.yml (qemu M3 functional) with the DISSOLVED-artifact, real-M3-
-# model, deterministic-instruction-count dimension.
+# Its dimension: the dissolved artifact on a real M3 model, with a deterministic
+# instruction count.
 
 name: gust Renode (dissolved)
 

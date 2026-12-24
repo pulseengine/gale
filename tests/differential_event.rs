@@ -1,6 +1,6 @@
-//! Differential equivalence tests — Event (FFI vs Model).
+//! Differential equivalence tests — Event (second implementation vs gale).
 //!
-//! Verifies that the FFI event functions produce the same results as
+//! Verifies that a separately written event implementation gives the same results as
 //! the Verus-verified model functions in gale::event.
 
 #![allow(
@@ -12,7 +12,7 @@
 use gale::event::{self, Event, WaitDecision, WAIT_ALL, WAIT_ANY};
 
 // =====================================================================
-// FFI replicas — pure Rust reimplementations of the FFI logic
+// The second implementation, written out separately from src/
 // =====================================================================
 
 /// Replica of gale_event_post.

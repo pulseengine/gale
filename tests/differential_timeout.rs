@@ -1,6 +1,6 @@
-//! Differential equivalence tests — Timeout (FFI vs Model).
+//! Differential equivalence tests — Timeout (second implementation vs gale).
 //!
-//! Verifies that the FFI timeout functions produce the same results as
+//! Verifies that a separately written timeout implementation gives the same results as
 //! the Verus-verified model functions in gale::timeout.
 
 #![allow(
@@ -17,7 +17,7 @@ use gale::timeout::Timeout;
 const K_FOREVER_TICKS: u64 = u64::MAX;
 
 // =====================================================================
-// FFI replicas — pure Rust reimplementations of the FFI logic
+// The second implementation, written out separately from src/
 // =====================================================================
 
 /// Replica of gale_timeout_add_decide.

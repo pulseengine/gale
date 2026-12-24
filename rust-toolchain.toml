@@ -1,4 +1,4 @@
-# Exact release, so cargo builds -- local, CI, the Zephyr module -- use one rustc
+# Exact release, so cargo builds -- local and CI -- use one rustc
 # (gale#434: a floating `stable` moved codegen under a fixed pin set).
 # Not selected by this file: Bazel builds use rules_rust's toolchain (MODULE.bazel,
 # 1.85.0); Kani runs the nightly its kani-verifier release (pinned in the workflows)

@@ -1,6 +1,6 @@
-//! Differential equivalence tests — Pipe (FFI vs Model).
+//! Differential equivalence tests — Pipe (second implementation vs gale).
 //!
-//! Verifies that the FFI pipe functions produce the same results as
+//! Verifies that a separately written pipe implementation gives the same results as
 //! the Verus-verified model functions in gale::pipe.
 
 #![allow(
@@ -15,10 +15,10 @@ use gale::pipe::{
 };
 
 // =====================================================================
-// FFI replicas — pure Rust reimplementations of the FFI logic
+// The second implementation, written out separately from src/
 // =====================================================================
 
-/// Replica of gale_pipe_write_check (ffi/src/lib.rs).
+/// Second implementation of gale_pipe_write_check.
 fn ffi_pipe_write_check(
     used: u32,
     size: u32,
@@ -45,7 +45,7 @@ fn ffi_pipe_write_check(
     (OK, n, used + n)
 }
 
-/// Replica of gale_pipe_read_check (ffi/src/lib.rs).
+/// Second implementation of gale_pipe_read_check.
 fn ffi_pipe_read_check(
     used: u32,
     flags: u8,
@@ -67,7 +67,7 @@ fn ffi_pipe_read_check(
     (OK, n, used - n)
 }
 
-/// Replica of gale_k_pipe_write_decide (ffi/src/lib.rs).
+/// Second implementation of gale_k_pipe_write_decide.
 fn ffi_pipe_write_decide(
     used: u32,
     size: u32,
@@ -85,7 +85,7 @@ fn ffi_pipe_write_decide(
     (r.ret, action, r.actual_bytes, r.new_used)
 }
 
-/// Replica of gale_k_pipe_read_decide (ffi/src/lib.rs).
+/// Second implementation of gale_k_pipe_read_decide.
 fn ffi_pipe_read_decide(
     used: u32,
     size: u32,

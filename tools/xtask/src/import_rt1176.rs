@@ -9,8 +9,8 @@
 //!     SVD for the CM7 core (`SVD_REPO`@`SVD_COMMIT`, `SVD_PATH`), checked against
 //!     `SVD_SHA256` before it is read;
 //!   * `rt1176.dts.tsv` -- every labelled devicetree node with a `reg` (base and
-//!     size) in the SoC devicetree of the pinned Zephyr fork (`DTS_COMMIT`, the
-//!     revision in .github/zephyr-fork-pin), each file checked against its
+//!     size) in the SoC devicetree of the Zephyr tree at `DTS_COMMIT` (read as a
+//!     data source; gale does not build it), each file checked against its
 //!     recorded sha256.
 //!
 //! A name both sources carry must have the same base in both. A disagreement on

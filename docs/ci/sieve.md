@@ -15,9 +15,12 @@ and the drv-cross-arch step guard.
 
 ## The classes
 
+Until 2026-12-24 there was a fifth class, `zephyr`, for the Zephyr builds. It went with
+them. The measurements further down are from before that.
+
 | class | replaces | read by |
 |---|---|---|
-| `code` | docs-only detector: false only when every changed file is docs | Rust Coverage, Zephyr C Coverage, gust dissolved on Renode, LLVM LTO build + size comparison, Binary size comparison (and their advisory siblings) |
+| `code` | docs-only detector: false only when every changed file is docs | Rust Coverage, gust dissolved on Renode |
 | `cross_arch` | drv-cross-arch step guard | seam survives lowering on ARM and RISC-V (all thin drivers) |
 | `v_closure` | "V-closure needed?" regex | no requirement lags its closed V |
 
@@ -33,8 +36,9 @@ context, but it is on the list too; it has no path guard, and
 Everything runs when sieve is unsure: any event but `pull_request` (push,
 merge_group, schedule), no base, a failed or empty diff, a path no class
 claims, a change to `.github/**` (except the scoped edits described below),
-`tools/**`, `bzl/**`, `sieve.toml`, any `Cargo.lock` or a toolchain or Bazel
-file, and a classifier job that failed, was cancelled or wrote nothing.
+`sieve.toml`, the root `Cargo.lock`, a nested `Cargo.lock` no class builds with,
+a toolchain or Bazel file, and a classifier job that failed, was cancelled or
+wrote nothing.
 
 ## How a job is gated
 
@@ -216,8 +220,7 @@ leaf-workflow edits"). The README is authoritative. In short:
   once spelled the Dependabot file's name, and that alone made a
   Dependabot-only edit run everything, so it describes them instead.
 - Everything else under `.github/` still runs everything: composite actions,
-  `.github/zephyr-fork-pin` (which `code` jobs read), `required-contexts.txt`
-  and `gate-probe.json`. So do these workflow edits:
+  `required-contexts.txt` and `gate-probe.json`. So do these workflow edits:
   - a change outside `jobs:` in a workflow that hosts a classifier (in one
     that hosts none, a `permissions:` or top-level `env:` change selected no
     class, measured on compliance.yml with 0.4.4);
