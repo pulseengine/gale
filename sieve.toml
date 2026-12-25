@@ -47,6 +47,8 @@ cargo = ["Cargo.toml", "os/gust/Cargo.toml", "drivers/dma-own/Cargo.toml"]
 cargo_glob = ["drivers/*-thin/Cargo.toml"]
 # HAND-MAINTAINED: inputs with no Cargo graph.
 hand = [
+  "Cargo.toml",  # until the next sieve release, see [run_all]
+
   "src/",                       # Verus sources (Bazel //:verus_test)
   "plain/",                     # Rocq translation inputs (Bazel)
   "proofs/",                    # Rocq + Lean proofs (Bazel)
@@ -105,6 +107,8 @@ true_inputs = [
 cargo_glob = ["drivers/*-thin/Cargo.toml"]
 # HAND-MAINTAINED: the gate's own scripts (shell + python, no build graph).
 hand = [
+  "Cargo.toml",  # until the next sieve release, see [run_all]
+
   "drivers/build-cross-arch.sh",
   "drivers/check-cross-arch.py",
   # everything else a job reads
@@ -150,6 +154,8 @@ true_inputs = ["drivers/uart-thin/src/lib.rs", "drivers/build-cross-arch.sh"]
 # build reads (cross-class rule [d]); the store itself is artifacts/.
 cargo = ["tools/xtask/Cargo.toml"]
 hand = [
+  "Cargo.toml",  # until the next sieve release, see [run_all]
+
   "artifacts/",
   # everything else a job reads
   "tools/",
@@ -227,3 +233,55 @@ scope_leaf_edits = true
 "gust dissolved on Renode (M3: kernel 8K / control 64K / F100)" = ["code"]
 "seam survives lowering on ARM and RISC-V (all thin drivers)" = ["cross_arch"]
 "no requirement lags its closed V" = ["v_closure"]
+
+# Until the next sieve release every change runs every job. Cargo.toml is not
+# listed because every class claims it (check-graph needs one such file).
+[run_all]
+prefixes = [
+  "LICENSE",
+  ".cargo/",
+  ".github/",
+  ".rivet/",
+  ".superpowers/",
+  "artifacts/",
+  "benches/",
+  "bzl/",
+  "crates/",
+  "docs/",
+  "drivers/",
+  "fuzz/",
+  "os/",
+  "plain/",
+  "ports/",
+  "proofs/",
+  "safety/",
+  "schemas/",
+  "scripts/",
+  "src/",
+  "targets/",
+  "tests/",
+  "tools/",
+  "upstream-reqif/",
+  "wit/",
+]
+suffixes = [".md"]
+files = [
+  ".bazelignore",
+  ".bazelrc",
+  ".bazelversion",
+  ".gitignore",
+  ".pre-commit-config.yaml",
+  "BUILD.bazel",
+  "Cargo.lock",
+  "LICENSE",
+  "MODULE.bazel",
+  "MODULE.bazel.lock",
+  "binaries.toml",
+  "deny.toml",
+  "rivet.yaml",
+  "rust-toolchain.toml",
+  "spec-cover.toml",
+  "varve-realms.toml",
+  "varve.toml",
+  "verification-figures.toml",
+]
