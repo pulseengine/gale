@@ -94,7 +94,30 @@ Do not edit the block by hand: run `cargo xtask trusted-base --write-doc`.
 |---|---:|
 | `proofs/poll_proofs.v` | 22 |
 | **total** | **22** |
+
+| `unsafe` spellings in | files | `unsafe {}` | `unsafe fn` | `unsafe impl` | `unsafe trait` | `extern {}` | `#[unsafe(..)]` | `allow(unsafe_code)` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `plain/src` | 23 | 5 | 0 | 0 | 0 | 3 | 0 | 8 |
+| `drivers` | 36 | 25 | 71 | 32 | 0 | 1 | 0 | 3 |
+| `os` | 15 | 6 | 8 | 4 | 0 | 1 | 0 | 0 |
+| `ports` | 12 | 41 | 0 | 0 | 0 | 0 | 1 | 0 |
+| `crates` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `targets` | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **library subtotal** | **94** | **77** | **79** | **36** | **0** | **5** | **1** | **11** |
+| `os/gust/src/bin` (probe and bench images) | 53 | 480 | 18 | 1 | 0 | 45 | 6 | 0 |
+| **total** | **147** | **557** | **97** | **37** | **0** | **50** | **7** | **11** |
 <!-- trusted-base:end -->
+
+The `unsafe` table counts spellings in tracked Rust of the shipped areas
+(REQ-HONESTY-UNSAFE-CENSUS-001); `tools/xtask/trust-ledger.ledger` has the same
+figures per file, and a pull request that grows one needs an `admit` row. `src/`
+is left out: it is the Verus twin of `plain/src`, which is what cargo compiles.
+"Library" means every area except the probe and bench images, so it still holds
+build scripts, the ports' host tests, test and Kani code inside shipped files, and
+two boot images (`os/gust/src/main.rs`, `os/gust/esp32c3`). The count cannot see
+`unsafe` that a macro expands to (`wit_bindgen::generate!`, `#[entry]`),
+`global_asm!`, dependencies or C files, and it says nothing about whether a block
+is sound.
 
 The 8 are thin wrappers around context-switch and memory protection primitives in
 `partition_switch`, `mpu_switch` and `executor` (the hardware seams), and array helpers

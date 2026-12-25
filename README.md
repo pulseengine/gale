@@ -1,8 +1,8 @@
 # gale
 
 gale is a set of operating system parts for microcontrollers, written in Rust and
-compiled through WebAssembly to native code; together they form gust, a small
-operating system.
+compiled through WebAssembly to native code. gust, a small operating system, is built
+from them; not every part is used in it yet.
 
 No WebAssembly runtime ships on the device. gust runs on a small native layer that
 gives access to hardware registers and interrupts. The parts are aimed at safety-critical
@@ -95,17 +95,17 @@ which fails when one differs.
 | mpu | checks ARMv7-M memory protection regions |
 | mpu_switch | works out the region values for a switch |
 | fault_decode | reads the Cortex-M fault registers (no user yet) |
-| failsafe_io | drives outputs to their safe value |
+| failsafe_io | decides when outputs have to go to their safe value |
 | error | error codes |
 
 **Between tasks**
 
 | Module | What it does |
 |--------|--------------|
-| sem | counting semaphore |
-| mutex | reentrant mutex |
+| sem | counting semaphore (not used by gust yet) |
+| mutex | reentrant mutex (not used by gust yet) |
 | msgq | message queue |
-| event | event flags |
+| event | event flags (not used by gust yet) |
 
 **Kept for later, no user**
 
@@ -125,14 +125,13 @@ src/*.rs          Verus-annotated Rust (22 modules, single source of truth)
     |       |                +---> cargo test (unit + integration + proptest)
     |       |                +---> Kani BMC (root)
     |       |                +---> clippy ASIL-D lint profile
+    |       |                +---> drivers/, os/gust/ ---> WebAssembly ---> native objects ---> gust
     |       |
     |       +--standalone--> plain/*.rs ---> Rocq proofs (5 primitive files)
     |
     +---> proofs/executor_proofs.v ---> Rocq model proof (gust executor, no-lost-wakeups)
     |
     +---> proofs/lean/*.lean ---> Lean 4 proofs (7 files)
-    |
-    +---> drivers/, os/gust/ ---> WebAssembly ---> native objects ---> gust
 ```
 
 ## Verification
@@ -144,12 +143,13 @@ src/*.rs          Verus-annotated Rust (22 modules, single source of truth)
 - **Lean 4:** 7 files, each a `lean_proof_test`: mathematical proofs — RMA bound, priority ceiling protocol, priority queue ordering, partition supply — and abstract models of the MPU region, SysTick and ring buffer. Theory and models, not implementation proofs.
 - **Kani BMC:** bounded model checking: each harness is checked up to its bounds, not for all executions. The Formal Verification workflow runs `cargo kani` on up to 112 harnesses in the root package (job "Kani BMC"), and on the 123 harnesses in the 16 crates under `drivers/` plus `os/gust-verdict` (job "Kani BMC (driver crates)"). These are `#[kani::proof]` counts in each crate's compiled roots, an upper bound on what runs: `cargo xtask check kani-coverage` reads which crates a job runs, not whether each harness is reachable.
 
-### Executor no-lost-wakeups: one property, three independent tracks
+### Executor no-lost-wakeups: one property, checked in more than one way
 
 The gust executor's load-bearing liveness-support property — **a wakeup delivered
 to a Pending task is never lost**: its ready bit stays set across any interleaving
-of `wake`/`consume`/`pick_next` until that task itself is consumed — is discharged
-on all three verification tracks:
+of `wake`/`consume`/`pick_next` until that task itself is consumed — is checked with
+Verus on the Rust source and with Rocq on a model. Kani checks something related: the
+scheduler loop leaves no task marked as ready and ends.
 
 | Track | Artifact | What it checks | Engine |
 |---|---|---|---|

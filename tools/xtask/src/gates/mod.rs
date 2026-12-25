@@ -34,6 +34,7 @@ pub mod target_reference;
 pub mod toolchain_pin;
 pub mod trust_ledger;
 pub mod trusted_base;
+pub mod unsafe_census;
 pub mod v_closure;
 pub mod vacuous_lemmas;
 pub mod verdict_words;
