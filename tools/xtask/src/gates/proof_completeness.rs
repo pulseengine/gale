@@ -23,9 +23,7 @@ use std::path::Path;
 pub const NAME: &str = "proof-completeness";
 
 /// Exact admitted count per incomplete file.
-const ADMITTED_LEDGER: &[(&str, usize)] = &[
-    ("poll_proofs.v", 22),
-];
+const ADMITTED_LEDGER: &[(&str, usize)] = &[];
 
 /// Empty proof files that are nonetheless named CI targets. An empty file passes
 /// `coqc` trivially, so a target pointing at one is a green check over nothing.

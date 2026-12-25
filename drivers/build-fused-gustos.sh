@@ -52,6 +52,7 @@ let m = new gust:timer-provider { "gust:sched/tasks@0.1.0": x["gust:sched/tasks@
 
 export t["gust:os/time@0.1.0"];
 export l["gust:os/log@0.1.0"];
+export l["gust:os/log-words@0.1.0"];
 export s["gust:os/spawn@0.1.0"];
 export x["gust:os/exec@0.1.0"];
 export m["gust:os/timer@0.1.0"];
@@ -98,12 +99,12 @@ echo "== verify =="
 wit="$("$WT" component wit "$FUSED")" && echo "  ok: is a component (component wit decodes)"
 
 # 1. Exports: every gust:os capability the five providers supply must survive.
-for iface in time log spawn exec timer; do
+for iface in time log log-words spawn exec timer; do
   printf '%s' "$wit" | grep -qE "^\s*export gust:os/$iface@" \
     || note "composite does not export gust:os/$iface"
 done
 n_exports="$(printf '%s' "$wit" | grep -cE '^\s*export ' || true)"
-[ "$n_exports" -eq 5 ] || note "expected exactly 5 exports, got $n_exports"
+[ "$n_exports" -eq 6 ] || note "expected exactly 6 exports, got $n_exports"
 
 # 2. Residual imports (see check_residuals above).
 imports="$(printf '%s' "$wit" | grep -E '^\s*import ' | sed 's/^ *//;s/;$//' || true)"
@@ -180,7 +181,7 @@ echo "  ok: every core module is instantiated exactly once (no duplicated provid
 
 if [ -z "$fail" ]; then
   echo ""
-  echo "  ok: exports 5 gust:os interfaces; residual imports ="
+  echo "  ok: exports 6 gust:os interfaces; residual imports ="
   printf '%s\n' "$imports" | sed 's/^/        /'
   echo "  ok: no env / WASI / heap / scheduler symbol in any core import"
 fi
@@ -191,7 +192,10 @@ fi
 # nobody has watched fail is not a gate; this one fails in-band, every run.
 echo ""
 echo "== negative test: the residual gate must reject a mis-composed input =="
-cat > "$OUT/unwired-gustos.wac" <<'WAC'
+# Not in $OUT: that folder holds what gets published, and nothing else.
+NEG="$(mktemp -d)"
+trap 'rm -rf "$NEG"' EXIT
+cat > "$NEG/unwired-gustos.wac" <<'WAC'
 package gale:unwired-gustos@0.1.0;
 
 let x = new gust:exec-provider  { ... };
@@ -202,12 +206,13 @@ let m = new gust:timer-provider { ... };   // NOT bound to x or t
 
 export t["gust:os/time@0.1.0"];
 export l["gust:os/log@0.1.0"];
+export l["gust:os/log-words@0.1.0"];
 export s["gust:os/spawn@0.1.0"];
 export x["gust:os/exec@0.1.0"];
 export m["gust:os/timer@0.1.0"];
 WAC
-"$WAC" compose "$OUT/unwired-gustos.wac" "${deps[@]}" -o "$OUT/unwired-gustos.component.wasm"
-if check_residuals "$OUT/unwired-gustos.component.wasm"; then
+"$WAC" compose "$NEG/unwired-gustos.wac" "${deps[@]}" -o "$NEG/unwired-gustos.component.wasm"
+if check_residuals "$NEG/unwired-gustos.component.wasm"; then
   note "negative test DID NOT FAIL: the residual gate accepts an unwired composite"
 else
   echo "  ok: gate rejected the unwired composite (as it must) — the gate above is live"

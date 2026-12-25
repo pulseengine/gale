@@ -67,20 +67,6 @@ lean_proof_test(
     deps = [":priority_queue", "@mathlib//:Mathlib"],
 )
 
-# ── ARM SysTick Timer Arithmetic ──────────────────────────────────────
-
-lean_library(
-    name = "systick",
-    srcs = ["SysTick.lean"],
-    deps = ["@mathlib//:Mathlib"],
-)
-
-lean_proof_test(
-    name = "systick_test",
-    srcs = ["SysTick.lean"],
-    deps = [":systick", "@mathlib//:Mathlib"],
-)
-
 # ── Ring Buffer Index Arithmetic ───────────────────────────────────────
 
 lean_library(
@@ -111,7 +97,7 @@ lean_proof_test(
 
 # ── Axiom audit (REQ-HONESTY-AXIOMS-001) ──────────────────────────────────
 #
-# A manifest of the 7 libraries above (their .olean, LEAN_PATH and the
+# A manifest of the libraries above (their .olean, LEAN_PATH and the
 # toolchain's lean). `cargo xtask check axioms-audit` runs the trusted program
 # tools/xtask/axioms/AxiomAudit.lean over it. The gate holds this list equal to
 # `git ls-files 'proofs/lean/*.lean'`.
@@ -125,6 +111,5 @@ lean_axiom_audit(
         ":priority_queue",
         ":ring_buf",
         ":scheduling",
-        ":systick",
     ],
 )

@@ -529,8 +529,13 @@ name = "gust-gustos-hostrun"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "gust-os-time-math",
  "wasmtime",
 ]
+
+[[package]]
+name = "gust-os-time-math"
+version = "0.1.0"
 
 [[package]]
 name = "hashbrown"

@@ -43,6 +43,7 @@ pub struct Tasks {
     pub state: [TaskState; MAX_TASKS],
     pub prio: [u32; MAX_TASKS],
     pub deadline: [u64; MAX_TASKS],
+    pub fired: [bool; MAX_TASKS],
     pub ready: u32,
 }
 impl Tasks {
@@ -60,13 +61,14 @@ impl Tasks {
             ],
             prio: [0; MAX_TASKS],
             deadline: [u64::MAX; MAX_TASKS],
+            fired: [false; MAX_TASKS],
             ready: 0u32,
         };
         r
     }
     /// Admit a fresh task into the first `Free` slot, marking it `Pending`
-    /// with `ready` bit clear. Returns the slot handle, or `0xFFFF_FFFF`
-    /// if the table is full.
+    /// with `ready` bit clear and no deadline. Returns the slot handle, or
+    /// `0xFFFF_FFFF` if the table is full. No other slot changes.
     pub fn admit(&mut self, prio: u32) -> u32 {
         let mut i: usize = 0;
         while i < MAX_TASKS {
@@ -74,6 +76,8 @@ impl Tasks {
                 let old_ready = self.ready;
                 self.state[i] = TaskState::Pending;
                 self.prio[i] = prio;
+                self.deadline[i] = u64::MAX;
+                self.fired[i] = false;
                 self.ready = self.ready & !(1u32 << (i as u32));
                 let new_ready = self.ready;
                 return i as u32;
@@ -115,14 +119,16 @@ impl Tasks {
         }
         best
     }
-    /// Minimum `deadline` over Pending tasks, or `u64::MAX` if none are Pending —
-    /// the value the outer layer/HW timer arms a one-shot alarm for (tickless: no
+    /// Minimum `deadline` over Pending tasks whose deadline has not fired yet, or
+    /// `u64::MAX` if there is none — the value the outer layer/HW timer arms a one-shot alarm for (tickless: no
     /// periodic tick, just "wake me at this instant").
     pub fn next_deadline(&self) -> u64 {
         let mut d: u64 = u64::MAX;
         let mut i: usize = 0;
         while i < MAX_TASKS {
-            if matches!(self.state[i], TaskState::Pending) && self.deadline[i] < d {
+            if matches!(self.state[i], TaskState::Pending) && !self.fired[i]
+                && self.deadline[i] < d
+            {
                 d = self.deadline[i];
             }
             i += 1;
@@ -138,6 +144,7 @@ impl Tasks {
     pub fn set_deadline(&mut self, h: u32, d: u64) {
         if h < MAX_TASKS as u32 && matches!(self.state[h as usize], TaskState::Pending) {
             self.deadline[h as usize] = d;
+            self.fired[h as usize] = false;
         }
     }
     /// Sleep status of task `h` at instant `now`, for the `timer` provider seam:
@@ -153,16 +160,21 @@ impl Tasks {
         if now >= self.deadline[h as usize] { 1 } else { 0 }
     }
     /// Tickless expiry: on the one-shot alarm firing at `now`, mark every Pending
-    /// task whose deadline has passed as ready. No periodic tick — this runs only
-    /// when `now >= next_deadline()`. Reuses the `wake`/`consume` set-bit lemmas:
+    /// task whose deadline has passed as ready, ONCE per deadline: `fired` stays set
+    /// until `set_deadline` registers a new one. Without it a task that sleeps once
+    /// was polled in every later round. No periodic tick — a call before
+    /// `next_deadline()` changes nothing. Reuses the `wake`/`consume` set-bit lemmas:
     /// setting bit `i` never disturbs any other bit, so ready bits established in
     /// earlier loop iterations survive later ones.
     pub fn expire(&mut self, now: u64) {
         let mut i: usize = 0;
         while i < MAX_TASKS {
-            if matches!(self.state[i], TaskState::Pending) && self.deadline[i] <= now {
+            if matches!(self.state[i], TaskState::Pending) && !self.fired[i]
+                && self.deadline[i] <= now
+            {
                 let old_ready = self.ready;
                 self.ready = self.ready | (1u32 << (i as u32));
+                self.fired[i] = true;
             }
             i += 1;
         }
@@ -248,6 +260,7 @@ mod exec_kani {
             ],
             prio,
             deadline: [0u64; MAX_TASKS],
+            fired: [false; MAX_TASKS],
             ready,
         }
     }
@@ -294,6 +307,7 @@ mod exec_kani {
             ],
             prio,
             deadline: [0u64; MAX_TASKS],
+            fired: [false; MAX_TASKS],
             ready,
         }
     }
@@ -391,10 +405,12 @@ mod exec_kani {
             }
             i += 1;
         }
+        let fired: [bool; MAX_TASKS] = kani::any();
         Tasks {
             state,
             prio,
             deadline,
+            fired,
             ready,
         }
     }
@@ -430,6 +446,7 @@ mod exec_kani {
         }
         if (h as usize) < MAX_TASKS && h_pending {
             assert!(t.deadline[h as usize] == d);
+            assert!(! t.fired[h as usize]);
         }
     }
 }

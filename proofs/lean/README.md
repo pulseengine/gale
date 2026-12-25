@@ -1,16 +1,15 @@
 # Lean 4 proofs — and the gate that checks them
 
-Seven files, 136 theorems/lemmas, **0 `sorry` / 0 `axiom`**. Every file has a
+Six files, 97 theorems/lemmas, **0 `sorry` / 0 `axiom`**. Every file has a
 `lean_proof_test` target in `BUILD.bazel`, and the `lean` job in
-`.github/workflows/formal-verification.yml` runs all seven on every PR.
+`.github/workflows/formal-verification.yml` runs all six on every PR.
 
     //proofs/lean:scheduling_test        Rate Monotonic Analysis (Liu & Layland 1973)
     //proofs/lean:priority_ceiling_test  Priority Ceiling Protocol
     //proofs/lean:priority_queue_test    priority queue invariants (sorted-list model)
     //proofs/lean:mpu_region_test        ARM MPU region validation
-    //proofs/lean:systick_test           ARM SysTick timer arithmetic
     //proofs/lean:ring_buf_test          ring buffer index arithmetic
-    //proofs/lean:atomic_test            wrapping atomic arithmetic
+    //proofs/lean:partition_supply_test  partition supply
 
 Run them locally with `bazel test //proofs/lean:all` — which is also exactly what
 CI runs. **Do not go back to an enumerated target list.** The list form silently

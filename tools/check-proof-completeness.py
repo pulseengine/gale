@@ -41,12 +41,10 @@ QED = re.compile(r"\bQed\.")
 THEOREM = re.compile(r"^\s*(Theorem|Lemma|Corollary)\b", re.M)
 SORRY = re.compile(r"\bsorry\b")
 
-# LEDGER of incomplete proofs. Each entry is the EXACT admit count. This
-# file states its theorems and proves none of them. Recorded rather than hidden, so the FV posture is legible from
+# LEDGER of incomplete proofs. Each entry is the EXACT admit count (none since
+# 2026-12-24). Recorded rather than hidden, so the FV posture is legible from
 # the gate rather than only from reading 800 lines of Rocq.
-ADMITTED_LEDGER = {
-    "poll_proofs.v": 22,
-}
+ADMITTED_LEDGER: dict[str, int] = {}
 
 # Empty proof files that are nonetheless named CI targets. An empty file passes
 # `coqc` trivially, so a target pointing at one is a green check over nothing.

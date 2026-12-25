@@ -380,8 +380,11 @@ artifacts:
   - id: SWARCH-PP-001
     type: sw-arch-component
     title: Pipe module (gale::pipe)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Byte-stream pipe state machine and byte count model. Tracks used bytes,
       size capacity, and flags (FLAG_OPEN=1, FLAG_RESET=2) for write/read/reset/close
       validation. Ring buffer management stays in C — Gale verifies state and
@@ -858,8 +861,11 @@ artifacts:
   - id: SWDD-PP-INIT
     type: sw-detail-design
     title: "Pipe::init — z_impl_k_pipe_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Validate size > 0 (return Err(EINVAL) if zero). Set used = 0,
       flags = FLAG_OPEN.
     tags: [pipe, init]
@@ -879,8 +885,11 @@ artifacts:
   - id: SWDD-PP-WRITE
     type: sw-detail-design
     title: "Pipe::write_check — z_impl_k_pipe_write validation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       If closed (flags == 0): EPIPE. If resetting (FLAG_RESET set):
       ECANCELED. If request_len == 0: ENOMSG. Otherwise clamp actual_len
       to min(request_len, free space) and increment used.
@@ -908,8 +917,11 @@ artifacts:
   - id: SWDD-PP-READ
     type: sw-detail-design
     title: "Pipe::read_check — z_impl_k_pipe_read validation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       If resetting (FLAG_RESET set): ECANCELED. If closed and empty:
       EPIPE. If request_len == 0: ENOMSG. Otherwise clamp actual_len to
       min(request_len, available data) and decrement used.
@@ -937,8 +949,11 @@ artifacts:
   - id: SWDD-PP-CLOSE
     type: sw-detail-design
     title: "Pipe::close — z_impl_k_pipe_close port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Clear all flags (flags = 0), marking the pipe as closed.
     tags: [pipe, close]
     fields:
@@ -957,8 +972,11 @@ artifacts:
   - id: SWDD-PP-RESET
     type: sw-detail-design
     title: "Pipe::reset — z_impl_k_pipe_reset port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Set used = 0 and set FLAG_RESET bit in flags, signaling to pending
       readers/writers that the pipe is being reset.
     tags: [pipe, reset]
@@ -2001,8 +2019,11 @@ artifacts:
   - id: SWARCH-TO-001
     type: sw-arch-component
     title: Timeout module (gale::timeout)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Timeout tick arithmetic model with add/abort/remaining/expires/announce.
       Tracks curr_tick (u64), timeout list ordering, and expiry computation.
       Actual DLL management and callback invocation stays in C — Gale
@@ -2035,8 +2056,11 @@ artifacts:
   - id: SWDD-TO-ADD
     type: sw-detail-design
     title: "Timeout::add — z_add_timeout port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Compute expiry = curr_tick + ticks. Insert timeout into sorted
       list maintaining ascending expiry order.
     tags: [timeout, add]
@@ -2060,8 +2084,11 @@ artifacts:
   - id: SWDD-TO-ABORT
     type: sw-detail-design
     title: "Timeout::abort — z_abort_timeout port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       If timeout is active: remove from list, return 0.
       If inactive: return -EINVAL.
     tags: [timeout, abort]
@@ -2081,8 +2108,11 @@ artifacts:
   - id: SWDD-TO-ANNOUNCE
     type: sw-detail-design
     title: "TimeoutList::announce — sys_clock_announce port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Advance curr_tick by ticks. Fire all timeouts whose expiry <=
       curr_tick in ascending order.
     tags: [timeout, announce]
@@ -2112,8 +2142,11 @@ artifacts:
   - id: SWARCH-PL-001
     type: sw-arch-component
     title: Poll module (gale::poll)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Poll event state machine model with init/check/set_ready/signal.
       Tracks event state (NOT_READY/READY), signal flag, and result value.
       Actual thread blocking, event registration, and DLL management
@@ -2149,8 +2182,11 @@ artifacts:
   - id: SWDD-PL-INIT
     type: sw-detail-design
     title: "PollEvent::init — k_poll_event_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Set event type and state = K_POLL_STATE_NOT_READY.
     tags: [poll, init]
     fields:
@@ -2169,8 +2205,11 @@ artifacts:
   - id: SWDD-PL-SET-READY
     type: sw-detail-design
     title: "PollEvent::set_ready — set_event_ready port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Transition event state to the specified ready state value.
     tags: [poll, ready]
     fields:
@@ -2191,8 +2230,11 @@ artifacts:
   - id: SWDD-PL-CHECK
     type: sw-detail-design
     title: "PollSignal::check — z_impl_k_poll_signal_check port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Read the signaled flag and result value as a consistent pair.
     tags: [poll, signal, check]
     fields:
@@ -2213,8 +2255,11 @@ artifacts:
   - id: SWDD-PL-SIGNAL
     type: sw-detail-design
     title: "PollSignal::raise/reset — z_impl_k_poll_signal_raise/reset port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       raise: set signaled = true, result = value.
       reset: set signaled = false, result = 0.
     tags: [poll, signal]
@@ -3296,8 +3341,11 @@ artifacts:
   - id: SWARCH-DI-001
     type: sw-arch-component
     title: Device init module (gale::device_init)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Device initialization ordering model with init/init_device/
       advance_level/check_deps_satisfied/is_device_ready.
       Tracks init levels, device state, and dependencies.
@@ -3324,8 +3372,11 @@ artifacts:
   - id: SWDD-DI-INIT-DEVICE
     type: sw-detail-design
     title: "DeviceInitState::init_device — do_device_init port"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Reject double-init (EBUSY). Check level ordering. Call init function
       and record result. Increment initialized count.
       C source: kernel/device.c lines 18-61.

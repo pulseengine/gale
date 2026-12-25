@@ -85,6 +85,9 @@ hand-rolled cortex-m-rt superloop becomes the reference minimal instance, factor
 so a new target is "pick components + provide the TCB shim", not "re-hand-roll the OS".
 
 ### 2. Are `device_init` / `work` / `poll` the right hooks? — **Two yes, one no.**
+
+> Since 2026-12-24 `device_init` and `poll` are no longer in gale: the start order is fixed when
+> an image is built, and the executor does the waiting. The text below is from before.
 - **`device_init` — yes.** It is the verified bring-up-ordering primitive; it is the construction
   scaffold's device-init hook.
 - **`poll` — yes.** Its verified waitable-set readiness logic maps onto async readiness/select;

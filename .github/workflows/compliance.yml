@@ -17,7 +17,9 @@ name: Compliance report
 # schema needs a newer rivet.
 
 on:
-  # `release: published` alone does NOT fire here. release.yml creates the
+  # No `release: published` here. release.yml creates a draft and the owner makes it
+  # public by hand, which WOULD start this again and replace the report on a public page.
+  # The history: `release: published` alone did not fire. release.yml created the
   # release with GITHUB_TOKEN, and GitHub does not start workflow runs from
   # GITHUB_TOKEN-raised events — so this workflow ran once, for v0.4.0, and
   # v0.5.0/v0.6.0/v0.7.0 all published with no compliance report (gale#333).
@@ -31,8 +33,6 @@ on:
   # them; this does not.
   push:
     tags: ['v*']
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -52,13 +52,11 @@ jobs:
       - name: Resolve tag
         id: tag
         env:
-          REL_TAG: ${{ github.event.release.tag_name }}
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          # push:tags sets neither inputs.tag nor event.release.tag_name;
-          # GITHUB_REF_NAME is the tag on that event.
-          TAG="${INPUT_TAG:-${REL_TAG:-$GITHUB_REF_NAME}}"
+          # push:tags does not set inputs.tag; GITHUB_REF_NAME is the tag on that event.
+          TAG="${INPUT_TAG:-$GITHUB_REF_NAME}"
           case "$TAG" in v*) ;; *) echo "::error::tag '$TAG' must start with v"; exit 1 ;; esac
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -194,6 +192,11 @@ jobs:
           # and saying so is the point of having waited for the run.
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             echo "::error::release.yml succeeded for $GITHUB_SHA but release $TAG does not exist — it no longer creates the release"
+            exit 1
+          fi
+          # Only a draft: files on a public page are never replaced.
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != true ]; then
+            echo "::error::release $TAG is public; its files stay as they are"
             exit 1
           fi
           gh release upload "$TAG" "$ARCHIVE_PATH" --clobber

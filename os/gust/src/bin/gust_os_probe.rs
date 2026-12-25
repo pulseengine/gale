@@ -1,61 +1,99 @@
-//! gust-os-probe — LOCAL qemu-semihosting liveness probe of the gust:os v0.4.0
-//! STEP-1 node (drivers/os-node/os-time-cm3.o): an app that imports ONLY gust:os/time,
-//! wac-plugged with a time provider (backed by gust:hal/mmio), meld-fused + dissolved
-//! to one object exporting `run` and importing only `read32`. Proves the syscall-seam
-//! compose is functionally live end-to-end: we provide the read32 TCB atom, call the
-//! app's `run`, and check its OS-time logic returns the ok code and that the call
-//! crossed the mmio seam.
+//! gust-os-probe: LOCAL qemu-semihosting probe of the gust:os v0.4.0 STEP-1 node
+//! (drivers/os-node/os-time-cm3.o): an app that imports ONLY gust:os/time, wac-plugged
+//! with the time provider, meld-fused and dissolved to one object that exports `run` and
+//! the time interface and imports only `read-clock`. It shows that `run` reaches the clock
+//! the probe supplies, and that a deadline set before the hardware counter overflows is
+//! due after it (gale#611), for a 32-bit and a 16-bit counter.
+//!
+//! The committed object is older than gust:hal/clock and fails the overflow checks. Build
+//! it again with drivers/build-os-time.sh first.
 #![no_std]
 #![no_main]
-use core::ptr::addr_of_mut;
 use cortex_m_rt::entry;
 use cortex_m_semihosting::hprintln;
 use gust_baremetal::exit;
 use panic_halt as _;
 
-// The whole TCB the gust:os/time node needs: one mmio read atom (the timer CNT).
-// Counted, so the probe can tell that `now()` really reached the seam.
-static mut READS: u32 = 0;
+#[path = "../clock_seam.rs"]
+mod clock_seam;
+#[macro_use]
+#[path = "../linmem_calls.rs"]
+mod linmem_calls;
 
-#[no_mangle]
-pub extern "C" fn read32(_addr: u32) -> u32 {
-    unsafe { *addr_of_mut!(READS) += 1 };
-    1000
-}
-
-// The node is dissolved with synth --native-pointer-abi (drivers/build-os-time.sh),
-// so its linear memory is reserved inside the object (`__synth_wasm_data`) and its
-// accesses are relocated against that symbol at link time. r11 is the linmem base
-// under that ABI, 0 at entry, as for the tl and ts nodes. The rebuilt object makes
-// no r11-relative access (`[fp, ...]` count 0 in its disassembly); r11 is set to 0
-// anyway so the probe does not depend on that.
+// Dissolved with synth --native-pointer-abi (drivers/build-os-time.sh): r11 = 0.
 //
 // History: the object this replaced was built without --native-pointer-abi and did
 // touch linear memory, the guard bytes at wasm 0x10_0008 and 0x10_000C addressed as
 // [r11 + 0x10_0008]. With r11 unset that was a precise BusFault on every real part
 // (G474: CFSR=0x8200, BFAR=0x0010_0008) while qemu read zeros and passed (gale#397).
-core::arch::global_asm!(
-    ".section .text.run_time",
-    ".global run_time",
-    ".thumb_func",
-    "run_time:",
-    "    push  {{r11, lr}}",
-    "    mov.w r11, #0",
-    "    bl    run",
-    "    pop   {{r11, pc}}",
+linmem_calls!(base = "0";
+    "run_time" => "run",
+    "os_now_r11" => "gust:os/time@0.1.0#now",
+    "os_deadline_r11" => "gust:os/time@0.1.0#deadline",
+    "os_elapsed_r11" => "gust:os/time@0.1.0#elapsed",
 );
 
-extern "C" { fn run_time() -> u32; }
+extern "C" {
+    fn run_time() -> u32;
+    #[link_name = "os_now_r11"]
+    fn os_now() -> u64;
+    #[link_name = "os_deadline_r11"]
+    fn os_deadline(now: u64, ticks: u64) -> u64;
+    #[link_name = "os_elapsed_r11"]
+    fn os_elapsed(now: u64, deadline: u64) -> u32;
+}
+
+/// A deadline 100 ticks ahead, set 50 ticks before the counter overflows: pending 49 ticks
+/// after the overflow, due at 50. True if all of it holds, with one clock read per `now`.
+fn across_overflow(bits: u32, counting: bool) -> bool {
+    let range = 1u64 << bits;
+    let first = (range - 50) as u32;
+    clock_seam::start(bits, first, counting);
+    let before = clock_seam::reads();
+    let n0 = unsafe { os_now() };
+    let d = unsafe { os_deadline(n0, 100) };
+    clock_seam::set(49);
+    let n1 = unsafe { os_now() };
+    clock_seam::set(50);
+    let n2 = unsafe { os_now() };
+    let reads = clock_seam::reads() - before;
+    let (e1, e2) = unsafe { (os_elapsed(n1, d), os_elapsed(n2, d)) };
+    hprintln!(
+        "  [{} bits, counting={}] now={:#x},{:#x},{:#x} deadline={:#x} elapsed={},{} reads={}",
+        bits,
+        counting,
+        n0,
+        n1,
+        n2,
+        d,
+        e1,
+        e2,
+        reads
+    );
+    n0 == range - 50 && n1 == range + 49 && n2 == range + 50 && (e1, e2, reads) == (0, 1, 3)
+}
 
 #[entry]
 fn main() -> ! {
+    clock_seam::start(32, 1000, true);
     let r = unsafe { run_time() };
-    let reads = unsafe { *addr_of_mut!(READS) };
-    if r == 0xA && reads >= 1 {
-        hprintln!("gust-os-probe OK: app ran on gust:os/time (run()={:#x}, read32 calls={})", r, reads);
+    let reads = clock_seam::reads();
+    let wide = across_overflow(32, true);
+    let narrow = across_overflow(16, true);
+    // The fault put back: the bare counter value. Both must fail.
+    let missed = !across_overflow(32, false) && !across_overflow(16, false);
+    if r == 0xA && reads >= 1 && wide && narrow && missed {
+        hprintln!(
+            "gust-os-probe OK: run()={:#x}, reads={}, 32 and 16 bits across an overflow",
+            r,
+            reads
+        );
         exit::exit(exit::SUCCESS);
     } else {
-        hprintln!("gust-os-probe FAIL: run()={:#x} (want 0xA), read32 calls={} (want >= 1)", r, reads);
+        hprintln!(
+            "gust-os-probe FAIL: run()={:#x} (want 0xA), reads={} (want >= 1), 32 bits ok={}, 16 bits ok={}, fault noticed={}",
+            r, reads, wide, narrow, missed
+        );
         exit::exit(exit::FAILURE);
     }
     loop {}

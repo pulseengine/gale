@@ -219,6 +219,10 @@ artifacts:
     title: All blocking primitives must support timeout
     status: approved
     description: >
+      Since 2026-12-24 (gale keeps only what gust needs): the
+      timeout module this constraint was allocated to (SWREQ-TO-*) is gone, so
+      the constraint has no requirement of its own and is open.
+
       Every API that can block a thread (semaphore take, mutex lock,
       condvar wait, message queue receive) must accept an optional
       timeout parameter and return -EAGAIN if the deadline expires,

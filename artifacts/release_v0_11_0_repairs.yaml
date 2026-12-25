@@ -1,0 +1,135 @@
+# v0.11.0: the goal and the three repairs in the published package.
+# Tested on a PC and in an emulator, not on a chip.
+artifacts:
+  - id: REQ-REL-GOAL-V0110-001
+    type: sw-req
+    title: "Programs on gale's small operating system wake up from a pause even if the chip's clock starts again at zero in the meantime."
+    status: verified
+    release: v0.11.0
+    tags: [gust, os, release-goal]
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+    description: >
+      gale is now only the WebAssembly OS. The package holds the operating system part only.
+      Shown on a PC and in an emulator, not on a chip yet.
+
+  - id: VER-REL-GOAL-V0110-001
+    type: sw-verification
+    title: "The three repairs were run together in the assembled package"
+    status: verified
+    release: v0.11.0
+    tags: [gust, os]
+    links:
+      - type: verifies
+        target: REQ-REL-GOAL-V0110-001
+    description: >
+      drivers/run-gustos-hostrun.sh runs the assembled component on a PC, with stand-ins
+      for the clock and the serial port. RUN: 2026-12-25 13:15 to 13:17 UTC on a Mac, commit
+      400c6e112147 of the release branch, 43 of 43 checks and 15 of 15 interface rules.
+      NOT SHOWN: a chip.
+    fields:
+      method: automated-test
+
+  - id: REQ-OS-TIME-OVERFLOW-001
+    type: sw-req
+    title: "A sleep that crosses the clock's overflow ends"
+    status: verified
+    release: v0.11.0
+    tags: [gust, os, time]
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+    description: >
+      gale#611. Until v0.10.0 time.now returned the bare hardware counter, and a sleep or
+      deadline that lay behind its overflow was never reached. time.now SHALL return 64 bits
+      that never start again at 0. The package imports gust:hal/clock for that. Whoever runs
+      it provides read-clock and calls it at least twice per counter range, also while every
+      task sleeps. Nothing notices if they don't.
+
+  - id: VER-OS-TIME-OVERFLOW-001
+    type: sw-verification
+    title: "Sleeps across the overflow of a 32-bit and a 16-bit counter end, on a PC and in an emulator"
+    status: verified
+    release: v0.11.0
+    tags: [gust, os, time]
+    links:
+      - type: verifies
+        target: REQ-OS-TIME-OVERFLOW-001
+    description: >
+      The assembled component on a PC (drivers/run-gustos-hostrun.sh), two programs for a
+      Cortex-M3 in an emulator (run by hand), and the unit tests of
+      drivers/os-time-math, which interrupt the clock step at every step for 16, 24 and
+      32 bits. That interruption is tested in a model on a PC, not proven and not run on a
+      chip: Kani covers only the arithmetic (`widen`), and no Kani proof calls `read_clock`. COUNTER-TEST: with the overflow not
+      counted, or the interrupts not masked, at 16 or at 32 bits, the test
+      an_interrupt_at_every_step_does_no_harm fails at that width. The assembled run executes the published form. The emulator runs the same
+      parts, joined into one memory and translated for a Cortex-M3 by synth 0.90.0, with one
+      stack per part. RUN: 2026-12-25, assembled component 13:15 UTC, emulator 14:36 UTC, Kani
+      13:43 UTC (6 of 6), commit 400c6e112147 of the release branch. NOT SHOWN: a chip; a clock that is read less often than the
+      rule says; anything beyond the inputs that ran.
+    fields:
+      method: automated-test
+
+  - id: REQ-OS-DEADLINE-ONCE-001
+    type: sw-req
+    title: "A deadline wakes its task once"
+    status: verified
+    release: v0.11.0
+    tags: [gust, os, executor]
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+    description: >
+      Until now exec.poll-round polled a task again in every round after its deadline had
+      passed. The interface always described one wake. A task that isn't finished when it is
+      woken has to call timer.sleep again.
+
+  - id: VER-OS-DEADLINE-ONCE-001
+    type: sw-verification
+    title: "A sleep of 500 started at 1000 is polled at 1500 and not at 1400, 1501 or 1502"
+    status: verified
+    release: v0.11.0
+    tags: [gust, os, executor]
+    links:
+      - type: verifies
+        target: REQ-OS-DEADLINE-ONCE-001
+    description: >
+      The table of the release notes, run on the assembled component on a PC
+      (drivers/run-gustos-hostrun.sh). RUN: 2026-12-25 13:15 UTC on a Mac, commit 400c6e112147
+      of the release branch. NOT SHOWN: a chip.
+    fields:
+      method: automated-test
+
+  - id: REQ-OS-LOG-MEMORY-001
+    type: sw-req
+    title: "The log gives its memory back"
+    status: verified
+    release: v0.11.0
+    tags: [gust, os, log]
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+    description: >
+      Until now log.line kept the memory of every text, and after enough texts the whole
+      component stopped. New beside it: log-words. It takes up to 16 bytes per call as plain
+      numbers, never waits, and counts what it had to drop. Still open: one text above
+      1,024 bytes passed to log.line stops the component.
+
+  - id: VER-OS-LOG-MEMORY-001
+    type: sw-verification
+    title: "Log texts one after another don't use up the component's memory, and log-words counts what it drops"
+    status: verified
+    release: v0.11.0
+    tags: [gust, os, log]
+    links:
+      - type: verifies
+        target: REQ-OS-LOG-MEMORY-001
+    description: >
+      The assembled component on a PC (drivers/run-gustos-hostrun.sh) and the unit tests of
+      the log component. Also run: a second call into the log from inside every read and write
+      of the serial port is refused, its bytes are counted as lost and the first text stays
+      whole. RUN: 2026-12-25 13:15 UTC on a Mac, commit 400c6e112147 of the release branch.
+      NOT SHOWN: a chip; one text above 1,024 bytes; a call from an interrupt.
+    fields:
+      method: automated-test

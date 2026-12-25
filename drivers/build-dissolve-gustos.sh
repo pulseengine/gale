@@ -162,12 +162,13 @@ if [ "$n" -eq 0 ]; then
   echo "        failure mode, not the win."
   exit 2
 fi
-# Everything left must be seam. read32/write32 = gust:hal/mmio; poll-task = taskdisp.
-stray="$(printf '%s' "$undef" | grep -vE '(^|[^a-z])(read32|write32|poll[-_]task)$' || true)"
+# Everything left must be seam. read32/write32 = gust:hal/mmio; read-clock =
+# gust:hal/clock; poll-task = taskdisp.
+stray="$(printf '%s' "$undef" | grep -vE '(^|[^a-z])(read32|write32|read[-_]clock|poll[-_]task)$' || true)"
 if [ -n "$stray" ]; then
   echo "  FAIL: undefined symbols outside the declared seam:"
   printf '%s\n' "$stray" | sed 's/^/          /'
-  echo "        The composite declares gust:hal/mmio + gust:os/taskdisp and nothing else."
+  echo "        The composite declares gust:hal/mmio, gust:hal/clock and gust:os/taskdisp only."
   exit 2
 fi
 echo "  ok: the seam is intact and is exactly what the composite declares"

@@ -1,7 +1,6 @@
 load("@rules_verus//verus:defs.bzl", "verus_library", "verus_test")
 
 # Export src/*.rs for cross-package use (verus_strip in //plain)
-# Modules: 40 (39 kernel + zms)
 exports_files(glob(["src/*.rs"]), visibility = ["//visibility:public"])
 load("//bzl:defs.bzl",
     "cargo_bench_test",
@@ -34,14 +33,9 @@ VERUS_SRCS = [
     "src/sem.rs",
     "src/mutex.rs",
     "src/msgq.rs",
-    "src/pipe.rs",
-    "src/timeout.rs",
     "src/fault_decode.rs",
-    "src/device_init.rs",
     "src/ring_buf.rs",
     "src/event.rs",
-    "src/poll.rs",
-    "src/systick.rs",
     "src/mpu.rs",
     "src/mpu_switch.rs",
     "src/partition_check.rs",

@@ -45,11 +45,10 @@
 "src/health_monitor.rs" = 9
 "src/mpu_switch.rs" = 9
 "src/partition_switch.rs" = 4
-"tests/kani_equivalence.rs" = 15
-"tests/kani_harnesses.rs" = 37
+"tests/kani_equivalence.rs" = 12
+"tests/kani_harnesses.rs" = 30
 
 [verus]
-"src/device_init.rs" = 10
 "src/event.rs" = 8
 "src/executor.rs" = 20
 "src/fault_decode.rs" = 22
@@ -60,14 +59,10 @@
 "src/mutex.rs" = 8
 "src/partition_check.rs" = 10
 "src/partition_switch.rs" = 10
-"src/pipe.rs" = 15
-"src/poll.rs" = 25
 "src/priority.rs" = 4
 "src/ring_buf.rs" = 19
 "src/sem.rs" = 10
-"src/systick.rs" = 10
 "src/thread.rs" = 6
-"src/timeout.rs" = 21
 "src/wait_queue.rs" = 7
 
 [rocq]
@@ -75,8 +70,6 @@
 "proofs/executor_proofs.v" = 14
 "proofs/msgq_proofs.v" = 7
 "proofs/mutex_proofs.v" = 8
-"proofs/pipe_proofs.v" = 9
-"proofs/poll_proofs.v" = 9
 "proofs/sem_proofs.v" = 30
 
 [lean]
@@ -86,5 +79,4 @@
 "proofs/lean/PriorityQueue.lean" = 10
 "proofs/lean/RingBuf.lean" = 22
 "proofs/lean/Scheduling.lean" = 7
-"proofs/lean/SysTick.lean" = 14
 

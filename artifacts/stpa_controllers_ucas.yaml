@@ -140,8 +140,11 @@ artifacts:
   - id: C-7
     type: controller
     title: Device init sequencer
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Drives the kernel boot sequence: initializes devices in dependency
       order, publishes readiness state for dependents to query. Composed
       of src/device_init.rs. Issues init / check-deps / publish-ready
@@ -234,8 +237,11 @@ artifacts:
   - id: U-2
     type: uca
     title: Device readiness published after failed init
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       check_deps_satisfied (src/device_init.rs) examines only the
       .initialized flag, not init_res. A device whose init function
       returned non-zero but finished executing satisfies every
@@ -535,8 +541,11 @@ artifacts:
   - id: LS-2
     type: loss-scenario
     title: Dependent subsystem initialized against broken device
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Device D's init returns error code E. init_device sets
       D.initialized=true then branches on E (src/device_init.rs lines
       255-275). A later dependent D' calls check_deps_satisfied which
@@ -979,8 +988,11 @@ artifacts:
   - id: CC-2
     type: controller-constraint
     title: Device init sequencer must require init_res==OK before publishing ready
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The device init sequencer (C-7) MUST NOT set or expose
       `initialized = true` unless the device's init function returned
       success. check_deps_satisfied in src/device_init.rs must test

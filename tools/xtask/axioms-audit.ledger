@@ -126,40 +126,12 @@ rocq-lib proofs.msgq_proofs theory rewrite-rules-disallowed VER-HONESTY-AXIOMS-G
 rocq-lib proofs.msgq_proofs theory set-impredicative VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.mutex_proofs theory rewrite-rules-disallowed VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.mutex_proofs theory set-impredicative VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.pipe_proofs theory rewrite-rules-disallowed VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.pipe_proofs theory set-impredicative VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs theory rewrite-rules-disallowed VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs theory set-impredicative VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.sem_proofs theory rewrite-rules-disallowed VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.sem_proofs theory set-impredicative VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.event_proofs uses rocqofrust-base VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.msgq_proofs uses rocqofrust-base VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.mutex_proofs uses rocqofrust-base VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.pipe_proofs uses rocqofrust-base VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs uses rocqofrust-base VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.sem_proofs uses rocqofrust-base VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.init_produces_not_ready VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po1_init_is_inactive VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po1_only_0_or_1 VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po1_raise_sets_signaled VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po1_reset_clears_signaled VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po2_double_raise_same_signaled VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po2_double_reset VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po2_raise_idempotent VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po2_reset_idempotent VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po3_check_inactive VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po3_check_raised VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po3_is_signaled_after_raise VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po3_not_signaled_after_reset VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po3_raise_preserves_result VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po4_all_not_ready_none_ready VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po4_cancel_sets_cancelled_bit VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po4_one_ready_implies_any_ready VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po4_reset_clears VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.po4_set_ready_monotone VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.raise_then_check VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.reset_then_raise VER-HONESTY-AXIOMS-GATE-001
-rocq-lib proofs.poll_proofs axiom proofs.poll_proofs.state_constants_distinct VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.sem_proofs axiom plain.sem.Impl_core_clone_Clone_for_sem_Priority.Implements VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.sem_proofs axiom plain.sem.Impl_core_clone_Clone_for_sem_Thread.Implements VER-HONESTY-AXIOMS-GATE-001
 rocq-lib proofs.sem_proofs axiom plain.sem.Impl_core_clone_Clone_for_sem_ThreadId.Implements VER-HONESTY-AXIOMS-GATE-001
@@ -257,7 +229,6 @@ lean-mod PriorityCeiling constants 173 theorems 41 unreplayed 0 VER-HONESTY-AXIO
 lean-mod PriorityQueue constants 98 theorems 61 unreplayed 4 VER-HONESTY-AXIOMS-GATE-001
 lean-mod RingBuf constants 96 theorems 51 unreplayed 0 VER-HONESTY-AXIOMS-GATE-001
 lean-mod Scheduling constants 80 theorems 44 unreplayed 2 VER-HONESTY-AXIOMS-GATE-001
-lean-mod SysTick constants 29 theorems 25 unreplayed 0 VER-HONESTY-AXIOMS-GATE-001
 lean-axiom MpuRegion Classical.choice 1 VER-HONESTY-AXIOMS-GATE-001
 lean-axiom MpuRegion Quot.sound 20 VER-HONESTY-AXIOMS-GATE-001
 lean-axiom MpuRegion propext 34 VER-HONESTY-AXIOMS-GATE-001
@@ -275,6 +246,3 @@ lean-axiom RingBuf propext 39 VER-HONESTY-AXIOMS-GATE-001
 lean-axiom Scheduling Classical.choice 25 VER-HONESTY-AXIOMS-GATE-001
 lean-axiom Scheduling Quot.sound 69 VER-HONESTY-AXIOMS-GATE-001
 lean-axiom Scheduling propext 69 VER-HONESTY-AXIOMS-GATE-001
-lean-axiom SysTick Classical.choice 2 VER-HONESTY-AXIOMS-GATE-001
-lean-axiom SysTick Quot.sound 9 VER-HONESTY-AXIOMS-GATE-001
-lean-axiom SysTick propext 22 VER-HONESTY-AXIOMS-GATE-001

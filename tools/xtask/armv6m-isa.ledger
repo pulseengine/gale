@@ -33,7 +33,6 @@ reject  gust_i2c: i2c-thin-cm3.o
 reject  gust_i2c_probe: i2c-thin-cm3.o
 reject  gust_iso: iso-core-fused-cm3.o
 reject  gust_iso_probe: iso-core-fused-cm3.o
-reject  gust_osfused_probe: gustos-dissolved-cm3.o
 reject  gust_pwm: pwm-thin-cm3.o
 reject  gust_pwm_probe: pwm-thin-cm3.o
 reject  gust_spi: spi-thin-cm3.o
@@ -53,6 +52,7 @@ nobuild gust_iso_contain_probe: registers must be in range r0-r7 or lr
 nobuild gust_os_probe: registers must be in range r0-r7 or lr
 nobuild gust_os_tl_probe: registers must be in range r0-r7 or lr
 nobuild gust_os_ts_probe: registers must be in range r0-r7 or lr
+nobuild gust_osfused_probe: registers must be in range r0-r7 or lr
 nobuild gust_priv_region_probe: pick an arm
 nobuild gust_stack: no method named `fetch_add`
 nobuild gust_switch_renode: named `MemoryManagement`

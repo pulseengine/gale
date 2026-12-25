@@ -78,7 +78,6 @@ jobs:
           - mutex_fuzz
           - mutex_api_fuzz
           - msgq_fuzz
-          - pipe_fuzz
           - event_fuzz
           - precondition_erasure
     steps:

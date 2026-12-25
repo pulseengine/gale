@@ -16,12 +16,11 @@ with triple-track Verus + Rocq + Lean verification):
   - src/partition_switch.rs, src/mpu_switch.rs, src/executor.rs
 
 4 (interrupt + low-level — safety-critical context switches):
-  - src/mpu.rs, src/fault_decode.rs, src/systick.rs
-  - src/device_init.rs         # early boot, before many invariants established
+  - src/mpu.rs, src/fault_decode.rs
 
 3 (kernel utilities with concurrent or unsafe access):
-  - src/event.rs, src/msgq.rs, src/pipe.rs, src/ring_buf.rs
-  - src/timeout.rs, src/poll.rs, src/failsafe_io.rs
+  - src/event.rs, src/msgq.rs, src/ring_buf.rs
+  - src/failsafe_io.rs
 
 2 (supporting):
   - src/error.rs, src/priority.rs

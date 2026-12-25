@@ -44,6 +44,7 @@ pub struct Tasks {
     pub state: [TaskState; MAX_TASKS],
     pub prio:  [u32; MAX_TASKS],       // lower = higher priority (Priority convention)
     pub deadline: [u64; MAX_TASKS],    // wake-by tick; u64::MAX = no timer
+    pub fired: [bool; MAX_TASKS],      // this deadline has already woken its task
     pub ready: u32,                    // bit i set => task i wants to run
 }
 
@@ -68,6 +69,12 @@ impl Tasks {
         0 <= i < MAX_TASKS && (self.ready >> (i as u32)) & 1u32 == 1u32
     }
 
+    /// Ghost: task i waits for a deadline that has passed at `now` and not fired yet.
+    pub open spec fn due(&self, i: int, now: u64) -> bool {
+        self.state[i as int] === TaskState::Pending && self.deadline[i as int] <= now
+            && !self.fired[i as int]
+    }
+
     /// Hamming weight of `ready` — the termination measure for `poll_round`'s
     /// loop. `consume`-of-a-ready-bit strictly decreases it (proven by
     /// `lemma_popcount_decreases` below), so it drives the loop's
@@ -87,6 +94,9 @@ impl Tasks {
 
     pub fn new() -> (r: Tasks)
         ensures r.inv(), r.ready == 0u32,
+            forall|i: int| 0 <= i < MAX_TASKS ==>
+                r.state[i as int] === TaskState::Free && !r.fired[i as int]
+                    && r.deadline[i as int] == u64::MAX,
     {
         let r = Tasks {
             state: [
@@ -95,6 +105,7 @@ impl Tasks {
             ],
             prio: [0; MAX_TASKS],
             deadline: [u64::MAX; MAX_TASKS],
+            fired: [false; MAX_TASKS],
             ready: 0u32,
         };
         assert forall|i: int| 0 <= i < MAX_TASKS implies
@@ -110,14 +121,28 @@ impl Tasks {
     }
 
     /// Admit a fresh task into the first `Free` slot, marking it `Pending`
-    /// with `ready` bit clear. Returns the slot handle, or `0xFFFF_FFFF`
-    /// if the table is full.
+    /// with `ready` bit clear and no deadline. Returns the slot handle, or
+    /// `0xFFFF_FFFF` if the table is full. No other slot changes.
     pub fn admit(&mut self, prio: u32) -> (h: u32)
         requires old(self).inv(),
         ensures self.inv(),
             // a fresh handle is Pending and not yet ready
             h < MAX_TASKS as u32 ==>
-                self.state[h as int] === TaskState::Pending && !self.ready_bit(h as int),
+                old(self).state[h as int] === TaskState::Free
+                    && self.state[h as int] === TaskState::Pending && !self.ready_bit(h as int)
+                    && self.prio[h as int] == prio
+                    && self.deadline[h as int] == u64::MAX && !self.fired[h as int],
+            h < MAX_TASKS as u32 || h == 0xFFFF_FFFFu32,
+            // the FIRST free slot, and a refusal only when there is none
+            forall|j: int| 0 <= j < MAX_TASKS && j < h as int ==>
+                #[trigger] old(self).state[j as int] !== TaskState::Free,
+            // every other slot, and with a full table every slot, stays as it was
+            forall|j: int| 0 <= j < MAX_TASKS && j != h as int ==>
+                self.ready_bit(j) == old(self).ready_bit(j)
+                    && self.state[j as int] === old(self).state[j as int]
+                    && self.prio[j as int] == old(self).prio[j as int]
+                    && self.deadline[j as int] == old(self).deadline[j as int]
+                    && self.fired[j as int] == old(self).fired[j as int],
     {
         let mut i: usize = 0;
         while i < MAX_TASKS
@@ -130,6 +155,11 @@ impl Tasks {
                 // nothing is written until a Free slot is found (and then we return
                 // immediately), so self stays tied to the entry state throughout scan.
                 self.ready == old(self).ready,
+                self.prio === old(self).prio,
+                self.deadline === old(self).deadline,
+                self.fired === old(self).fired,
+                forall|j: int| 0 <= j < i ==>
+                    #[trigger] old(self).state[j as int] !== TaskState::Free,
                 forall|j: int| 0 <= j < MAX_TASKS ==>
                     (#[trigger] self.state[j as int]) === old(self).state[j as int],
             decreases MAX_TASKS - i,
@@ -138,6 +168,8 @@ impl Tasks {
                 let old_ready = self.ready;
                 self.state[i] = TaskState::Pending;
                 self.prio[i] = prio;
+                self.deadline[i] = u64::MAX;
+                self.fired[i] = false;
                 // Clear (a fresh admit must not appear ready), keeping inv trivially:
                 // the invariant only constrains bits that ARE set.
                 self.ready = self.ready & !(1u32 << (i as u32));
@@ -152,6 +184,11 @@ impl Tasks {
                     assert(new_ready <= old_ready) by (bit_vector)
                         requires new_ready == old_ready & !(1u32 << (i as u32));
                     assert(old_ready < 256u32);
+                    assert forall|j: int| 0 <= j < MAX_TASKS && j != i as int implies
+                        self.ready_bit(j) == old(self).ready_bit(j)
+                    by {
+                        lemma_clear_bit_other(old_ready, i as u32, j as u32);
+                    }
                     assert forall|j: int| 0 <= j < MAX_TASKS implies
                         (#[trigger] self.ready_bit(j)) ==> self.state[j as int] === TaskState::Pending
                     by {
@@ -192,6 +229,10 @@ impl Tasks {
             // no other task's readiness changes
             forall|j: int| 0 <= j < MAX_TASKS && j != h as int ==>
                 self.ready_bit(j) == old(self).ready_bit(j),
+            self.state === old(self).state,
+            self.prio === old(self).prio,
+            self.deadline === old(self).deadline,
+            self.fired === old(self).fired,
     {
         // When the guard is false, postconditions hold trivially: self ==
         // old(self), so ready_bit is pointwise unchanged and inv is preserved
@@ -282,14 +323,18 @@ impl Tasks {
         best
     }
 
-    /// Minimum `deadline` over Pending tasks, or `u64::MAX` if none are Pending —
-    /// the value the outer layer/HW timer arms a one-shot alarm for (tickless: no
+    /// Minimum `deadline` over Pending tasks whose deadline has not fired yet, or
+    /// `u64::MAX` if there is none — the value the outer layer/HW timer arms a one-shot alarm for (tickless: no
     /// periodic tick, just "wake me at this instant").
     pub fn next_deadline(&self) -> (d: u64)
         requires self.inv(),
         ensures
             forall|i: int| 0 <= i < MAX_TASKS && self.state[i as int] === TaskState::Pending
-                ==> d <= self.deadline[i as int],
+                && !self.fired[i as int] ==> d <= self.deadline[i as int],
+            // and the alarm belongs to a deadline that has not fired yet
+            d == u64::MAX || exists|i: int| 0 <= i < MAX_TASKS
+                && self.state[i as int] === TaskState::Pending
+                && !self.fired[i as int] && #[trigger] self.deadline[i as int] == d,
     {
         let mut d: u64 = u64::MAX;
         let mut i: usize = 0;
@@ -297,10 +342,13 @@ impl Tasks {
             invariant
                 0 <= i <= MAX_TASKS,
                 forall|k: int| 0 <= k < i && self.state[k as int] === TaskState::Pending
-                    ==> d <= self.deadline[k as int],
+                    && !self.fired[k as int] ==> d <= self.deadline[k as int],
+                d == u64::MAX || exists|k: int| 0 <= k < MAX_TASKS
+                    && self.state[k as int] === TaskState::Pending
+                    && !self.fired[k as int] && #[trigger] self.deadline[k as int] == d,
             decreases MAX_TASKS - i,
         {
-            if matches!(self.state[i], TaskState::Pending) && self.deadline[i] < d {
+            if matches!(self.state[i], TaskState::Pending) && !self.fired[i] && self.deadline[i] < d {
                 d = self.deadline[i];
             }
             i += 1;
@@ -319,17 +367,22 @@ impl Tasks {
         ensures
             self.inv(),
             (h < MAX_TASKS as u32 && old(self).state[h as int] === TaskState::Pending)
-                ==> self.deadline[h as int] == d,
+                ==> self.deadline[h as int] == d && !self.fired[h as int],
             self.state === old(self).state,
+            self.prio === old(self).prio,
             self.ready == old(self).ready,
-            forall|j: int| 0 <= j < MAX_TASKS && j != h as int
-                ==> self.deadline[j as int] == old(self).deadline[j as int],
+            // any other slot, and `h` itself unless it is Pending, stays as it was
+            forall|j: int| 0 <= j < MAX_TASKS
+                && (j != h as int || old(self).state[j as int] !== TaskState::Pending)
+                ==> self.deadline[j as int] == old(self).deadline[j as int]
+                    && self.fired[j as int] == old(self).fired[j as int],
     {
         // When the guard is false, self == old(self): deadline array untouched,
         // so every framing postcondition holds pointwise and inv() (state/ready
         // only) is preserved unmodified — no `else` branch needed.
         if h < MAX_TASKS as u32 && matches!(self.state[h as usize], TaskState::Pending) {
             self.deadline[h as usize] = d;
+            self.fired[h as usize] = false;
         }
         proof {
             // The deadline write touches neither `state` nor `ready`, so both of
@@ -356,86 +409,102 @@ impl Tasks {
         requires self.inv(),
         ensures
             (h >= MAX_TASKS as u32) ==> r == 0xFFFF_FFFFu32,
+            h < MAX_TASKS as u32 ==>
+                r == (if now >= self.deadline[h as int] { 1u32 } else { 0u32 }),
     {
         if h >= MAX_TASKS as u32 { return 0xFFFF_FFFFu32; }
         if now >= self.deadline[h as usize] { 1 } else { 0 }
     }
 
     /// Tickless expiry: on the one-shot alarm firing at `now`, mark every Pending
-    /// task whose deadline has passed as ready. No periodic tick — this runs only
-    /// when `now >= next_deadline()`. Reuses the `wake`/`consume` set-bit lemmas:
+    /// task whose deadline has passed as ready, ONCE per deadline: `fired` stays set
+    /// until `set_deadline` registers a new one. Without it a task that sleeps once
+    /// was polled in every later round. No periodic tick — a call before
+    /// `next_deadline()` changes nothing. Reuses the `wake`/`consume` set-bit lemmas:
     /// setting bit `i` never disturbs any other bit, so ready bits established in
     /// earlier loop iterations survive later ones.
     pub fn expire(&mut self, now: u64)
         requires old(self).inv(),
         ensures self.inv(),
-            forall|i: int| 0 <= i < MAX_TASKS
-                && self.state[i as int] === TaskState::Pending && self.deadline[i as int] <= now
-                ==> self.ready_bit(i),
+            self.state === old(self).state,
+            self.prio === old(self).prio,
+            self.deadline === old(self).deadline,
+            // a deadline that has passed and has not fired yet wakes its task...
+            forall|i: int| 0 <= i < MAX_TASKS && old(self).due(i, now)
+                ==> self.ready_bit(i) && self.fired[i as int],
+            // ...and nothing else changes: no second wake for the same deadline
+            forall|i: int| 0 <= i < MAX_TASKS && !old(self).due(i, now)
+                ==> self.ready_bit(i) == old(self).ready_bit(i)
+                    && self.fired[i as int] == old(self).fired[i as int],
     {
         let mut i: usize = 0;
         while i < MAX_TASKS
             invariant
                 self.inv(),
                 0 <= i <= MAX_TASKS,
-                forall|k: int| 0 <= k < i
-                    && self.state[k as int] === TaskState::Pending && self.deadline[k as int] <= now
-                    ==> self.ready_bit(k),
+                self.state === old(self).state,
+                self.prio === old(self).prio,
+                self.deadline === old(self).deadline,
+                forall|k: int| 0 <= k < i && old(self).due(k, now)
+                    ==> self.ready_bit(k) && self.fired[k as int],
+                forall|k: int| 0 <= k < MAX_TASKS && (k >= i || !old(self).due(k, now))
+                    ==> self.ready_bit(k) == old(self).ready_bit(k)
+                        && self.fired[k as int] == old(self).fired[k as int],
             decreases MAX_TASKS - i,
         {
-            if matches!(self.state[i], TaskState::Pending) && self.deadline[i] <= now {
+            let ghost before = *self;
+            proof {
+                // Entry i is untouched so far, so the test below is old(self).due(i, now).
+                assert(before.ready_bit(i as int) == old(self).ready_bit(i as int)
+                    && before.fired[i as int] == old(self).fired[i as int]);
+                assert(before.due(i as int, now) == old(self).due(i as int, now));
+            }
+            if matches!(self.state[i], TaskState::Pending) && !self.fired[i] && self.deadline[i] <= now {
                 let old_ready = self.ready;
-                proof {
-                    // Snapshot facts about old_ready while self.ready still equals it
-                    // (i.e. before this iteration's write), so the loop invariants —
-                    // which talk about "self" at loop-top — apply directly.
-                    assert forall|k: int| 0 <= k < i
-                        && self.state[k as int] === TaskState::Pending && self.deadline[k as int] <= now implies
-                        ((old_ready >> (k as u32)) & 1u32) == 1u32
-                    by {
-                        assert(self.ready_bit(k));
-                    }
-                    assert forall|kk: int| 0 <= kk < MAX_TASKS
-                        && ((old_ready >> (kk as u32)) & 1u32) == 1u32 implies
-                        self.state[kk as int] === TaskState::Pending
-                    by {
-                        assert(self.ready_bit(kk));
-                        lemma_inv_ready_implies_pending(*self, kk);
-                    }
-                }
                 self.ready = self.ready | (1u32 << (i as u32));
+                self.fired[i] = true;
                 proof {
                     lemma_set_bit_self(old_ready, i as u32);
-                    // old_ready == self.ready at loop-top (nothing written
-                    // yet this iteration) < 256 via the loop's `self.inv()`
-                    // invariant's second conjunct; i < MAX_TASKS == 8, so the
-                    // freshly-set bit keeps `ready` within inv()'s bound.
+                    // old_ready < 256 by before.inv(); i < MAX_TASKS == 8 keeps the
+                    // freshly set bit within inv()'s bound.
                     assert(old_ready < 256u32);
                     lemma_set_bit_bounded(old_ready, i as u32);
-                    // Progress invariant carries forward to i+1: bits [0, i) already
-                    // satisfying the expiry condition (snapshotted above from
-                    // old_ready) are untouched by setting bit i; bit i itself is now
-                    // set exactly when this branch's guard held.
-                    assert forall|k: int| 0 <= k < i
-                        && self.state[k as int] === TaskState::Pending && self.deadline[k as int] <= now implies
-                        self.ready_bit(k)
+                    // Setting bit i leaves every other ready bit as it was.
+                    assert forall|k: int| 0 <= k < MAX_TASKS && k != i as int implies
+                        self.ready_bit(k) == before.ready_bit(k)
                     by {
                         lemma_set_bit_other(old_ready, i as u32, k as u32);
                     }
-                    assert forall|kk: int| 0 <= kk < MAX_TASKS implies
-                        (#[trigger] self.ready_bit(kk)) ==> self.state[kk as int] === TaskState::Pending
+                    assert forall|k: int| 0 <= k < MAX_TASKS implies
+                        (#[trigger] self.ready_bit(k)) ==> self.state[k as int] === TaskState::Pending
                     by {
-                        if self.ready_bit(kk) {
-                            if kk == i as int {
-                                // branch guard establishes state[i] === Pending.
-                            } else {
-                                lemma_set_bit_other(old_ready, i as u32, kk as u32);
-                                // self.ready_bit(kk) == (old_ready bit kk); the
-                                // pre-mutation snapshot above closes state[kk] ===
-                                // Pending from that.
-                            }
+                        if self.ready_bit(k) && k != i as int {
+                            assert(before.ready_bit(k));
+                            lemma_inv_ready_implies_pending(before, k);
                         }
                     }
+                }
+            }
+            proof {
+                // Every other entry is as before this step.
+                assert forall|k: int| 0 <= k < MAX_TASKS && k != i as int implies
+                    self.ready_bit(k) == before.ready_bit(k)
+                        && self.fired[k] == before.fired[k]
+                by {}
+                assert forall|k: int| 0 <= k < i + 1 && old(self).due(k, now) implies
+                    self.ready_bit(k) && self.fired[k]
+                by {
+                    if k != i as int {
+                        assert(before.ready_bit(k) && before.fired[k]);
+                    }
+                }
+                assert forall|k: int| 0 <= k < MAX_TASKS
+                    && (k >= i + 1 || !old(self).due(k, now)) implies
+                    self.ready_bit(k) == old(self).ready_bit(k)
+                        && self.fired[k] == old(self).fired[k]
+                by {
+                    assert(before.ready_bit(k) == old(self).ready_bit(k)
+                        && before.fired[k] == old(self).fired[k]);
                 }
             }
             i += 1;
@@ -448,6 +517,10 @@ impl Tasks {
         ensures self.inv(), !self.ready_bit(h as int),
             forall|j: int| 0 <= j < MAX_TASKS && j != h as int ==>
                 self.ready_bit(j) == old(self).ready_bit(j),
+            self.state === old(self).state,
+            self.prio === old(self).prio,
+            self.deadline === old(self).deadline,
+            self.fired === old(self).fired,
             // Additive (Task 5): AND-with-mask never increases the bitmask's
             // numeric value. `ready_bit`'s domain guard (0 <= i < MAX_TASKS)
             // means the two facts above are silent about bits >= MAX_TASKS,
@@ -766,6 +839,7 @@ mod exec_kani {
             ],
             prio,
             deadline: [0u64; MAX_TASKS],
+            fired: [false; MAX_TASKS],
             ready,
         }
     }
@@ -811,6 +885,7 @@ mod exec_kani {
             ],
             prio,
             deadline: [0u64; MAX_TASKS],
+            fired: [false; MAX_TASKS],
             ready,
         }
     }
@@ -908,7 +983,8 @@ mod exec_kani {
             }
             i += 1;
         }
-        Tasks { state, prio, deadline, ready }
+        let fired: [bool; MAX_TASKS] = kani::any();
+        Tasks { state, prio, deadline, fired, ready }
     }
 
     /// `set_deadline(h, d)` writes ONLY slot `h`'s deadline (and only when `h` is a
@@ -948,6 +1024,7 @@ mod exec_kani {
         }
         if (h as usize) < MAX_TASKS && h_pending {
             assert!(t.deadline[h as usize] == d);
+            assert!(!t.fired[h as usize]);
         }
     }
 }

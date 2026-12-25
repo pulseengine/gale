@@ -96,6 +96,11 @@ admit kani::assume drivers/lpspi-thin/src/lib.rs +6 @457236fbd4e383adc5d4ec465a9
 admit kani::assume drivers/lpuart-thin/src/lib.rs +3 @457236fbd4e383adc5d4ec465a9f834cbea5e88f #572 new RT1176 LPUART thin driver: 3 assumes hold OSR and SBR to their register ranges and require the transmitter disabled before reconfiguration; owner precedent 2026-12-09 for new verified modules
 admit kani::unwind drivers/lpspi-thin/src/lib.rs +3 @457236fbd4e383adc5d4ec465a9f834cbea5e88f #572 new RT1176 LPSPI thin driver: unwind bounds 15,15,31 on its 3 looping harnesses; owner precedent 2026-12-09 for new verified modules
 admit kani::unwind drivers/lpuart-thin/src/lib.rs +8 @457236fbd4e383adc5d4ec465a9f834cbea5e88f #572 new RT1176 LPUART thin driver: unwind bounds 6,26,27x6 on its 8 looping harnesses; owner precedent 2026-12-09 for new verified modules
+admit unsafe:block drivers/log-provider/src/lib.rs +7 @a9452b1cd301efd6dc2d7f5357f939e2bdfb55ad #566 host unit tests of the log part's allocator call alloc and dealloc directly; none is in the published component; approved 2026-12-25
+admit unsafe:impl drivers/log-provider/src/lib.rs +2 @a9452b1cd301efd6dc2d7f5357f939e2bdfb55ad #566 Sync for the allocator that now gives memory back and for the shared log state behind a RefCell; both are in the published component, which is single-threaded; approved 2026-12-25
+admit unsafe:block os/gust/src/clock_seam.rs +10 @a9452b1cd301efd6dc2d7f5357f939e2bdfb55ad #611 test clock for the two emulator programs: SysTick setup and volatile access to its own statics; in no published file; approved 2026-12-25
+admit unsafe:block os/gust/src/bin/gust_os_probe.rs +3 @a9452b1cd301efd6dc2d7f5357f939e2bdfb55ad #611 emulator test calls the dissolved time functions across an overflow of the counter; in no published file; approved 2026-12-25
+admit unsafe:fn os/gust/src/bin/gust_osfused_probe.rs +1 @a9452b1cd301efd6dc2d7f5357f939e2bdfb55ad #611 emulator test: one helper runs a sleep across the overflow for 32 and 16 bits; in no published file; approved 2026-12-25
 kani::assume drivers/adc-thin/src/lib.rs 2 VER-HONESTY-LEDGER-GATE-001
 kani::assume drivers/dac-thin/src/lib.rs 2 VER-HONESTY-LEDGER-GATE-001
 kani::assume drivers/dma-own/src/lib.rs 4 VER-HONESTY-LEDGER-GATE-001
@@ -119,8 +124,8 @@ kani::assume src/health_monitor.rs 9 VER-HONESTY-LEDGER-GATE-001
 kani::assume src/mpu_switch.rs 11 VER-HONESTY-LEDGER-GATE-001
 kani::assume src/partition_check.rs 4 VER-OS-PTCHECK-001
 kani::assume src/partition_switch.rs 12 VER-HONESTY-LEDGER-GATE-001
-kani::assume tests/kani_equivalence.rs 18 VER-HONESTY-LEDGER-GATE-001
-kani::assume tests/kani_harnesses.rs 48 VER-HONESTY-LEDGER-GATE-001
+kani::assume tests/kani_equivalence.rs 11 VER-HONESTY-LEDGER-GATE-001
+kani::assume tests/kani_harnesses.rs 34 VER-HONESTY-LEDGER-GATE-001
 kani::unwind drivers/i2c-v2-thin/src/lib.rs 1 257 VER-HONESTY-LEDGER-GATE-001
 kani::unwind drivers/lpspi-thin/src/lib.rs 3 15,15,31 VER-DRV-LPSPI-001
 kani::unwind drivers/lpuart-thin/src/lib.rs 8 6,26,27,27,27,27,27,27 VER-DRV-LPUART-001
@@ -137,21 +142,20 @@ kani::unwind src/mpu_switch.rs 9 33,33,33,33,33,33,33,33,33 VER-HONESTY-LEDGER-G
 kani::unwind src/partition_check.rs 8 9,33,33,49,49,49,49,49 VER-OS-PTCHECK-001
 kani::unwind src/partition_switch.rs 1 5 VER-HONESTY-LEDGER-GATE-001
 kani::unwind tests/kani_equivalence.rs 1 9 VER-HONESTY-LEDGER-GATE-001
-kani::unwind tests/kani_harnesses.rs 12 6,6,6,6,6,6,6,9,9,9,9,9 VER-HONESTY-LEDGER-GATE-001
+kani::unwind tests/kani_harnesses.rs 11 6,6,6,6,6,6,9,9,9,9,9 VER-HONESTY-LEDGER-GATE-001
 verus:external_body src/executor.rs 1 VER-HONESTY-LEDGER-GATE-001
 verus:external_body src/mpu.rs 1 VER-HONESTY-LEDGER-GATE-001
 verus:external_body src/mpu_switch.rs 1 VER-HONESTY-LEDGER-GATE-001
 verus:external_body src/partition_switch.rs 3 VER-HONESTY-LEDGER-GATE-001
-verus:external_body src/poll.rs 2 VER-HONESTY-LEDGER-GATE-001
-rocq:Admitted proofs/poll_proofs.v 22 VER-HONESTY-LEDGER-GATE-001
 rocq:impredicative-set bzl/private/verus_to_rocq.bzl 1 VER-HONESTY-LEDGER-GATE-001
-rocq:impredicative-set plain/BUILD.bazel 5 VER-HONESTY-LEDGER-GATE-001
-rocq:impredicative-set proofs/BUILD.bazel 6 VER-HONESTY-LEDGER-GATE-001
+rocq:impredicative-set plain/BUILD.bazel 4 VER-HONESTY-LEDGER-GATE-001
+rocq:impredicative-set proofs/BUILD.bazel 4 VER-HONESTY-LEDGER-GATE-001
 unsafe:block drivers/adc-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block drivers/can-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block drivers/dac-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block drivers/exec-provider/src/lib.rs 8 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block drivers/i2c-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block drivers/log-provider/src/lib.rs 7 VER-OS-LOG-MEMORY-001
 unsafe:block drivers/mpu-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block drivers/pwm-thin/src/lib.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block drivers/switch-thin/src/lib.rs 6 VER-HONESTY-UNSAFE-CENSUS-001
@@ -185,10 +189,10 @@ unsafe:block os/gust/src/bin/gust_iso_contain_probe.rs 16 VER-HONESTY-UNSAFE-CEN
 unsafe:block os/gust/src/bin/gust_iso_fault_probe.rs 9 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block os/gust/src/bin/gust_iso_probe.rs 4 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block os/gust/src/bin/gust_iso_unpriv_probe.rs 10 VER-HONESTY-UNSAFE-CENSUS-001
-unsafe:block os/gust/src/bin/gust_os_probe.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_os_probe.rs 6 VER-OS-TIME-OVERFLOW-001
 unsafe:block os/gust/src/bin/gust_os_tl_probe.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block os/gust/src/bin/gust_os_ts_probe.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
-unsafe:block os/gust/src/bin/gust_osfused_probe.rs 5 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/bin/gust_osfused_probe.rs 4 VER-OS-TIME-OVERFLOW-001
 unsafe:block os/gust/src/bin/gust_priv_region_probe.rs 9 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block os/gust/src/bin/gust_pwm.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block os/gust/src/bin/gust_pwm_probe.rs 19 VER-HONESTY-UNSAFE-CENSUS-001
@@ -207,6 +211,7 @@ unsafe:block os/gust/src/bin/gust_wdg_silicon.rs 8 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block os/gust/src/bin/mpu_spike.rs 9 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block os/gust/src/bin/mpu_spike_renode.rs 10 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block os/gust/src/bin/silicon_bench.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:block os/gust/src/clock_seam.rs 10 VER-OS-TIME-OVERFLOW-001
 unsafe:block plain/src/executor.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block plain/src/mpu_switch.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:block plain/src/partition_switch.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
@@ -262,6 +267,7 @@ unsafe:fn os/gust/src/bin/gust_iso_contain_ctl.rs 1 VER-HONESTY-UNSAFE-CENSUS-00
 unsafe:fn os/gust/src/bin/gust_iso_contain_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:fn os/gust/src/bin/gust_iso_fault_probe.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:fn os/gust/src/bin/gust_iso_unpriv_probe.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:fn os/gust/src/bin/gust_osfused_probe.rs 1 VER-OS-TIME-OVERFLOW-001
 unsafe:fn os/gust/src/bin/gust_switch_probe.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:fn os/gust/src/bin/gust_switch_renode.rs 2 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:fn os/gust/src/bin/gust_two_tenant.rs 3 VER-HONESTY-UNSAFE-CENSUS-001
@@ -281,7 +287,7 @@ unsafe:impl drivers/gpio-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:impl drivers/hm-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:impl drivers/i2c-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:impl drivers/i2c-v2-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
-unsafe:impl drivers/log-provider/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
+unsafe:impl drivers/log-provider/src/lib.rs 3 VER-OS-LOG-MEMORY-001
 unsafe:impl drivers/lpspi-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:impl drivers/lpuart-thin/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001
 unsafe:impl drivers/mcdc/ctx-stub/src/lib.rs 1 VER-HONESTY-UNSAFE-CENSUS-001

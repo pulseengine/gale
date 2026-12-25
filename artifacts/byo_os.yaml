@@ -261,6 +261,10 @@ artifacts:
     title: "gale verified primitives (sem/mutex/msgq/event/poll/device_init) — drop-in or composed"
     status: proposed
     description: >
+      Since 2026-12-24 (gale keeps only what gust needs): poll and
+      device_init are gone: the executor does the waiting, and the start order
+      is fixed when an image is built.
+
       Since 2026-12-24 (zephyr-delete-1224): the drop-in use under Zephyr
       ended; the primitives are composed into gust.
 

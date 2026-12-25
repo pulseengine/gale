@@ -18,6 +18,8 @@ gust-armv7m = { path = "../../ports/arch/armv7m" }
 gust-armv7m-mpu = { path = "../../ports/arch/armv7m/mpu" }
 # rework step 3: the debug console, register addresses from the AADL target model.
 gust-baremetal = { path = "../../ports/host/baremetal" }
+# gust:hal/clock for the qemu probes (src/clock_seam.rs) counts overflows with this.
+gust-os-time-math = { path = "../../drivers/os-time-math" }
 cortex-m = "0.7"
 cortex-m-rt = "0.7"
 cortex-m-semihosting = "0.5"

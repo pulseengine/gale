@@ -83,6 +83,7 @@ dependencies = [
  "gust-armv7m",
  "gust-armv7m-mpu",
  "gust-baremetal",
+ "gust-os-time-math",
  "kiln-async",
  "panic-halt",
 ]
@@ -105,6 +106,10 @@ version = "0.1.0"
 dependencies = [
  "cortex-m-semihosting",
 ]
+
+[[package]]
+name = "gust-os-time-math"
+version = "0.1.0"
 
 [[package]]
 name = "kiln-async"

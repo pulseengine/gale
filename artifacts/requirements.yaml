@@ -1302,8 +1302,11 @@ artifacts:
   - id: SYSREQ-PP-001
     type: system-req
     title: Byte stream pipe with read/write/reset/close
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
       Zephyr and ended, so this requirement is open at this level. The ended
       record keeps its link, because the schema asks for one.
@@ -1331,8 +1334,11 @@ artifacts:
   - id: SWREQ-PP-PP01
     type: sw-req
     title: "PP1: 0 <= used <= size (capacity invariant)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The used byte count is always between 0 and size inclusive.
       This is the fundamental invariant maintained across all operations.
       Maps to pipe.c:67-296.
@@ -1351,8 +1357,11 @@ artifacts:
   - id: SWREQ-PP-PP02
     type: sw-req
     title: "PP2: size > 0 (always after init)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The pipe buffer size is always strictly positive.
       Enforced by init rejecting size == 0 with -EINVAL.
       Maps to pipe.c:67-85.
@@ -1371,8 +1380,11 @@ artifacts:
   - id: SWREQ-PP-PP03
     type: sw-req
     title: "PP3: write_check on closed pipe returns EPIPE"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       When write_check is called on a pipe that is not open,
       returns -EPIPE without modifying state.
       Maps to pipe.c:147-218.
@@ -1391,8 +1403,11 @@ artifacts:
   - id: SWREQ-PP-PP04
     type: sw-req
     title: "PP4: write/read on resetting pipe returns ECANCELED"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       When write_check or read_check is called on a pipe with the
       reset flag set, returns -ECANCELED without modifying state.
       Maps to pipe.c:147-271.
@@ -1411,8 +1426,11 @@ artifacts:
   - id: SWREQ-PP-PP05
     type: sw-req
     title: "PP5: write_check computes correct byte count (min of request and free)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       On success, write_check returns n > 0 where n <= request_len
       and n <= free space.  used is incremented by n.
       Maps to pipe.c:147-218.
@@ -1429,8 +1447,11 @@ artifacts:
   - id: SWREQ-PP-PP06
     type: sw-req
     title: "PP6: read_check computes correct byte count (min of request and used)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       On success, read_check returns n > 0 where n <= request_len
       and n <= used bytes.  used is decremented by n.
       Maps to pipe.c:220-271.
@@ -1447,8 +1468,11 @@ artifacts:
   - id: SWREQ-PP-PP07
     type: sw-req
     title: "PP7: reset sets used to 0"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Reset clears the used count to zero and sets the reset flag.
       Maps to pipe.c:273-285.
     tags: [pipe, reset, asil-d]
@@ -1466,8 +1490,11 @@ artifacts:
   - id: SWREQ-PP-PP08
     type: sw-req
     title: "PP8: close clears all flags"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Close sets flags to 0, meaning the pipe is neither open nor
       resetting.
       Maps to pipe.c:287-296.
@@ -1486,8 +1513,11 @@ artifacts:
   - id: SWREQ-PP-PP09
     type: sw-req
     title: "PP9: conservation: used + free == size"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The sum of used bytes and free space always equals the buffer size.
     tags: [pipe, conservation, asil-d]
     fields:
@@ -1504,8 +1534,11 @@ artifacts:
   - id: SWREQ-PP-PP10
     type: sw-req
     title: "PP10: no arithmetic overflow in any operation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       No arithmetic operation on used or size causes integer overflow.
       All arithmetic is guarded by min() operations with capacity checks.
     tags: [pipe, safety, overflow, asil-d]
@@ -2912,8 +2945,11 @@ artifacts:
   - id: SYSREQ-TO-001
     type: system-req
     title: Timeout subsystem with tick arithmetic
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
       Zephyr and ended, so this requirement is open at this level. The ended
       record keeps its link, because the schema asks for one.
@@ -2940,8 +2976,11 @@ artifacts:
   - id: SWREQ-TO-TO01
     type: sw-req
     title: "TO1: add_timeout inserts with correct expiry tick"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       When a timeout is added, its expiry tick is set to
       curr_tick + ticks. The timeout is inserted into the sorted list
       maintaining ascending order.
@@ -2961,8 +3000,11 @@ artifacts:
   - id: SWREQ-TO-TO02
     type: sw-req
     title: "TO2: abort_timeout returns 0 on success, -EINVAL if inactive"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Aborting an active timeout removes it and returns 0.
       Aborting an inactive timeout returns -EINVAL.
       Maps to timeout.c:147-166.
@@ -2979,8 +3021,11 @@ artifacts:
   - id: SWREQ-TO-TO03
     type: sw-req
     title: "TO3: timeout_remaining returns ticks until expiry"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       For an active timeout, remaining returns max(0, expiry - curr_tick).
       For an inactive timeout, returns 0.
       Maps to timeout.c:168-193.
@@ -2997,8 +3042,11 @@ artifacts:
   - id: SWREQ-TO-TO04
     type: sw-req
     title: "TO4: timeout_expires returns absolute expiry tick"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       For an active timeout, expires returns the absolute tick at which
       the timeout fires. For an inactive timeout, returns 0.
       Maps to timeout.c:196-209.
@@ -3015,8 +3063,11 @@ artifacts:
   - id: SWREQ-TO-TO05
     type: sw-req
     title: "TO5: announce processes expired timeouts in order"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       sys_clock_announce advances curr_tick by ticks and fires all
       timeouts whose expiry <= curr_tick, in ascending expiry order.
       Maps to timeout.c:221-270.
@@ -3033,8 +3084,11 @@ artifacts:
   - id: SWREQ-TO-TO06
     type: sw-req
     title: "TO6: curr_tick monotonically increases"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The current tick counter never decreases. Each announce call
       advances curr_tick by the given ticks count.
     tags: [timeout, monotonic, asil-d]
@@ -3050,8 +3104,11 @@ artifacts:
   - id: SWREQ-TO-TO07
     type: sw-req
     title: "TO7: timeout list remains sorted by expiry"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The timeout list is always sorted in ascending order of expiry
       ticks. Insertion maintains this invariant.
     tags: [timeout, invariant, asil-d]
@@ -3069,8 +3126,11 @@ artifacts:
   - id: SWREQ-TO-TO08
     type: sw-req
     title: "TO8: no overflow in tick arithmetic"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       No arithmetic operation on tick values causes integer overflow.
       All arithmetic is guarded by bounds checks or uses wrapping
       semantics where required.
@@ -3091,8 +3151,11 @@ artifacts:
   - id: SYSREQ-PL-001
     type: system-req
     title: Poll event state machine
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
       Zephyr and ended, so this requirement is open at this level. The ended
       record keeps its link, because the schema asks for one.
@@ -3119,8 +3182,11 @@ artifacts:
   - id: SWREQ-PL-PL01
     type: sw-req
     title: "PL1: event_init sets state to NOT_READY"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       When a poll event is initialized, its state is set to
       K_POLL_STATE_NOT_READY and its type is recorded.
       Maps to poll.c:43-62.
@@ -3139,8 +3205,11 @@ artifacts:
   - id: SWREQ-PL-PL02
     type: sw-req
     title: "PL2: is_condition_met returns true only when event state matches"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The readiness check returns true only when the underlying kernel
       object's state satisfies the poll event's type condition.
       Maps to poll.c:63-105.
@@ -3159,8 +3228,11 @@ artifacts:
   - id: SWREQ-PL-PL03
     type: sw-req
     title: "PL3: set_event_ready transitions state to ready"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       When a poll event becomes ready, its state is updated to the
       specified ready state value.
       Maps to poll.c:223-228.
@@ -3179,8 +3251,11 @@ artifacts:
   - id: SWREQ-PL-PL04
     type: sw-req
     title: "PL4: signal_raise sets signaled flag and result"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       When a poll signal is raised, the signaled flag is set to 1 and
       the result value is stored.
       Maps to poll.c:522-553.
@@ -3199,8 +3274,11 @@ artifacts:
   - id: SWREQ-PL-PL05
     type: sw-req
     title: "PL5: signal_reset clears signaled flag"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       When a poll signal is reset, the signaled flag is cleared to 0
       and the result is reset.
       Maps to poll.c:494-499.
@@ -3219,8 +3297,11 @@ artifacts:
   - id: SWREQ-PL-PL06
     type: sw-req
     title: "PL6: signal_check reads signaled and result atomically"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The check function reads the current signaled flag and result
       value, returning them as a consistent pair.
       Maps to poll.c:501-515.
@@ -3239,8 +3320,11 @@ artifacts:
   - id: SWREQ-PL-PL07
     type: sw-req
     title: "PL7: event state transitions are valid (NOT_READY -> READY only)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Poll event state transitions follow a valid state machine.
       Events can only transition from NOT_READY to a ready state,
       and must be re-initialized to return to NOT_READY.
@@ -3257,8 +3341,11 @@ artifacts:
   - id: SWREQ-PL-PL08
     type: sw-req
     title: "PL8: no overflow in poll event operations"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       No arithmetic operation on event counts or signal results causes
       integer overflow. All arithmetic is guarded by bounds checks.
     tags: [poll, safety, overflow, asil-d]
@@ -4867,8 +4954,11 @@ artifacts:
   - id: SYSREQ-DI-001
     type: system-req
     title: Device initialization ordering model
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Since 2026-12-24 (zephyr-delete-1224): its system-level evidence ran on
       Zephyr and ended, so this requirement is open at this level. The ended
       record keeps its link, because the schema asks for one.
@@ -4890,8 +4980,11 @@ artifacts:
   - id: SWREQ-DI-DI01
     type: sw-req
     title: "DI1: devices init in level order (lower level first)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Init levels are processed in strictly ascending order (EARLY < PRE_KERNEL_1
       < PRE_KERNEL_2 < POST_KERNEL < APPLICATION < SMP).
     tags: [device-init, ordering, asil-d]
@@ -4907,8 +5000,11 @@ artifacts:
   - id: SWREQ-DI-DI02
     type: sw-req
     title: "DI2: within same level, init in priority order"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Devices within the same init level are initialized by priority
       (lower priority number first).
     tags: [device-init, ordering, asil-d]
@@ -4924,8 +5020,11 @@ artifacts:
   - id: SWREQ-DI-DI03
     type: sw-req
     title: "DI3: no circular dependencies (DAG property)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The device dependency graph is a DAG. Level ordering prevents
       cycles since devices at lower levels cannot depend on higher-level
       devices.
@@ -4942,8 +5041,11 @@ artifacts:
   - id: SWREQ-DI-DI04
     type: sw-req
     title: "DI4: all deps initialized before dependent"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       A device can only be initialized after all its dependencies
       have been successfully initialized.
     tags: [device-init, deps, asil-d]
@@ -4959,8 +5061,11 @@ artifacts:
   - id: SWREQ-DI-DI05
     type: sw-req
     title: "DI5: no double-init (idempotence)"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       A device that is already initialized cannot be initialized again.
       Double-init returns EBUSY.
     tags: [device-init, safety, asil-d]
@@ -6320,7 +6425,7 @@ artifacts:
     title: Every trusted item inside a safety-critical module is discharged or ledgered with a rationale
     status: proposed
     release: v0.13.0
-    description: "Since 2026-12-24 (zephyr-delete-1224): src/sched.rs is gone with its 4 trusted items; src/poll.rs and its 2 stay. Follow-up to SYSREQ-COV-001, whose coverage verification called the safety-critical modules Verus-verified while 6 #[verifier::external_body] items sat in two of them (src/poll.rs 2, src/sched.rs 4, trusted-base.json at fb222ea; requirements review 2026-11-17, row R36b; owner decision on notice 20261117T211732-3e3c34). Each external_body and assume_specification item in a safety-critical module of the SYSREQ-COV-001 coverage matrix SHALL either be discharged by a Verus proof or appear on a committed ledger with the reason it is trusted. A gate SHALL fail on an unledgered item in a listed module, and on a ledger entry whose item is gone. Kill criterion: an unledgered trusted item in a listed module merges. The gate ships a planted external_body as its negative control."
+    description: "Since 2026-12-24 (gale keeps only what gust needs): src/poll.rs is gone with its 2 trusted items. Since 2026-12-24 (zephyr-delete-1224): src/sched.rs is gone with its 4 trusted items; src/poll.rs and its 2 stay. Follow-up to SYSREQ-COV-001, whose coverage verification called the safety-critical modules Verus-verified while 6 #[verifier::external_body] items sat in two of them (src/poll.rs 2, src/sched.rs 4, trusted-base.json at fb222ea; requirements review 2026-11-17, row R36b; owner decision on notice 20261117T211732-3e3c34). Each external_body and assume_specification item in a safety-critical module of the SYSREQ-COV-001 coverage matrix SHALL either be discharged by a Verus proof or appear on a committed ledger with the reason it is trusted. A gate SHALL fail on an unledgered item in a listed module, and on a ledger entry whose item is gone. Kill criterion: an unledgered trusted item in a listed module merges. The gate ships a planted external_body as its negative control."
     tags: [coverage, honesty, tcb, verus, gate, req-review]
     fields:
       priority: should
