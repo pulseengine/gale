@@ -123,6 +123,10 @@ const PATH_INCLUDES: &[(&str, &str)] = &[
     // exec-provider compiles the executor verbatim (`#[path]`), and os-ts links
     // exec-provider.
     ("drivers/exec-provider", "plain/src/executor.rs"),
+    // log-provider compiles the ring buffer and its error type the same way, and
+    // os-tl links log-provider.
+    ("drivers/log-provider", "plain/src/error.rs"),
+    ("drivers/log-provider", "plain/src/ring_buf.rs"),
 ];
 
 /// The substrings that mark a build command line in a RESULTS.md.

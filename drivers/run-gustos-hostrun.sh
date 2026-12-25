@@ -6,7 +6,7 @@
 # unbundled core modules, executor-source ownership) and says so itself: "NOT lowered
 # to native and NOT run on hardware". This script is the next rung: it RUNS the
 # artifact that script produces, on wasmtime, with the host supplying the composite's
-# two residual imports (gust:hal/mmio and gust:os/taskdisp). Host-engine only — it
+# three residual imports (gust:hal/mmio, gust:hal/clock and gust:os/taskdisp). Host-engine only — it
 # claims nothing about the dissolved/native path.
 #
 #   bash drivers/run-gustos-hostrun.sh          # compose + execute + controls
@@ -15,7 +15,7 @@
 # Exit: 0 = the claims held; 1 = a claim was REFUTED (the valuable outcome — read the
 # FAILED lines); 2 = the composite could not be instantiated; 3 = the claims held but
 # a WIT return-contract deviation was observed; 4 = a NEGATIVE CONTROL did not fail,
-# i.e. the harness is not actually a gate.
+# i.e. the harness is not actually a gate; 5 = $OUT holds files that are not the package.
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="${OUT:-$HERE/gustos-components}"
@@ -46,6 +46,9 @@ rc=$?
 # A harness nobody has watched fail is not a gate. Both controls are composed from
 # the SAME five unmodified provider components; only the wiring differs, which is
 # exactly the class of mistake the structural gate exists to prevent.
+# Not in $OUT: that folder holds what gets published, and nothing else.
+NEG="$(mktemp -d)"
+trap 'rm -rf "$NEG"' EXIT
 deps=(
   --dep gust:time-provider="$OUT/time-provider.component.wasm"
   --dep gust:log-provider="$OUT/log-provider.component.wasm"
@@ -68,7 +71,7 @@ deps=(
 # Which is exactly why the property has to be EXECUTED to be known.
 echo ""
 echo "== negative control 1: two scheduler instances (the harness MUST refute) =="
-cat > "$OUT/split-sched-gustos.wac" <<'WAC'
+cat > "$NEG/split-sched-gustos.wac" <<'WAC'
 package gale:split-sched-gustos@0.1.0;
 
 let x  = new gust:exec-provider  { ... };
@@ -81,12 +84,13 @@ let m  = new gust:timer-provider { "gust:sched/tasks@0.1.0": x2["gust:sched/task
 
 export t["gust:os/time@0.1.0"];
 export l["gust:os/log@0.1.0"];
+export l["gust:os/log-words@0.1.0"];
 export s["gust:os/spawn@0.1.0"];
 export x["gust:os/exec@0.1.0"];
 export m["gust:os/timer@0.1.0"];
 WAC
-"$WAC" compose "$OUT/split-sched-gustos.wac" "${deps[@]}" -o "$OUT/split-sched-gustos.component.wasm" || exit 1
-"$RUN" "$OUT/split-sched-gustos.component.wasm" | grep -E '^\s+(FAILED|\[FAIL\])|^RESULT|REQ-OS-COMPOSITE'
+"$WAC" compose "$NEG/split-sched-gustos.wac" "${deps[@]}" -o "$NEG/split-sched-gustos.component.wasm" || exit 1
+"$RUN" "$NEG/split-sched-gustos.component.wasm" | grep -E '^\s+(FAILED|\[FAIL\])|^RESULT|REQ-OS-COMPOSITE'
 nrc=${PIPESTATUS[0]}
 if [ "$nrc" -ne 1 ]; then
   echo "  CONTROL DID NOT FAIL (exit $nrc): the harness accepts a two-scheduler composite"
@@ -97,14 +101,14 @@ echo "  ok: the harness refuted the two-scheduler composite (exit 1) — it is a
 # Control 2 — TWO time-provider instances: timer's `gust:os/time` import is bound to
 # a second instance, while `gust:os/time` is exported from the first. This is the
 # harness's KNOWN BLIND SPOT and is recorded, not gated: time-provider is stateless
-# and both instances read the same TIM2_CNT through the same host mmio import, so the
+# and both instances read the same clock through the same host import, so the
 # two are indistinguishable at the seam — one clock SOURCE reached twice. A second
 # clock with a different source or offset WOULD be caught (checks 4c/4e pin the
 # deadline to the value the host served to the observed read, and 4f rejects any read
 # of a second register).
 echo ""
 echo "== negative control 2: two time-provider instances (known blind spot) =="
-cat > "$OUT/split-clock-gustos.wac" <<'WAC'
+cat > "$NEG/split-clock-gustos.wac" <<'WAC'
 package gale:split-clock-gustos@0.1.0;
 
 let x  = new gust:exec-provider  { ... };
@@ -117,12 +121,21 @@ let m  = new gust:timer-provider { "gust:sched/tasks@0.1.0": x["gust:sched/tasks
 
 export t["gust:os/time@0.1.0"];
 export l["gust:os/log@0.1.0"];
+export l["gust:os/log-words@0.1.0"];
 export s["gust:os/spawn@0.1.0"];
 export x["gust:os/exec@0.1.0"];
 export m["gust:os/timer@0.1.0"];
 WAC
-"$WAC" compose "$OUT/split-clock-gustos.wac" "${deps[@]}" -o "$OUT/split-clock-gustos.component.wasm" || exit 1
-"$RUN" "$OUT/split-clock-gustos.component.wasm" | grep -E 'REQ-OS-COMPOSITE|^RESULT'
+"$WAC" compose "$NEG/split-clock-gustos.wac" "${deps[@]}" -o "$NEG/split-clock-gustos.component.wasm" || exit 1
+"$RUN" "$NEG/split-clock-gustos.component.wasm" | grep -E 'REQ-OS-COMPOSITE|^RESULT'
 echo "  (recorded, not gated — see the comment above this control in the script)"
+
+# gustos-publish.yml uploads every *.component.wasm in $OUT.
+want="exec-provider fused-gustos log-provider spawn-provider time-provider timer-provider"
+have="$(cd "$OUT" && ls -- *.component.wasm | sed 's/\.component\.wasm$//' | sort | tr '\n' ' ')"
+if [ "$have" != "$want " ]; then
+  echo "$OUT holds something else than the package. Want: $want. Have: $have"
+  exit 5
+fi
 
 exit "$rc"

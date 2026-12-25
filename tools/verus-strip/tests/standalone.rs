@@ -1,5 +1,5 @@
 //! Integration test: verify that --standalone mode produces valid, self-contained Rust
-//! for all 9 modules used by rocq_of_rust.
+//! for the modules used by rocq_of_rust.
 //!
 //! This test:
 //! 1. Strips each src/*.rs file with standalone stubs
@@ -9,10 +9,10 @@
 use std::fs;
 use std::path::Path;
 
-/// The 9 modules that have a standalone file for rocq_of_rust proofs.
+/// The 6 modules that have a standalone file for rocq_of_rust proofs.
 /// `standalone_modules_are_the_files_in_plain` holds this list to plain/*.rs.
-const STANDALONE_MODULES: [&str; 9] = [
-    "device_init", "event", "fault_decode", "mpu", "msgq", "mutex", "pipe", "sem", "systick",
+const STANDALONE_MODULES: [&str; 6] = [
+    "event", "fault_decode", "mpu", "msgq", "mutex", "sem",
 ];
 
 fn find_gale_root() -> &'static Path {
@@ -94,7 +94,7 @@ fn standalone_stubs_contain_required_types() {
     let root = find_gale_root();
 
     // Test that modules using WaitQueue (sem and mutex also Thread) get proper stubs
-    for name in &["sem", "mutex", "msgq", "pipe"] {
+    for name in &["sem", "mutex", "msgq"] {
         let src_path = root.join(format!("src/{name}.rs"));
         let src_content = fs::read_to_string(&src_path).unwrap();
         let stripped = verus_strip::strip_file(&src_content);

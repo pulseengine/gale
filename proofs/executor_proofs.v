@@ -65,7 +65,7 @@ Definition MAX_TASKS : nat := 8.
     constructors, same meaning. *)
 Inductive task_state : Type := Free | Pending | Done.
 
-(** Rust: [pub struct Tasks { state, prio, deadline, ready }].
+(** Rust: [pub struct Tasks { state, prio, deadline, fired, ready }].
 
     Field map:
     - [ready : N]  <->  Rust [ready: u32]. The u32 bitmask is modeled as an
@@ -78,7 +78,7 @@ Inductive task_state : Type := Free | Pending | Done.
     - [tstate : nat -> task_state]  <->  Rust [state: [TaskState; 8]]. The
       fixed array is modeled as a total map; only indices < MAX_TASKS are
       ever constrained or consulted, mirroring the array bounds.
-    - Rust [prio: [u32; 8]] and [deadline: [u64; 8]] are OMITTED: none of
+    - Rust [prio: [u32; 8]], [deadline: [u64; 8]] and [fired: [bool; 8]] are OMITTED: none of
       the modeled operations writes them, and the only modeled reader
       ([pick_next]) is non-mutating, so they cannot affect the ready
       bitmask this theorem is about. *)

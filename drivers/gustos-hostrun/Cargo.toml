@@ -15,3 +15,5 @@ path = "src/main.rs"
 # `wasmtime run` CLI cannot supply its two custom imports.
 wasmtime = "=51.0.2"
 anyhow = "1"
+# The overflow counting that the provider of gust:hal/clock needs, tested here in use.
+gust-os-time-math = { path = "../os-time-math" }

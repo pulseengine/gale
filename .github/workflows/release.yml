@@ -119,13 +119,20 @@ jobs:
           set -euo pipefail
           VERSION="${INPUT_TAG:-${GITHUB_REF#refs/tags/}}"
           if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::notice::Release $VERSION exists; uploading assets"
+            # Only a draft: files on a public page are never replaced.
+            if [ "$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != true ]; then
+              echo "::error::Release $VERSION is public; its files stay as they are"; exit 1
+            fi
+            echo "::notice::Draft release $VERSION exists; uploading assets"
             gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" --clobber release-assets/*
           else
-            echo "::notice::Creating Release $VERSION"
+            # A draft: the packages are published after the tag, by hand (gustos-publish.yml).
+            # The owner makes the page public as the last step, once they are downloaded and checked.
+            echo "::notice::Creating draft Release $VERSION"
             gh release create "$VERSION" \
               --repo "$GITHUB_REPOSITORY" \
               --title "gale $VERSION" \
               --generate-notes \
+              --draft \
               release-assets/*
           fi

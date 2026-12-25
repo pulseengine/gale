@@ -286,9 +286,7 @@ jobs:
             //proofs:sem_proofs_test \
             //proofs:mutex_proofs_test \
             //proofs:msgq_proofs_test \
-            //proofs:pipe_proofs_test \
             //proofs:event_proofs_test \
-            //proofs:poll_proofs_test \
             //proofs:executor_proofs_test \
             --test_output=errors
         timeout-minutes: 45

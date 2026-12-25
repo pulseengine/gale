@@ -17,6 +17,34 @@ interface mmio {
     write8: func(addr: u32, val: u8);
 }
 
+/// The node's clock. A program that provides gust:hal gives gust:os a tick count that
+/// NEVER WRAPS: 64 bits, one tick = 1 us. Hardware counters have 32 or 16 bits, so the
+/// provider has to count their overflows. `read_clock` in drivers/os-time-math is the whole
+/// step for any counter that keeps rule 3; its tests interrupt it at every point.
+/// 1. Call it at least twice per counter range, also while every task sleeps: less than
+///    three quarters of a range may pass between two calls (53 minutes for 32 bits at
+///    1 MHz, 49 ms for 16 bits). Once per overflow is not enough. After a longer pause the
+///    clock can stand still for up to a quarter range and is then behind by whole ranges
+///    for good (71.6 minutes each for 32 bits, 65.5 ms for 16); a sleep that was running
+///    ends that much late, never early.
+/// 2. The WHOLE of read-clock runs with every interrupt masked that can call it or that
+///    changes the stored instant. The first thing it does is save the mask and mask, the
+///    last is to restore the SAVED mask, because the caller may have masked them itself.
+///    It returns the value it computed, not the stored one read again. A mask works on
+///    one core: only one core may call it.
+/// 3. The counter counts up, one per microsecond, through its full range (0 to 2^16-1 or
+///    2^32-1), and the stored instant starts at 0. After the first call nobody sets, stops or restarts it or changes its rate,
+///    and it keeps running in every sleep mode the node uses. ARM's SysTick counts down and
+///    has a reload value, so it can start the calls but not be the counter. A counter in
+///    another clock domain is read until two readings agree.
+/// Nothing notices when a rule is broken. Time then stands still, falls behind, jumps ahead
+/// or goes back, often by whole ranges and for good, and sleeps end too late or too early.
+/// Handing out the bare counter instead breaks every sleep that crosses an overflow.
+interface clock {
+    /// The whole instant in one call.
+    read-clock: func() -> u64;
+}
+
 /// THIN seam, split-phase companion. `poll` is non-blocking: true (and clears)
 /// if the line fired since last poll, so the driver yields to kiln between events
 /// rather than blocking the scheduler. The bridge ISR sets the flag + wakes.

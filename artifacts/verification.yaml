@@ -699,8 +699,11 @@ artifacts:
   - id: UV-PP-001
     type: unit-verification
     title: Pipe unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Unit tests in plain/src/pipe.rs covering init validation,
       write/read basic operations, clamping to free space/available data,
       full/empty/closed/resetting error paths, reset empties pipe, close
@@ -724,8 +727,11 @@ artifacts:
   - id: UV-PP-002
     type: unit-verification
     title: Pipe property-based tests (proptest)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Property-based tests in tests/proptest_pipe.rs exercising init
       parameter validation, conservation after arbitrary operations,
       write clamping to free space, error code correctness, and reset
@@ -746,8 +752,11 @@ artifacts:
   - id: UV-PP-003
     type: unit-verification
     title: Pipe Kani bounded model checking
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Kani bounded model checking harnesses in tests/kani_harnesses.rs.
       Exhaustive exploration of pipe init, write/read invariant
       preservation, error codes, full-rejects-write,
@@ -770,8 +779,11 @@ artifacts:
   - id: UV-PP-004
     type: unit-verification
     title: Pipe Miri undefined behavior detection
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Full pipe test suite run under Miri to detect undefined behavior,
       use-after-free, out-of-bounds access, and uninitialized memory
       reads.
@@ -793,8 +805,11 @@ artifacts:
   - id: UV-PP-005
     type: unit-verification
     title: Pipe fuzz testing (cargo-fuzz)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Fuzz targets in fuzz/fuzz_targets/ exercising random
       write/read/reset/close operation sequences and state transitions
       on pipe. Coverage-guided mutation testing.
@@ -888,8 +903,11 @@ artifacts:
   - id: IV-PP-001
     type: sw-integration-verification
     title: Pipe integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Integration tests in tests/pipe_integration.rs exercising the full
       pipe API surface across module boundaries. Tests init validation,
       write/read basic and clamped, full/empty/closed/resetting error
@@ -1235,8 +1253,11 @@ artifacts:
   - id: FV-PP-001
     type: sw-verification
     title: Pipe Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Verus specifications in src/pipe.rs with requires/ensures clauses
       that formally verify all pipe properties (PP01-PP10) via SMT
       solving. Proves state machine correctness, byte count safety, and
@@ -1271,8 +1292,11 @@ artifacts:
   - id: FV-PP-002
     type: sw-verification
     title: Pipe Rocq theorem proofs (abstract model)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Rocq proof scripts in proofs/pipe_proofs.v targeting pipe invariant
       preservation (state machine correctness, write/read byte accounting,
       conservation, reset empties, close clears flags) via theorem proving on a hand-written abstract model in Rocq (not the coq_of_rust translation;
@@ -1297,8 +1321,11 @@ artifacts:
   - id: FV-PP-003
     type: sw-verification
     title: Pipe Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Clippy with ASIL-D lint profile applied to all pipe code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2257,8 +2284,11 @@ artifacts:
   - id: UV-TO-001
     type: unit-verification
     title: Timeout unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Unit tests in plain/src/timeout.rs covering add expiry computation,
       abort active/inactive, remaining calculation, expires retrieval,
       announce firing, tick monotonicity, list ordering after insertion,
@@ -2279,8 +2309,11 @@ artifacts:
   - id: UV-PL-001
     type: unit-verification
     title: Poll unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Unit tests in plain/src/poll.rs covering event init NOT_READY state,
       set_ready transition, signal raise/reset/check, state machine
       validity, and signal flag consistency.
@@ -2353,8 +2386,11 @@ artifacts:
   - id: IV-TO-001
     type: sw-integration-verification
     title: Timeout integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Integration tests in tests/timeout_integration.rs exercising the
       full timeout API surface across module boundaries. Tests add/abort
       sequences, remaining/expires queries, announce with multiple
@@ -2371,8 +2407,11 @@ artifacts:
   - id: IV-PL-001
     type: sw-integration-verification
     title: Poll integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Integration tests in tests/poll_integration.rs exercising the
       full poll API surface across module boundaries. Tests event init
       and readiness, signal raise/reset/check sequences, state machine
@@ -2460,8 +2499,11 @@ artifacts:
   - id: FV-TO-001
     type: sw-verification
     title: Timeout Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Verus specifications in src/timeout.rs with requires/ensures clauses
       that formally verify timeout properties (TO01-TO08) via SMT solving.
       Proves expiry computation, abort safety, remaining/announces
@@ -2491,8 +2533,11 @@ artifacts:
   - id: FV-TO-003
     type: sw-verification
     title: Timeout Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Clippy with ASIL-D lint profile applied to all timeout code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -2507,8 +2552,11 @@ artifacts:
   - id: FV-PL-001
     type: sw-verification
     title: Poll Verus formal verification (SMT/Z3)
-    status: draft
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Verus annotations present in src/poll.rs with requires/ensures
       clauses targeting poll properties (PL01-PL08). Proof lemmas need
       fixing (exec-in-proof calls). Not yet passing verification.
@@ -2537,8 +2585,11 @@ artifacts:
   - id: FV-PL-003
     type: sw-verification
     title: Poll Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Clippy with ASIL-D lint profile applied to all poll code. Same
       deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -3367,8 +3418,11 @@ artifacts:
   - id: UV-DI-001
     type: unit-verification
     title: DeviceInit unit tests (cargo test --lib)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Unit tests in src/device_init.rs covering init, init_device
       (normal, double-init, wrong level), advance_level, check_deps_satisfied,
       is_device_ready, level enum conversions and roundtrip.
@@ -3382,8 +3436,11 @@ artifacts:
   - id: IV-DI-001
     type: sw-integration-verification
     title: DeviceInit integration tests
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Integration tests exercising full init sequence across levels
       with dependency checking.
     tags: [testing, integration, swe-5]
@@ -3396,8 +3453,11 @@ artifacts:
   - id: FV-DI-001
     type: sw-verification
     title: DeviceInit Verus formal verification (SMT/Z3)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Verus specifications in src/device_init.rs with requires/ensures
       clauses that formally verify device init properties (DI1-DI5) via
       SMT solving. Proves init sequence ordering, dependency checking,
@@ -3421,8 +3481,11 @@ artifacts:
   - id: FV-DI-003
     type: sw-verification
     title: DeviceInit Clippy safety-critical lint profile
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Clippy with ASIL-D lint profile applied to all device_init code.
       Same deny set as project-wide Cargo.toml [lints.clippy].
     tags: [static-analysis, clippy, safety, swe-6]
@@ -5292,8 +5355,11 @@ artifacts:
   - id: FV-PL-002
     type: sw-verification
     title: poll event_init / signal_reset decision delegation (PL1, PL8)
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       gale_poll_event_init and gale_poll_signal_reset delegate
       initial-state computation to Verus-verified helpers
       gale::poll::event_init_decide / signal_reset_decide. PL1

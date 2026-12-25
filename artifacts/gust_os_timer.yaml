@@ -42,6 +42,46 @@ artifacts:
       - type: related-to
         target: REQ-OS-EXEC-001
 
+  - id: REQ-OS-TIME-READ-001
+    type: sw-req
+    title: "The clock is read at least twice per counter period, also while the node sleeps"
+    status: proposed
+    description: >
+      Whoever provides gust:hal/clock makes 64 bits from a 16- or 32-bit hardware counter
+      (gale#611). The count is right only if less than THREE QUARTERS of a period passes
+      between two reads (53 minutes for 32 bits at 1 MHz, 49 ms for 16 bits; the last
+      quarter tells an older reading from an overflow). After that the clock
+      stands still for a while; a longer gap puts it behind by whole periods for good, every
+      deadline fires that much late, and nothing reports it. Once per overflow is therefore
+      not enough. Today the condition is an obligation of the provider, stated in
+      wit/hal/gust-hal.wit; the OS does not check it yet.
+
+
+      The OS SHALL keep the condition itself: whenever the node goes idle, the wake-up it
+      arms SHALL be the earlier of the executor's next deadline and half a counter period
+      after the last read, and the wake-up SHALL lead to a read. Without a wake source the
+      node SHALL refuse to go idle.
+
+
+      OPEN: no gale image sleeps on this clock today, and gust:hal/clock
+      has a read only, no alarm. Decide where the wake-up lives (an alarm in gust:hal, or
+      the counter's overflow event stored by a handler). Acceptance: a node that idles for
+      several counter periods with no deadline armed keeps the right time, also with reads
+      exactly one period apart and with an interrupt between a read and its store; with the
+      wake-up removed the same test fails.
+    tags: [gust, os, timer, time, tickless, idle, gale611]
+    links:
+      - type: derives-from
+        target: SYSREQ-BYOOS-001
+      - type: related-to
+        target: REQ-OS-TIMER-001
+      - type: related-to
+        target: REQ-OS-SYSCALL-001
+    provenance:
+      created-by: ai-assisted
+      model: claude-opus-5-5
+      timestamp: 2026-12-19T04:30:00Z
+
   # ------------------------------------------------------------- verification
   - id: VER-OS-TIMER-001
     type: sw-verification

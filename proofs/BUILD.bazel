@@ -64,24 +64,6 @@ rocq_proof_test(
 
 # ── Stack proofs ─────────────────────────────────────────────────────────
 
-# ── Pipe proofs ──────────────────────────────────────────────────────────
-
-rocq_library(
-    name = "pipe_proofs",
-    srcs = ["pipe_proofs.v"],
-    deps = [
-        "//plain:pipe_compiled",
-        "//plain:rocq_of_rust_lib",
-    ],
-    extra_flags = ["-impredicative-set"],
-)
-
-rocq_proof_test(
-    name = "pipe_proofs_test",
-    srcs = ["pipe_proofs.v"],
-    deps = [":pipe_proofs"],
-)
-
 # ── Timer proofs ────────────────────────────────────────────────────────
 
 # ── Event proofs ────────────────────────────────────────────────────────
@@ -103,23 +85,6 @@ rocq_proof_test(
 )
 
 # ── MemSlab proofs ──────────────────────────────────────────────────────
-
-# ── Poll proofs ──────────────────────────────────────────────────────────
-
-rocq_library(
-    name = "poll_proofs",
-    srcs = ["poll_proofs.v"],
-    deps = [
-        "//plain:rocq_of_rust_lib",
-    ],
-    extra_flags = ["-impredicative-set"],
-)
-
-rocq_proof_test(
-    name = "poll_proofs_test",
-    srcs = ["poll_proofs.v"],
-    deps = [":poll_proofs"],
-)
 
 # ── Sched proofs ─────────────────────────────────────────────────────────
 
@@ -148,7 +113,7 @@ rocq_proof_test(
 
 # ── Axiom audit (REQ-HONESTY-AXIOMS-001) ─────────────────────────────────
 #
-# A manifest of the 13 compiled libraries above, their load paths and the
+# A manifest of the compiled libraries above, their load paths and the
 # toolchain's rocqchk. `cargo xtask check axioms-audit` builds it, runs
 # `rocqchk -o` per library from outside the files, and compares the axioms and
 # theory flags with tools/xtask/axioms-audit.ledger. The gate holds this list
@@ -161,8 +126,6 @@ rocq_axiom_audit(
         ":executor_proofs",
         ":msgq_proofs",
         ":mutex_proofs",
-        ":pipe_proofs",
-        ":poll_proofs",
         ":sem_proofs",
     ],
 )

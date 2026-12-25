@@ -10,6 +10,7 @@ pub mod criticality_axis;
 pub mod data_overlap;
 pub mod graph_env;
 pub mod gust_target_gen_wasm;
+pub mod gustos_package;
 pub mod job_timeouts;
 pub mod kani_coverage;
 pub mod lex;
@@ -168,6 +169,12 @@ pub const GATES: &[Gate] = &[
         about: "a Rocq proof that is merely STATED cannot pass as proven",
         run: proof_completeness::run,
         self_test: proof_completeness::self_test,
+    },
+    Gate {
+        name: gustos_package::NAME,
+        about: "the finished gust:os components are the listed ones, with no partition switch and no memory protection (--module DIR)",
+        run: gustos_package::run,
+        self_test: gustos_package::self_test,
     },
     Gate {
         name: providers::NAME,

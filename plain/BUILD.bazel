@@ -35,7 +35,6 @@ alias(
 verus_strip_gate(
     name = "strip_gate",
     verus_srcs = [
-        "//:src/device_init.rs",
         "//:src/error.rs",
         "//:src/event.rs",
         "//:src/executor.rs",
@@ -49,18 +48,13 @@ verus_strip_gate(
         "//:src/health_monitor.rs",
         "//:src/failsafe_io.rs",
         "//:src/partition_switch.rs",
-        "//:src/pipe.rs",
-        "//:src/poll.rs",
         "//:src/priority.rs",
         "//:src/ring_buf.rs",
         "//:src/sem.rs",
-        "//:src/systick.rs",
         "//:src/thread.rs",
-        "//:src/timeout.rs",
         "//:src/wait_queue.rs",
     ],
     plain_srcs = [
-        "src/device_init.rs",
         "src/error.rs",
         "src/event.rs",
         "src/executor.rs",
@@ -74,14 +68,10 @@ verus_strip_gate(
         "src/health_monitor.rs",
         "src/failsafe_io.rs",
         "src/partition_switch.rs",
-        "src/pipe.rs",
-        "src/poll.rs",
         "src/priority.rs",
         "src/ring_buf.rs",
         "src/sem.rs",
-        "src/systick.rs",
         "src/thread.rs",
-        "src/timeout.rs",
         "src/wait_queue.rs",
     ],
 )
@@ -106,7 +96,6 @@ verus_strip_gate(
         "sem",
         "mutex",
         "msgq",
-        "pipe",
         "event",
     ]
 ]

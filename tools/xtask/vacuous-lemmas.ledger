@@ -2,8 +2,6 @@
 # Seeded when the gate landed. The gate fails if a line here stops being vacuous
 # (delete the line) or a vacuous lemma is missing from it. The count only falls.
 assumed:executor::dispatch_one
-vacuous:device_init::lemma_level_codes_complete
-vacuous:device_init::lemma_level_roundtrip
 vacuous:mpu::lemma_below_minimum_rejected
 vacuous:mpu::lemma_common_regions_valid
 vacuous:mpu::lemma_misaligned_rejected
@@ -13,12 +11,7 @@ vacuous:msgq::lemma_put_get_roundtrip
 vacuous:mutex::lemma_lock_unlock_roundtrip
 vacuous:mutex::lemma_owner_lock_count_correspondence
 vacuous:mutex::lemma_reentrancy_count_tracks_depth
-vacuous:poll::lemma_any_ready_correct
-vacuous:poll::lemma_init_not_ready
-vacuous:poll::lemma_reset_state_not_ready
 vacuous:ring_buf::lemma_fill_drain_symmetric
 vacuous:thread::lemma_valid_transitions
 vacuous:thread::lemma_wake_preserves_identity
-vacuous:timeout::lemma_abort_deactivates
-vacuous:timeout::lemma_abort_then_add
 vacuous:wait_queue::lemma_unpend_preserves_sorted

@@ -43,14 +43,9 @@ pub mod wait_queue;
 pub mod sem;
 pub mod mutex;
 pub mod msgq;
-pub mod pipe;
 pub mod event;
-pub mod timeout;
-pub mod poll;
 pub mod fault_decode;
-pub mod device_init;
 pub mod ring_buf;
-pub mod systick;
 pub mod mpu;
 pub mod mpu_switch;
 #[allow(clippy::many_single_char_names, clippy::too_many_lines)]

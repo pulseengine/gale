@@ -1,7 +1,7 @@
 # Fused `gust:os` component (gale#224)
 
 One wasm **component** that exports the `gust:os` capability set and whose only
-residual imports are the `gust:hal/mmio` hardware seam and the app-supplied
+residual imports are the `gust:hal` hardware seam (`mmio` and `clock`) and the app-supplied
 `gust:os/taskdisp` dispatch. Composed from the five provider components.
 
 Reproduce: `bash drivers/build-fused-gustos.sh` (exits non-zero if any
@@ -24,14 +24,14 @@ The governing rule: **a provider must import every capability it does not own.**
 | `exec` | the executor (the only `Tasks`) | `gust:os/taskdisp` | `gust:os/exec`, `gust:sched/tasks` |
 | `spawn` | nothing | `gust:sched/tasks` | `gust:os/spawn` |
 | `timer` | nothing | `gust:sched/tasks`, `gust:os/time` | `gust:os/timer` |
-| `time` | the clock (TIM2 via mmio) | `gust:hal/mmio` | `gust:os/time` |
-| `log` | — | `gust:hal/mmio` | `gust:os/log` |
+| `time` | nothing | `gust:hal/clock` | `gust:os/time` |
+| `log` | — | `gust:hal/mmio` | `gust:os/log`, `gust:os/log-words` |
 
 ```
                                    composite: gust:os
- gust:hal/mmio ──┬─► time-provider ──┬──────────────────────► gust:os/time
-                 │                   └──► timer-provider ───► gust:os/timer
-                 └─► log-provider  ─────────────────────────► gust:os/log
+ gust:hal/clock ───► time-provider ──┬──────────────────────► gust:os/time
+                                     └──► timer-provider ───► gust:os/timer
+ gust:hal/mmio ────► log-provider  ─────────────────────────► gust:os/log, log-words
                                             ▲ gust:sched/tasks
  gust:os/taskdisp ─► exec-provider ─────────┼──────────────► gust:os/exec
                           └── gust:sched/tasks ─► spawn-provider ─► gust:os/spawn
@@ -112,17 +112,20 @@ let m = new gust:timer-provider { "gust:sched/tasks@0.1.0": x["gust:sched/tasks@
 
 export t["gust:os/time@0.1.0"];
 export l["gust:os/log@0.1.0"];
+export l["gust:os/log-words@0.1.0"];
 export s["gust:os/spawn@0.1.0"];
 export x["gust:os/exec@0.1.0"];
 export m["gust:os/timer@0.1.0"];
 ```
 
 `{ ... }` still forwards each instance's REMAINING unsatisfied imports outward, which
-is what leaves `gust:hal/mmio` + `gust:os/taskdisp` — and only those — as residuals.
+is what leaves `gust:hal/mmio`, `gust:hal/clock` and `gust:os/taskdisp`, and only those, as
+residuals.
 
-## The composite's exact WIT
+## The composite's world
 
-Verbatim `wasm-tools component wit fused-gustos.component.wasm`:
+The root world of `wasm-tools component wit fused-gustos.component.wasm`; the interfaces are
+in `wit/`:
 
 ```wit
 package root:component;
@@ -130,55 +133,14 @@ package root:component;
 world root {
   import gust:os/taskdisp@0.1.0;
   import gust:hal/mmio@0.1.0;
+  import gust:hal/clock@0.1.0;
 
   export gust:os/time@0.1.0;
   export gust:os/log@0.1.0;
+  export gust:os/log-words@0.1.0;
   export gust:os/spawn@0.1.0;
   export gust:os/exec@0.1.0;
   export gust:os/timer@0.1.0;
-}
-package gust:os@0.1.0 {
-  interface taskdisp {
-    poll-task: func(id: u32) -> u32;
-  }
-  interface time {
-    now: func() -> u64;
-
-    deadline: func(now: u64, ticks: u64) -> u64;
-
-    elapsed: func(now: u64, deadline: u64) -> bool;
-
-    resolution: func() -> u64;
-  }
-  interface log {
-    line: func(msg: list<u8>);
-  }
-  interface spawn {
-    start: func(entry: u32) -> u32;
-
-    poll: func(handle: u32) -> u32;
-  }
-  interface exec {
-    admit: func(prio: u32, deadline-lo: u32, deadline-hi: u32) -> u32;
-
-    poll-round: func(now-lo: u32, now-hi: u32);
-
-    state: func(h: u32) -> u32;
-  }
-  interface timer {
-    sleep: func(handle: u32, ticks: u32) -> u32;
-
-    slept: func(handle: u32) -> u32;
-  }
-}
-
-
-package gust:hal@0.1.0 {
-  interface mmio {
-    read32: func(addr: u32) -> u32;
-
-    write32: func(addr: u32, val: u32);
-  }
 }
 ```
 

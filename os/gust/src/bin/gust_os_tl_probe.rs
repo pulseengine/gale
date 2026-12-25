@@ -29,6 +29,10 @@ static mut LOG_LEN: usize = 0;
 #[no_mangle]
 pub extern "C" fn read32(_addr: u32) -> u32 { 1000 }
 
+// The same constant instant for objects built since gust:hal/clock.
+#[export_name = "read-clock"]
+pub extern "C" fn read_clock() -> u64 { 1000 }
+
 #[no_mangle]
 pub extern "C" fn write32(addr: u32, val: u32) {
     if addr == UART_DR {

@@ -9,9 +9,9 @@ use std::path::Path;
 
 const FILES: &[&str] = &[
     "error", "priority", "thread", "wait_queue", "sem", "mutex", "msgq",
-    "pipe", "event", "timeout", "poll", "fault_decode", "device_init",
+    "event", "fault_decode",
     "ring_buf", "lib", "executor", "mpu", "mpu_switch", "partition_check",
-    "partition_switch", "health_monitor", "failsafe_io", "systick",
+    "partition_switch", "health_monitor", "failsafe_io",
 ];
 
 fn find_gale_root() -> &'static Path {
@@ -76,7 +76,7 @@ fn plain_matches_stripped_src() {
 /// Gate for standalone Rocq files (plain/*.rs) — generated with --standalone mode.
 /// These are used directly by rocq_of_rust for theorem proving.
 const STANDALONE_FILES: &[&str] = &[
-    "sem", "mutex", "msgq", "pipe", "event",
+    "sem", "mutex", "msgq", "event",
 ];
 
 #[test]

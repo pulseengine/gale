@@ -127,7 +127,6 @@ const fn c(file: &'static str, template: &'static str, figs: &'static [Fig]) -> 
 }
 
 const R: &str = "README.md";
-const POLL: &str = "src/poll.rs";
 
 /// Every figure README.md states. Editing a figure's sentence means editing
 /// its line here (`anchor-missing` fails otherwise). AGENTS.md states none.
@@ -137,7 +136,6 @@ pub const CLAIMS: &[Claim] = &[
     c(R, "{N} Rocq abstract-model invariant proofs", &[Fig::RocqProven]),
     c(R, "{N} Rust modules in the Verus target", &[Fig::VerusModules]),
     c(R, "That count includes {N} vacuous proof fns", &[Fig::Vacuous]),
-    c(R, "{N} array helpers in `poll` are `external_body`", &[Fig::ExternalBodyIn(POLL)]),
     c(R, "Trusted-base inventory ({N} `#[verifier::external_body]`", &[Fig::ExternalBody]),
     c(R, "Verus-annotated Rust ({N} modules,", &[Fig::VerusModules]),
     c(R, "Verus verification ({N} modules, SMT/Z3)", &[Fig::VerusModules]),
@@ -642,7 +640,6 @@ pub fn listed_modules(text: &str) -> Result<BTreeSet<String>, String> {
     let e = rest[3..].find("\n## ").map_or(rest.len(), |e| e + 3);
     let sec = &rest[..e];
     let mut out = BTreeSet::new();
-    let mut also = false;
     for l in sec.lines() {
         if let Some(r) = l.strip_prefix("| ") {
             let cell = r.split('|').next().unwrap_or("").trim();
@@ -651,7 +648,6 @@ pub fn listed_modules(text: &str) -> Result<BTreeSet<String>, String> {
                 out.insert(name.to_string());
             }
         } else if let Some(r) = l.strip_prefix("Also in the Verus target, not tabulated:") {
-            also = true;
             for n in r.split(',') {
                 let n = n.trim().trim_end_matches('.').trim_matches('`');
                 if !n.is_empty() {
@@ -659,9 +655,6 @@ pub fn listed_modules(text: &str) -> Result<BTreeSet<String>, String> {
                 }
             }
         }
-    }
-    if !also {
-        return Err("README.md's `## Modules` has no \"Also in the Verus target, not tabulated:\" line".into());
     }
     Ok(out)
 }
@@ -952,7 +945,7 @@ pub fn self_test(_repo: &Path, _t: Option<&str>) -> Verdict {
     let ml_extra = ml.replace("| sem | a |", "| sem | a |\n| heapx | c |");
     ck("module-list: a row naming no Verus module fails", check_module_list(&ml_extra, &m).iter().any(|l| l.contains("lists `heapx`")));
     let ml_noalso = ml.replace("Also in the Verus target", "Also");
-    ck("module-list: dropping the not-tabulated line fails", !check_module_list(&ml_noalso, &m).is_empty());
+    ck("module-list: dropping the not-tabulated line leaves its modules unlisted and fails", !check_module_list(&ml_noalso, &m).is_empty());
     ck("not a figure: versions, ranges, issue numbers, identifiers", figures("Rust 1.100.0, SC1-SC3, gale#509, P01-P10 modules, x86-64, M33 kani").is_empty());
 
     // job names

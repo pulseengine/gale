@@ -185,8 +185,11 @@ artifacts:
   - id: PROV-PP-001
     type: source-provenance
     title: "Zephyr kernel/pipe.c — byte-stream pipe implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       Zephyr's byte-stream pipe with ring buffer backend.  Contains
       z_impl_k_pipe_init, z_impl_k_pipe_write, z_impl_k_pipe_read,
       z_impl_k_pipe_reset, z_impl_k_pipe_close.  The Gale port models
@@ -393,8 +396,11 @@ artifacts:
   - id: PROV-TO-001
     type: source-provenance
     title: "Zephyr kernel/timeout.c — timeout subsystem implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The primary C implementation of Zephyr's timeout subsystem.
       Contains z_add_timeout, z_abort_timeout, z_timeout_remaining,
       z_timeout_expires, sys_clock_announce, z_get_next_timeout_expiry,
@@ -421,8 +427,11 @@ artifacts:
   - id: PROV-PL-001
     type: source-provenance
     title: "Zephyr kernel/poll.c — poll event subsystem implementation"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The primary C implementation of Zephyr's poll subsystem. Contains
       k_poll_event_init, z_impl_k_poll, z_impl_k_poll_signal_init,
       z_impl_k_poll_signal_raise, z_impl_k_poll_signal_reset,
@@ -735,8 +744,11 @@ artifacts:
   - id: PROV-DI-001
     type: source-provenance
     title: "Zephyr kernel/device.c — device initialization ordering"
-    status: approved
+    status: obsolete
     description: >
+      ENDED 2026-12-24 (gale keeps only what gust needs): the module
+      had no user in gust and was removed. The record as it stood:
+
       The primary C implementation of Zephyr's device initialization.
       Contains do_device_init, z_impl_device_init,
       z_impl_device_is_ready. The init level ordering is from

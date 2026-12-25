@@ -8,7 +8,7 @@ artifacts:
     type: sw-req
     title: Every crate with a Kani harness is run by a CI cargo kani invocation that can fail
     status: proposed
-    release: v0.11.0
+    release: v0.12.0
     description: >
       Since 2026-12-24 (zephyr-delete-1224): the ffi crate is gone. The root
       job is named "Kani BMC".
@@ -60,7 +60,7 @@ artifacts:
     type: sw-verification
     title: Kani coverage gate self-test with a planted uncovered crate, and the driver harnesses run in CI
     status: proposed
-    release: v0.11.0
+    release: v0.12.0
     description: >
       Oracle: `cargo xtask check kani-coverage --self-test` (planted: a crate
       dropped from the job, a new harness crate with no job, voided invocations)
@@ -83,7 +83,7 @@ artifacts:
     type: sw-verification
     title: The trust-ledger gate counts assumption spellings per file against an equality ledger, and its planted inputs fail
     status: proposed
-    release: v0.11.0
+    release: v0.12.0
     description: >
       Implements the oracle planned as VER-HONESTY-LEDGER-001 (artifacts/release_v0_11_0.yaml). `cargo xtask check trust-ledger`
       counts, per tracked .rs/.v/.lean file, kani::assume, #[kani::unwind(N)]
@@ -189,7 +189,7 @@ artifacts:
     type: sw-verification
     title: The axiom audit reads the compiled Rocq libraries and Lean constants against a ledger, and its planted axioms fail
     status: proposed
-    release: v0.11.0
+    release: v0.12.0
     description: >
       Oracle for REQ-HONESTY-AXIOMS-001 (design: docs/design/axioms-trusted-audit.md).
       `cargo xtask check axioms-audit` builds //proofs:axioms_audit and

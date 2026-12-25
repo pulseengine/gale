@@ -48,8 +48,8 @@ base, the native code you must trust.</sub>
 
 > **Honest reading of "formally verified"** (full claims ledger:
 > [docs/safety/verification-honesty.md](docs/safety/verification-honesty.md)):
-> the proofs are on the Rust/wasm **source** — Verus SMT on 22 modules (subject to
-> 8 named `external_body` trust units), 6 Rocq abstract-model invariant proofs
+> the proofs are on the Rust/wasm **source** — Verus SMT on 17 modules (subject to
+> 6 named `external_body` trust units), 5 Rocq abstract-model invariant proofs
 > (incl. the gust executor's no-lost-wakeups), and Lean scheduling theory. Two limits stated up front: **(1)** Rocq/Lean reason about
 > abstract models, not the Rust directly; **(2)** the *shipped* artifact for the
 > wasm-dissolve line is native code from `meld→loom→synth` and is **differentially
@@ -61,14 +61,14 @@ Part of the [PulseEngine](https://github.com/pulseengine) WebAssembly Component 
 
 ## Modules
 
-22 Rust modules in the Verus target (`VERUS_SRCS` in `BUILD.bazel`). Verus checks their bodies against their contracts¹, except the `external_body` functions, which it trusts:
+17 Rust modules in the Verus target (`VERUS_SRCS` in `BUILD.bazel`). Verus checks their bodies against their contracts¹, except the `external_body` functions, which it trusts:
 
 ¹ "Verified" here = the bodies Verus checked against requires/ensures
 contracts. The Verus job (`bazel test //:verus_test`) prints how many it
 verified; this README does not restate that count, because no gate compares
-it with the log. That count includes 20 vacuous proof fns (`ensures true` or
+it with the log. That count includes 13 vacuous proof fns (`ensures true` or
 none, empty body) listed by `cargo xtask check vacuous-lemmas`, which check nothing.
-Trusted-base inventory (8 `#[verifier::external_body]`
+Trusted-base inventory (6 `#[verifier::external_body]`
 shims): see
 [docs/safety/verification-honesty.md](docs/safety/verification-honesty.md).
 Every verification count in this README (modules, trust units, proof files,
@@ -86,7 +86,7 @@ which fails when one differs.
 | thread | thread states and their transitions |
 | priority | bounded priority type |
 | wait_queue | waiting threads in priority order |
-| systick | SysTick register model (no user yet) |
+| ring_buf | byte ring indices, used by the log |
 
 **Memory protection and faults**
 
@@ -107,18 +107,12 @@ which fails when one differs.
 | msgq | message queue |
 | event | event flags (not used by gust yet) |
 
-**Kept for later, no user**
-
-Plans name these modules, but nothing uses them, and they have not been checked further since 2026-12-24. 2 array helpers in `poll` are `external_body`.
-
-Also in the Verus target, not tabulated: `timeout`, `ring_buf`, `device_init`, `poll`, `pipe`.
-
 ## Architecture
 
 ```
-src/*.rs          Verus-annotated Rust (22 modules, single source of truth)
+src/*.rs          Verus-annotated Rust (17 modules, single source of truth)
     |
-    +---> Verus verification (22 modules, SMT/Z3)
+    +---> Verus verification (17 modules, SMT/Z3)
     |
     +---> verus-strip ---> plain/src/*.rs (auto-generated plain Rust)
     |       |                |
@@ -127,21 +121,21 @@ src/*.rs          Verus-annotated Rust (22 modules, single source of truth)
     |       |                +---> clippy ASIL-D lint profile
     |       |                +---> drivers/, os/gust/ ---> WebAssembly ---> native objects ---> gust
     |       |
-    |       +--standalone--> plain/*.rs ---> Rocq proofs (5 primitive files)
+    |       +--standalone--> plain/*.rs ---> Rocq proofs (4 primitive files)
     |
     +---> proofs/executor_proofs.v ---> Rocq model proof (gust executor, no-lost-wakeups)
     |
-    +---> proofs/lean/*.lean ---> Lean 4 proofs (7 files)
+    +---> proofs/lean/*.lean ---> Lean 4 proofs (6 files)
 ```
 
 ## Verification
 
 ### Formal verification (via Bazel + Nix, CI-gated on source changes):
 
-- **Verus (SMT/Z3):** `bazel test //:verus_test` checks the contracts on 22 modules; it does not restate the verified count its log prints (see ¹ above). That count includes 20 vacuous proof fns, and 8 functions are `external_body` (assumed): helpers in poll and the hardware seams (gale#509).
-- **Rocq:** 7 files under `proofs/`, each a `rocq_proof_test`; 6 of them with no `Admitted.`: 5 over Z-valued math for the primitives, plus `executor_proofs.v` — an N-bitmask model of the gust executor proving no-lost-wakeups (see below). NOT connected to the Rust code — proofs reason about hand-written mathematical models, not the rocq-of-rust translation. The remaining one, poll, consists of `Admitted` stubs.
-- **Lean 4:** 7 files, each a `lean_proof_test`: mathematical proofs — RMA bound, priority ceiling protocol, priority queue ordering, partition supply — and abstract models of the MPU region, SysTick and ring buffer. Theory and models, not implementation proofs.
-- **Kani BMC:** bounded model checking: each harness is checked up to its bounds, not for all executions. The Formal Verification workflow runs `cargo kani` on up to 112 harnesses in the root package (job "Kani BMC"), and on the 123 harnesses in the 16 crates under `drivers/` plus `os/gust-verdict` (job "Kani BMC (driver crates)"). These are `#[kani::proof]` counts in each crate's compiled roots, an upper bound on what runs: `cargo xtask check kani-coverage` reads which crates a job runs, not whether each harness is reachable.
+- **Verus (SMT/Z3):** `bazel test //:verus_test` checks the contracts on 17 modules; it does not restate the verified count its log prints (see ¹ above). That count includes 13 vacuous proof fns, and 6 functions are `external_body` (assumed): the hardware seams (gale#509).
+- **Rocq:** 5 files under `proofs/`, each a `rocq_proof_test`; 5 of them with no `Admitted.`: 4 over Z-valued math for the primitives, plus `executor_proofs.v` — an N-bitmask model of the gust executor proving no-lost-wakeups (see below). NOT connected to the Rust code — proofs reason about hand-written mathematical models, not the rocq-of-rust translation.
+- **Lean 4:** 6 files, each a `lean_proof_test`: mathematical proofs — RMA bound, priority ceiling protocol, priority queue ordering, partition supply — and abstract models of the MPU region and ring buffer. Theory and models, not implementation proofs.
+- **Kani BMC:** bounded model checking: each harness is checked up to its bounds, not for all executions. The Formal Verification workflow runs `cargo kani` on up to 102 harnesses in the root package (job "Kani BMC"), and on the 124 harnesses in the 16 crates under `drivers/` plus `os/gust-verdict` (job "Kani BMC (driver crates)"). These are `#[kani::proof]` counts in each crate's compiled roots, an upper bound on what runs: `cargo xtask check kani-coverage` reads which crates a job runs, not whether each harness is reachable.
 
 ### Executor no-lost-wakeups: one property, checked in more than one way
 
@@ -239,7 +233,7 @@ cargo test
 # Verus verification
 bazel test //:verus_test
 
-# verus-strip gate (plain/ sync check; its file list covers 23 of the 23 src/ files)
+# verus-strip gate (plain/ sync check; its file list covers 18 of the 18 src/ files)
 cargo test --manifest-path tools/verus-strip/Cargo.toml --test gate
 ```
 

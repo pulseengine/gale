@@ -3,26 +3,64 @@
 // node's providers (kiln, gale::msgq, the dissolved drivers) EXPORT these, and the
 // meld-fuse dissolves the seam away. Design:
 // docs/superpowers/specs/2026-07-09-gust-os-syscall-seam-design.md
+//
+// ONE PROGRAM PER gust:os. A task number is an index into the one task table: any caller
+// can pass any number to spawn, timer or exec and reaches that task. gust:os does not
+// check whose task it is and does not protect programs from each other.
+//
+// EIGHT TASKS IN THE WHOLE RUN. A finished task keeps its place in the table and its number
+// is never given out again, so the ninth start is refused even if all eight are done.
+//
+// NEVER CALL gust:os FROM AN INTERRUPT. It keeps its state in plain memory, and a call that
+// interrupts another one reads it half written.
+//
+// NEVER CALL gust:os FROM INSIDE read32 OR write32 of gust:hal/mmio either: the log part is
+// still working then. It refuses text from such a call (nothing taken, counted as lost;
+// `log-words.pump` returns 0). But a text for `log.line` needs memory before it can be
+// refused, and gets it back only when the first `log.line` ends: if the first text and all
+// refused ones together don't fit in 1,024 bytes, the component stops.
 package gust:os@0.1.0;
 
 /// Monotonic time — all-scalar, so this capability stays flat / 0-SRAM. Backed by a
-/// hardware timer through the node's TCB (gust:hal/mmio, via timer-comp).
+/// 64-bit clock of the program that provides gust:hal (gust:hal/clock).
 interface time {
-    /// Monotonic tick counter (wraps per the underlying timer width; math below is
-    /// wrap-safe over the 32-bit domain, widened to u64 at the seam).
+    /// Monotonic tick counter, 64 bits. It does not wrap: whoever provides gust:hal
+    /// counts the overflows of the hardware counter (see gust:hal/clock).
     now: func() -> u64;
-    /// Deadline = now + ticks (wrap-safe).
+    /// Deadline = now + ticks, for `ticks < 2^63`. There is no "never" here: with the
+    /// largest number for `ticks` the deadline lies in the past.
     deadline: func(now: u64, ticks: u64) -> u64;
-    /// Has the deadline been reached? (wrap-safe: elapsed once now has passed it).
+    /// Has the deadline been reached? Right as long as `now` is less than 2^63 ticks before
+    /// or after it.
     elapsed: func(now: u64, deadline: u64) -> bool;
     /// ticks per second (timer Hz)
     resolution: func() -> u64;
 }
 
-/// Structured line/byte log — carries bytes, so this capability needs the node's
-/// bounded shared linmem (not 0-SRAM). Backed by uart-comp or a semihosting bridge.
+/// Text log. The caller's bytes are copied into this component, so one text above 1,024
+/// bytes CANNOT be refused: it traps, and a trap stops the whole component, with its
+/// clock and tasks. Use `log-words` in a program that has to keep running.
 interface log {
+    /// At most 1,024 bytes. From the first byte that neither the serial port nor the ring
+    /// can take, the rest of the text is lost and counted in `log-words.lost`. Up to 256
+    /// bytes still wait in the ring afterwards and go out with the next call: call
+    /// `log-words.pump` until it returns 0.
     line: func(msg: list<u8>);
+}
+
+/// The log that stops nothing: numbers only, no memory is asked for, no call waits.
+/// Text goes through a ring of 256 bytes, shared with `log.line`.
+interface log-words {
+    /// Up to 16 bytes, the first one in the low byte of `w0`. Returns how many were
+    /// taken, always from the start; the rest is lost and counted. `len` above 16 takes
+    /// nothing and counts as 16 lost. For a text in several calls: stop after a short
+    /// count, or a later piece can follow a hole.
+    write: func(len: u32, w0: u32, w1: u32, w2: u32, w3: u32) -> u32;
+    /// Hand waiting bytes to the port for as long as it takes them; returns how many
+    /// still wait, or 0 if the log is still working on another call. `line` and `write` do this too, so call it when nothing is logged.
+    pump: func() -> u32;
+    /// Bytes lost since the start; stays at the largest number instead of wrapping.
+    lost: func() -> u32;
 }
 
 /// Trusted task-dispatch seam — the executor's `poll_task` FFI (plain/src/
@@ -32,8 +70,10 @@ interface log {
 /// dispatches app task `id`'s pending poll once and returns 1 if it completed,
 /// 0 if still pending — same contract as `poll_task`, which gust_exec_probe
 /// already resolves natively. Dissolving leaves this as the ts-node's single
-/// non-mmio undefined symbol, resolved by the probe/bridge at final link.
+/// undefined symbol besides gust:hal, resolved by the probe/bridge at final link.
 interface taskdisp {
+    /// 0 alone brings no further poll: the task is dispatched again only by a wake or
+    /// by a deadline that has not fired yet (`timer.sleep` sets one).
     poll-task: func(id: u32) -> u32;
 }
 
@@ -45,11 +85,17 @@ interface taskdisp {
 /// and a composed node call the same shape.
 interface exec {
     /// Admit a task at `prio` (lower = higher priority) with wake-by deadline
-    /// `deadline-lo`/`deadline-hi` (tick units; u64 max = no timer). Returns the
-    /// handle, or 0xFFFF_FFFF if the MAX_TASKS=8 table is full.
+    /// `deadline-lo`/`deadline-hi` (tick units; u64 max = no timer). One deadline
+    /// wakes the task ONCE; for every further poll a new one has to be armed with
+    /// `timer.sleep`, for example by the caller after `poll-round`. Returns the
+    /// handle, or 0xFFFF_FFFF if eight tasks have been started already, finished
+    /// ones included.
     admit: func(prio: u32, deadline-lo: u32, deadline-hi: u32) -> u32;
     /// Drive one round at time `now`: fire the tickless alarm, then drain every
-    /// ready task exactly once through `taskdisp.poll-task`.
+    /// ready task exactly once through `taskdisp.poll-task`. `now` has to come from
+    /// the same clock as `time.now`, over the same width, and must not run ahead of
+    /// it: otherwise a deadline fires while `timer.slept` still says pending, and it
+    /// does not fire a second time.
     poll-round: func(now-lo: u32, now-hi: u32);
     /// Task `h`'s state: 0 = free, 1 = pending, 2 = done, 0xFFFF_FFFF = invalid.
     state: func(h: u32) -> u32;
@@ -58,9 +104,13 @@ interface exec {
 /// Cooperative task spawn — a scalar handle into the kiln executor; the app polls it
 /// (no host Future crosses the seam). Backed by kiln.
 interface spawn {
-    /// Register a task (identified by an app-side entry id); returns a task handle.
+    /// Register a task (identified by an app-side entry id). It is ready at once: the next
+    /// `poll-round` polls it, even if `timer.sleep` came in between. Returns a task handle,
+    /// or 0xFFFF_FFFF if eight tasks have been started already.
     start: func(entry: u32) -> u32;
-    /// Poll a task handle: 0 = pending, 1 = done, 0xFFFF_FFFF = invalid.
+    /// Poll a task handle: 0 = pending, 1 = done, 0xFFFF_FFFF = invalid or never started.
+    /// This runs EVERY task that is ready, once each. It does not look at the time: a
+    /// sleeping task gets ready only through `exec.poll-round`.
     poll: func(handle: u32) -> u32;
 }
 
@@ -68,11 +118,14 @@ interface spawn {
 /// component registers a wake and polls it — no host Future, no busy-poll.
 interface timer {
     /// Arm a one-shot wake `ticks` from now on task `handle` (the handle the app
-    /// holds from spawn.start); `ticks < 2^31`. The task goes Pending until the
-    /// deadline, then `expire` re-readies it. Returns 0 on success, or
+    /// holds from spawn.start); `ticks < 2^31`. The first `exec.poll-round` at or
+    /// after the deadline runs the task, once; the node's main loop has to call it. A second
+    /// sleep replaces the first. This does not take back a wake it already has. Returns 0 on success, or
     /// 0xFFFF_FFFF if `handle` is invalid / not Pending or `ticks` is out of range.
     sleep: func(handle: u32, ticks: u32) -> u32;
-    /// Poll a timer handle: 0 = pending, 1 = elapsed, 0xFFFF_FFFF = invalid.
+    /// Has the time of the last `sleep` come? 0 = no, or the number was never started, or
+    /// it never slept; 1 = yes, whether or not the task has run since; 0xFFFF_FFFF = 8 or
+    /// above.
     slept: func(handle: u32) -> u32;
 }
 
@@ -119,13 +172,13 @@ world app {
 }
 
 /// Step-1 slice: the minimal all-scalar world that proves the gust:os compose
-/// end-to-end (app imports only time; a time provider exports it over gust:hal/mmio).
+/// end-to-end (app imports only time; a time provider exports it over gust:hal/clock).
 world app-time {
     import time;
     export run: func() -> u32;
 }
 world time-provider {
-    import gust:hal/mmio@0.1.0;
+    import gust:hal/clock@0.1.0;
     export time;
 }
 
@@ -140,6 +193,7 @@ world app-tl {
 world log-provider {
     import gust:hal/mmio@0.1.0;
     export log;
+    export log-words;
 }
 
 /// Step-3 slice: time + spawn (the first EXECUTOR-BACKED capability). The spawn

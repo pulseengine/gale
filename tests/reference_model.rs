@@ -263,68 +263,6 @@ fn msgq_put_model_exhaustive() {
 }
 
 // =========================================================================
-// Pipe reference model
-// =========================================================================
-
-fn model_pipe_write(used: u32, size: u32, flags: u8, request_len: u32, has_reader: bool) -> (i32, u8) {
-    const FLAG_RESET: u8 = 2;
-    const FLAG_OPEN: u8 = 1;
-
-    if (flags & FLAG_RESET) != 0 {
-        (gale::error::ECANCELED, 3) // WRITE_ERROR
-    } else if (flags & FLAG_OPEN) == 0 {
-        (gale::error::EPIPE, 3) // WRITE_ERROR
-    } else if request_len == 0 {
-        (gale::error::ENOMSG, 3) // WRITE_ERROR
-    } else if has_reader {
-        (OK, 1) // WAKE_READER
-    } else if used < size {
-        (OK, 0) // WRITE_OK
-    } else {
-        (0, 2) // WRITE_PEND
-    }
-}
-
-#[test]
-fn pipe_write_model_exhaustive() {
-    for size in 0u32..=4 {
-        for used in 0u32..=size {
-            for flags in [0u8, 1, 2, 3] {
-                for has_reader in [true, false] {
-                    let (ret, action) = model_pipe_write(used, size, flags, 1, has_reader);
-
-                    if (flags & 2) != 0 {
-                        assert_eq!(action, 3, "RESET → ERROR");
-                    } else if (flags & 1) == 0 {
-                        assert_eq!(action, 3, "CLOSED → ERROR");
-                    } else if has_reader {
-                        assert_eq!(action, 1, "WAKE_READER");
-                    } else if used < size {
-                        assert_eq!(action, 0, "WRITE_OK");
-                    } else {
-                        assert_eq!(action, 2, "WRITE_PEND");
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// PP1: pipe byte count never exceeds size
-#[test]
-fn pipe_write_never_exceeds_size() {
-    for size in 1u32..=20 {
-        for used in 0u32..=size {
-            let (_, action) = model_pipe_write(used, size, 1, 1, false);
-            if action == 0 {
-                // WRITE_OK → used would increment
-                assert!(used < size, "PP1: write only when space available");
-            }
-        }
-    }
-}
-
-// =========================================================================
 // Event reference model
 // =========================================================================
 

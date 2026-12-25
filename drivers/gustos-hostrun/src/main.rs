@@ -21,13 +21,14 @@
 //!
 //! ## What the host supplies
 //!
-//! The composite's world has exactly two residual imports, so the engine must
-//! provide exactly two things:
+//! The composite's world has exactly three residual imports, so the engine must
+//! provide exactly three things:
+//!   * `gust:hal/clock.read-clock` — true time from `Fake::clock`, which only the test
+//!     moves (`Fake::step` advances it per read, so two reads can be told apart, see
+//!     phase 4), or what a 32-bit or 16-bit counter makes of it (phase 6).
 //!   * `gust:hal/mmio` — a fake register file. Fidelity is irrelevant; what matters
-//!     is that the host ANSWERS every read itself, so the value the composite's
-//!     clock sees is host-chosen and every clock read is observable in a trace.
-//!     Reads of TIM2_CNT return `Fake::clock`; `Fake::step` optionally advances it
-//!     per read, which is what makes two clock reads distinguishable (see phase 4).
+//!     is that the host ANSWERS every read itself, so a register
+//!     read as a clock behind the clock's back would show in the trace.
 //!   * `gust:os/taskdisp.poll-task` — the app-side task body. It records the `id` it
 //!     was dispatched with (the load-bearing observation for "one scheduler": the
 //!     dispatched id must be the handle `spawn.start` returned) and reports "done"
@@ -43,10 +44,12 @@ use wasmtime::component::{
 };
 use wasmtime::{Config, Engine, Store, StoreContextMut};
 
-/// The register the time provider reads for `time.now()` (time-provider/src/lib.rs).
-const TIM2_CNT: u32 = 0x4000_0024;
 /// The register the log provider writes each byte to (log-provider/src/lib.rs).
 const UART_DR: u32 = 0x4001_3804;
+/// The status register it asks first; bit 7 says that the port can take a byte.
+const UART_SR: u32 = 0x4001_3800;
+/// The size of the log part's ring (log-provider/src/lib.rs).
+const LOG_RING: usize = 256;
 /// The all-ones sentinel every gust:os interface uses for "invalid handle".
 const INVALID: u32 = 0xFFFF_FFFF;
 /// `plain/src/executor.rs` — the ONE table's slot count. The joint-exhaustion check
@@ -59,32 +62,120 @@ const MAX_TASKS: u32 = 8;
 /// observable from outside. Nothing here models real hardware; it models an ORACLE.
 #[derive(Default)]
 struct Fake {
-    /// Value returned for the next read of TIM2_CNT.
-    clock: u32,
-    /// Added to `clock` AFTER each TIM2_CNT read. 0 = frozen clock (the default, so
+    /// True time, returned by the next `gust:hal/clock.read-clock`.
+    clock: u64,
+    /// The hardware counter in front of the clock; `None` hands out `clock` itself.
+    counter: Option<Counter>,
+    /// Added to `clock` AFTER each clock read. 0 = frozen clock (the default, so
     /// sweeps are repeatable); non-zero makes every read return a distinct value,
     /// which is how phase 4 tells one clock read from two.
-    step: u32,
+    step: u64,
+    /// The answer to every clock read.
+    clock_reads: Vec<u64>,
     /// (addr, value) of every read32 the composite performed.
     reads: Vec<(u32, u32)>,
     /// (addr, value) of every write32 the composite performed.
     writes: Vec<(u32, u32)>,
+    /// How many more bytes the serial port takes before it is busy.
+    port_takes: u32,
+    /// For how many more questions the port answers "busy", whatever it could take.
+    port_busy: u32,
+    /// The port answers every question with an error.
+    port_fails: bool,
+    /// Bytes written into a busy port: on a real one each destroys the byte before it.
+    overruns: u32,
+    /// A later read32 (false) or write32 (true) calls the log again before it returns, the
+    /// first one after so many others.
+    log_again: Option<(bool, u32, LogAgain)>,
+    /// What those calls answered: (write, pump, lost).
+    log_answers: Vec<(u32, u32, u32)>,
     /// The task ids `taskdisp.poll-task` was dispatched with, in order.
     polls: Vec<u32>,
     /// id -> number of polls after which the task reports completion.
     done_after: HashMap<u32, u32>,
 }
 
+/// `log.line` and the functions of `log-words`, for a serial port that calls the log itself.
+#[derive(Clone)]
+struct LogAgain {
+    write: TypedFunc<(u32, u32, u32, u32, u32), (u32,)>,
+    line: TypedFunc<(Vec<u8>,), ()>,
+    pump: TypedFunc<(), (u32,)>,
+    lost: TypedFunc<(), (u32,)>,
+}
+
+/// The engine lets a provider call back into the instance that is calling it.
+fn call_log_again(c: &mut StoreContextMut<'_, Fake>, writing: bool) -> wasmtime::Result<()> {
+    match &mut c.data_mut().log_again {
+        Some((w, 0, _)) if *w == writing => {}
+        Some((w, n, _)) if *w == writing => {
+            *n -= 1;
+            return Ok(());
+        }
+        _ => return Ok(()),
+    }
+    let Some((_, _, log)) = c.data_mut().log_again.take() else {
+        return Ok(());
+    };
+    let (taken,) = log
+        .write
+        .call(&mut *c, (4, u32::from_le_bytes(*b"WXYZ"), 0, 0, 0))?;
+    for _ in 0..2 {
+        log.line.call(&mut *c, (vec![b'Q'; 300],))?;
+    }
+    let (wait,) = log.pump.call(&mut *c, ())?;
+    let (lost,) = log.lost.call(&mut *c, ())?;
+    c.data_mut().log_answers.push((taken, wait, lost));
+    Ok(())
+}
+
+/// A free-running counter of `bits` bits, and the last instant made from it.
+#[derive(Clone, Copy)]
+struct Counter {
+    bits: u32,
+    last: u64,
+    /// false = hand out the bare counter, the fault this replaces.
+    count_overflows: bool,
+}
+
 impl Fake {
+    fn read_clock(&mut self) -> u64 {
+        let t = self.clock;
+        self.clock += self.step;
+        let v = match &mut self.counter {
+            None => t,
+            Some(c) => {
+                let raw = (t & ((1u64 << c.bits) - 1)) as u32;
+                if c.count_overflows {
+                    c.last = gust_os_time_math::widen(c.last, raw, c.bits);
+                    c.last
+                } else {
+                    u64::from(raw)
+                }
+            }
+        };
+        self.clock_reads.push(v);
+        v
+    }
     fn read32(&mut self, addr: u32) -> u32 {
-        let v = if addr == TIM2_CNT { self.clock } else { 0 };
-        if addr == TIM2_CNT {
-            self.clock = self.clock.wrapping_add(self.step);
+        let mut v = 0;
+        if addr == UART_SR {
+            // Every other status bit is set while TXE is not, so only TXE says "free".
+            v = 0x37F;
+            if self.port_busy > 0 {
+                self.port_busy -= 1;
+            } else if self.port_takes > 0 {
+                v = 1 << 7;
+            }
         }
         self.reads.push((addr, v));
         v
     }
     fn write32(&mut self, addr: u32, val: u32) {
+        if addr == UART_DR {
+            self.overruns += u32::from(self.port_takes == 0);
+            self.port_takes = self.port_takes.saturating_sub(1);
+        }
         self.writes.push((addr, val));
     }
     /// The trusted dispatch seam's contract: poll task `id` once, 1 = completed.
@@ -96,10 +187,15 @@ impl Fake {
             _ => 0,
         }
     }
+    /// The bytes sent to the serial port since a mark.
+    fn text_since(&self, mark: usize) -> Vec<u8> {
+        let dr = self.writes[mark..].iter().filter(|(a, _)| *a == UART_DR);
+        dr.map(|&(_, v)| v as u8).collect()
+    }
     /// Reads performed since a mark — used to assert HOW MANY clock reads a single
     /// seam call performed, and with what answers.
-    fn reads_since(&self, mark: usize) -> &[(u32, u32)] {
-        &self.reads[mark..]
+    fn reads_since(&self, mark: usize) -> &[u64] {
+        &self.clock_reads[mark..]
     }
 }
 
@@ -160,6 +256,9 @@ struct Os {
     f_deadline: TypedFunc<(u64, u64), (u64,)>,
     f_elapsed: TypedFunc<(u64, u64), (bool,)>,
     f_log_line: TypedFunc<(Vec<u8>,), ()>,
+    f_log_write: TypedFunc<(u32, u32, u32, u32, u32), (u32,)>,
+    f_log_pump: TypedFunc<(), (u32,)>,
+    f_log_lost: TypedFunc<(), (u32,)>,
     f_spawn_start: TypedFunc<(u32,), (u32,)>,
     f_spawn_poll: TypedFunc<(u32,), (u32,)>,
     f_exec_admit: TypedFunc<(u32, u32, u32), (u32,)>,
@@ -197,6 +296,7 @@ impl Os {
     fn link(store: &mut Store<Fake>, inst: &Instance) -> Result<Os> {
         const TIME: &str = "gust:os/time@0.1.0";
         const LOG: &str = "gust:os/log@0.1.0";
+        const WORDS: &str = "gust:os/log-words@0.1.0";
         const SPAWN: &str = "gust:os/spawn@0.1.0";
         const EXEC: &str = "gust:os/exec@0.1.0";
         const TIMER: &str = "gust:os/timer@0.1.0";
@@ -206,6 +306,9 @@ impl Os {
             f_deadline: typed_fn(store, inst, TIME, "deadline")?,
             f_elapsed: typed_fn(store, inst, TIME, "elapsed")?,
             f_log_line: typed_fn(store, inst, LOG, "line")?,
+            f_log_write: typed_fn(store, inst, WORDS, "write")?,
+            f_log_pump: typed_fn(store, inst, WORDS, "pump")?,
+            f_log_lost: typed_fn(store, inst, WORDS, "lost")?,
             f_spawn_start: typed_fn(store, inst, SPAWN, "start")?,
             f_spawn_poll: typed_fn(store, inst, SPAWN, "poll")?,
             f_exec_admit: typed_fn(store, inst, EXEC, "admit")?,
@@ -235,6 +338,24 @@ impl Os {
     fn log_line(&self, s: &mut Store<Fake>, msg: &[u8]) -> Result<()> {
         self.f_log_line.call(&mut *s, (msg.to_vec(),))?;
         Ok(())
+    }
+    /// `log-words.write` of up to 16 bytes, claiming `len` of them.
+    fn log_write(&self, s: &mut Store<Fake>, len: u32, text: &[u8]) -> Result<u32> {
+        let mut b = [0u8; 16];
+        b[..text.len()].copy_from_slice(text);
+        let w = |i: usize| u32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+        let (v,) = self
+            .f_log_write
+            .call(&mut *s, (len, w(0), w(4), w(8), w(12)))?;
+        Ok(v)
+    }
+    fn log_pump(&self, s: &mut Store<Fake>) -> Result<u32> {
+        let (v,) = self.f_log_pump.call(&mut *s, ())?;
+        Ok(v)
+    }
+    fn log_lost(&self, s: &mut Store<Fake>) -> Result<u32> {
+        let (v,) = self.f_log_lost.call(&mut *s, ())?;
+        Ok(v)
     }
     fn spawn_start(&self, s: &mut Store<Fake>, entry: u32) -> Result<u32> {
         let (v,) = self.f_spawn_start.call(&mut *s, (entry,))?;
@@ -287,12 +408,12 @@ fn deadline_boundary(
     os: &Os,
     s: &mut Store<Fake>,
     h: u32,
-    lo: u32,
-    hi: u32,
-) -> Result<Option<u32>> {
+    lo: u64,
+    hi: u64,
+) -> Result<Option<u64>> {
     let saved = (s.data().clock, s.data().step);
     s.data_mut().step = 0; // freeze: the sweep must not advance the clock itself
-    let probe = |s: &mut Store<Fake>, c: u32| -> Result<u32> {
+    let probe = |s: &mut Store<Fake>, c: u64| -> Result<u32> {
         s.data_mut().clock = c;
         os.timer_slept(s, h)
     };
@@ -316,6 +437,49 @@ fn deadline_boundary(
     Ok(out)
 }
 
+/// Arm `ticks` on task `h` at true time `start`, then let true time pass one tick per
+/// round, 100 ticks beyond the deadline, with the clock made from a counter of `bits`
+/// bits. Returns the instants at which `h` was polled and the last answers of
+/// `timer.slept` and `time.elapsed`.
+fn sleep_over(
+    os: &Os,
+    s: &mut Store<Fake>,
+    h: u32,
+    bits: u32,
+    count_overflows: bool,
+    start: u64,
+    ticks: u32,
+) -> Result<(Vec<u64>, u32, bool)> {
+    let f = s.data_mut();
+    (f.clock, f.step) = (start, 0);
+    f.counter = Some(Counter {
+        bits,
+        last: 0,
+        count_overflows,
+    });
+    let t0 = os.now(s)?;
+    os.exec_poll_round(s, t0)?; // a fresh task is ready at once; that poll doesn't count
+    let d = os.deadline(s, t0, u64::from(ticks))?;
+    if os.timer_sleep(s, h, ticks)? != 0 {
+        anyhow::bail!("timer.sleep({h}, {ticks}) refused");
+    }
+    let (mut polled, mut slept, mut elapsed) = (Vec::new(), 0, false);
+    for t in start..=start + u64::from(ticks) + 100 {
+        s.data_mut().clock = t;
+        let now = os.now(s)?;
+        let mark = s.data().polls.len();
+        os.exec_poll_round(s, now)?;
+        polled.extend(
+            s.data().polls[mark..]
+                .iter()
+                .filter(|&&x| x == h)
+                .map(|_| t),
+        );
+        (slept, elapsed) = (os.timer_slept(s, h)?, os.elapsed(s, now, d)?);
+    }
+    Ok((polled, slept, elapsed))
+}
+
 // ───────────────────────────────────── main ─────────────────────────────────────
 
 fn main() -> Result<()> {
@@ -336,10 +500,19 @@ fn main() -> Result<()> {
     // "The composite cannot be instantiated" is itself a result, so this phase
     // reports its error verbatim rather than unwrapping.
     println!("== phase 0: instantiate ==");
-    let engine = Engine::new(Config::new().wasm_component_model(true))?;
+    let engine = Engine::new(Config::new().wasm_component_model(true).consume_fuel(true))?;
+    // Enough for the whole run; a loop that never ends traps instead of hanging.
+    let new_store = |fake| -> Result<Store<Fake>> {
+        let mut s = Store::new(&engine, fake);
+        s.set_fuel(50_000_000_000)?;
+        Ok(s)
+    };
     let component = Component::from_binary(&engine, &bytes)
         .map_err(|e| anyhow::anyhow!("Component::from_binary failed: {e:?}"))?;
-    let mut store = Store::new(&engine, Fake::default());
+    let mut store = new_store(Fake {
+        port_takes: u32::MAX,
+        ..Fake::default()
+    })?;
     let mut linker: Linker<Fake> = Linker::new(&engine);
 
     // gust:hal/mmio — only read32/write32 are in the composite's residual import
@@ -349,11 +522,18 @@ fn main() -> Result<()> {
     let mut mmio = linker.instance("gust:hal/mmio@0.1.0")?;
     mmio.func_wrap(
         "read32",
-        |mut c: StoreContextMut<'_, Fake>, (addr,): (u32,)| Ok((c.data_mut().read32(addr),)),
+        |mut c: StoreContextMut<'_, Fake>, (addr,): (u32,)| {
+            call_log_again(&mut c, false)?;
+            if c.data().port_fails {
+                return Err(wasmtime::Error::msg("the port reports an error"));
+            }
+            Ok((c.data_mut().read32(addr),))
+        },
     )?;
     mmio.func_wrap(
         "write32",
         |mut c: StoreContextMut<'_, Fake>, (addr, val): (u32, u32)| {
+            call_log_again(&mut c, true)?;
             c.data_mut().write32(addr, val);
             Ok(())
         },
@@ -364,9 +544,32 @@ fn main() -> Result<()> {
         |mut c: StoreContextMut<'_, Fake>, (id,): (u32,)| Ok((c.data_mut().poll_task(id),)),
     )?;
 
+    // Until 0.10.0 gust:os read a counter register over gust:hal/mmio. A supplier that
+    // knows only that, or hands out 32 bits, has to be refused here, not to run with half
+    // a clock.
+    let mut half = linker.clone();
+    half.instance("gust:hal/clock@0.1.0")?
+        .func_wrap("read-clock", |mut c: StoreContextMut<'_, Fake>, (): ()| {
+            Ok((c.data_mut().read_clock() as u32,))
+        })?;
+    let old_suppliers = [&linker, &half].map(|l| {
+        let mut s = Store::new(&engine, Fake::default());
+        s.set_fuel(1_000_000).ok();
+        match l.instantiate(&mut s, &component) {
+            Ok(_) => "RUNS".to_string(),
+            Err(e) => format!("{e:?}"),
+        }
+    });
+
+    linker
+        .instance("gust:hal/clock@0.1.0")?
+        .func_wrap("read-clock", |mut c: StoreContextMut<'_, Fake>, (): ()| {
+            Ok((c.data_mut().read_clock(),))
+        })?;
+
     let instance = match linker.instantiate(&mut store, &component) {
         Ok(i) => {
-            println!("  ok: instantiated (both residual imports resolved by the host)");
+            println!("  ok: instantiated (all three residual imports resolved by the host)");
             i
         }
         Err(e) => {
@@ -375,12 +578,21 @@ fn main() -> Result<()> {
         }
     };
     let os = Os::link(&mut store, &instance).context("linking the composite's exports")?;
-    println!("  ok: all 12 functions across the 5 exported gust:os interfaces resolved\n");
+    println!("  ok: all 15 functions across the 6 exported gust:os interfaces resolved\n");
 
     let mut r = Report::default();
 
     // ── phase 1: the composite runs at all ──────────────────────────────────────
     println!("== phase 1: the composite executes, and the host answers its clock ==");
+    r.claim(
+        "an old supplier is refused",
+        old_suppliers.iter().all(|e| e.contains("gust:hal/clock")),
+        format!(
+            "without a clock: {:.90}; with 32 bits: {:.90}",
+            old_suppliers[0].replace('\n', " "),
+            old_suppliers[1].replace('\n', " ")
+        ),
+    );
     store.data_mut().clock = 1000;
     store.data_mut().step = 0;
     let n0 = os.now(&mut store)?;
@@ -390,13 +602,19 @@ fn main() -> Result<()> {
         format!("time.now() = {n0} (host clock = 1000)"),
     );
     let res = os.resolution(&mut store)?;
-    r.note(format!("time.resolution() = {res} Hz"));
+    r.claim(
+        "one tick is one microsecond",
+        res == 1_000_000,
+        format!("time.resolution() = {res} Hz"),
+    );
     let dl = os.deadline(&mut store, 1000, 500)?;
     let el_before = os.elapsed(&mut store, 1499, dl)?;
     let el_at = os.elapsed(&mut store, 1500, dl)?;
-    r.note(format!(
-        "time.deadline(1000,500) = {dl}; time.elapsed(1499,{dl}) = {el_before}, elapsed(1500,{dl}) = {el_at}"
-    ));
+    r.claim(
+        "elapsed exactly from the deadline on",
+        dl == 1500 && !el_before && el_at,
+        format!("deadline(1000,500) = {dl}; elapsed(1499) = {el_before}, elapsed(1500) = {el_at}"),
+    );
     let wmark = store.data().writes.len();
     os.log_line(&mut store, b"gustos-hostrun")?;
     let w: Vec<u32> = store.data().writes[wmark..]
@@ -498,8 +716,29 @@ fn main() -> Result<()> {
         ),
     );
 
+    // `timer.sleep` is a ONE-SHOT wake: later rounds do not poll the task again until
+    // something wakes it. (Until 2026-12 a passed deadline woke it in every round.)
+    let p3 = store.data().polls.len();
+    for now in 1501..1550 {
+        os.exec_poll_round(&mut store, now)?;
+    }
+    let again = store.data().polls[p3..].to_vec();
+    r.claim(
+        "3d'. one deadline, one wake",
+        again.is_empty(),
+        format!("49 rounds after the deadline dispatched {again:?}"),
+    );
+    store.data_mut().clock = 1550;
+    let rc = os.timer_sleep(&mut store, h, 50)?;
+    r.claim(
+        "3d\". a new deadline is taken",
+        rc == 0,
+        format!("timer.sleep({h}, 50) = {rc}"),
+    );
+
     let p3 = store.data().polls.len();
     os.exec_poll_round(&mut store, 1600)?;
+    store.data_mut().clock = 1600;
     let d4 = store.data().polls[p3..].to_vec();
     let st = os.exec_state(&mut store, h)?;
     let sp = os.spawn_poll(&mut store, h)?;
@@ -535,22 +774,16 @@ fn main() -> Result<()> {
 
     store.data_mut().clock = 4000;
     store.data_mut().step = 7; // every read now answers a distinct value
-    let rmark = store.data().reads.len();
+    let rmark = store.data().clock_reads.len();
     let rc = os.timer_sleep(&mut store, h2, 500)?;
-    let reads: Vec<(u32, u32)> = store.data().reads_since(rmark).to_vec();
-    let one_read = reads.len() == 1 && reads[0].0 == TIM2_CNT;
+    let reads: Vec<u64> = store.data().reads_since(rmark).to_vec();
+    let one_read = reads.len() == 1;
     r.claim(
         "4b. arming does exactly one clock read",
         one_read && rc == 0,
-        format!(
-            "timer.sleep({h2},500) = {rc}; reads during the call = {:?} (addr,value)",
-            reads
-                .iter()
-                .map(|(a, v)| (format!("0x{a:08X}"), *v))
-                .collect::<Vec<_>>()
-        ),
+        format!("timer.sleep({h2},500) = {rc}; clock reads during the call = {reads:?}"),
     );
-    let served = reads.first().map(|(_, v)| *v).unwrap_or(0);
+    let served = reads.first().copied().unwrap_or(0);
     let b1 = deadline_boundary(&os, &mut store, h2, 4000, 5200)?;
     r.claim(
         "4c. deadline == THAT read + ticks",
@@ -564,7 +797,7 @@ fn main() -> Result<()> {
     );
 
     // The jump. A clock the composite does not share cannot follow this.
-    let jump_to = 900_000u32;
+    let jump_to = 900_000u64;
     store.data_mut().clock = jump_to;
     store.data_mut().step = 0;
     let n = os.now(&mut store)?;
@@ -572,7 +805,7 @@ fn main() -> Result<()> {
     let sl = os.timer_slept(&mut store, h2)?;
     r.claim(
         "4d. both views observe the same jump",
-        n == jump_to as u64 && sl == 1,
+        n == jump_to && sl == 1,
         format!(
             "after jumping the register {} -> {jump_to}: time.now() = {n}; timer.slept({h2}) = {sl} (1 = the pre-jump deadline is now past)",
             served + 7
@@ -581,10 +814,10 @@ fn main() -> Result<()> {
 
     store.data_mut().clock = jump_to;
     store.data_mut().step = 7;
-    let rmark = store.data().reads.len();
+    let rmark = store.data().clock_reads.len();
     let rc = os.timer_sleep(&mut store, h2, 1000)?;
-    let reads: Vec<(u32, u32)> = store.data().reads_since(rmark).to_vec();
-    let served2 = reads.first().map(|(_, v)| *v).unwrap_or(0);
+    let reads: Vec<u64> = store.data().reads_since(rmark).to_vec();
+    let served2 = reads.first().copied().unwrap_or(0);
     let b2 = deadline_boundary(&os, &mut store, h2, jump_to, jump_to + 2000)?;
     r.claim(
         "4e. re-arming tracks the jumped clock",
@@ -595,18 +828,12 @@ fn main() -> Result<()> {
             served2 + 1000
         ),
     );
-    let foreign: Vec<String> = store
-        .data()
-        .reads
-        .iter()
-        .filter(|(a, _)| *a != TIM2_CNT)
-        .map(|(a, _)| format!("0x{a:08X}"))
-        .collect();
     r.claim(
-        "4f. no second register is ever read",
-        foreign.is_empty(),
+        "4f. no register is read as a clock",
+        store.data().reads.iter().all(|&(a, _)| a == UART_SR),
         format!(
-            "{} read32 in the whole run, all at 0x{TIM2_CNT:08X}; foreign addresses = {foreign:?}",
+            "{} clock reads and {} read32 in the whole run, all of the serial port's status",
+            store.data().clock_reads.len(),
             store.data().reads.len()
         ),
     );
@@ -677,11 +904,43 @@ fn main() -> Result<()> {
     );
     println!();
 
+    // ── phase 6: the clock across an overflow ──────────────────────────────────
+    // The hardware counter has 32 or 16 bits. With its overflows counted, a sleep that
+    // crosses one ends on time. The control hands out the bare counter, as gust:os did
+    // until v0.10.0: the same sleep must NOT end, or this phase could not see the fault.
+    println!("== phase 6: a sleep across the overflow of a 32-bit and a 16-bit counter ==");
+    for (bits, ticks) in [(32u32, 32u32), (16, 32), (16, 70_000)] {
+        for count_overflows in [true, false] {
+            let start = (1u64 << bits) - 16;
+            let (woke_at, slept, elapsed) =
+                sleep_over(&os, &mut store, h2, bits, count_overflows, start, ticks)?;
+            let due = start + u64::from(ticks);
+            let what = format!(
+                "{bits}-bit counter, sleep {ticks} from {start:#x}: polled at {woke_at:x?}, slept = {slept}, elapsed = {elapsed}"
+            );
+            if count_overflows {
+                r.claim(
+                    "6a. the sleep ends once, on time",
+                    woke_at == [due] && slept == 1 && elapsed,
+                    what,
+                );
+            } else {
+                r.claim(
+                    "6b. control: the bare counter fails",
+                    woke_at.is_empty() && slept == 0 && !elapsed,
+                    what,
+                );
+            }
+        }
+    }
+    store.data_mut().counter = None;
+    println!();
+
     // ── phase 7: WIT return-contract observations ───────────────────────────────
     // Separate bucket: these check the documented return values in wit/os/gust-os.wit,
     // not the one-scheduler/one-clock property. A deviation here is a real defect but
     // does NOT refute REQ-OS-COMPOSITE-EXEC-001, and must not be reported as if it did.
-    println!("== phase 6: WIT return-contract observations (separate from the claim) ==");
+    println!("== phase 7: WIT return-contract observations (separate from the claim) ==");
     for bad in [MAX_TASKS, 0xDEAD_BEEF] {
         let v = os.exec_state(&mut store, bad)?;
         r.contract(
@@ -724,6 +983,288 @@ fn main() -> Result<()> {
         "timer.sleep rejects ticks >= 2^31",
         v == INVALID,
         format!("timer.sleep({h2}, 0x80000000) = 0x{v:08X}"),
+    );
+    println!();
+
+    // ── phase 8: the log never stops anything ───────────────────────────────────
+    println!("== phase 8: a full log stops nothing, and lost text is counted ==");
+    let texts = 1600;
+    let mark = store.data().writes.len();
+    let mut taken = 0;
+    while taken < texts && os.log_line(&mut store, &[b'A'; 64]).is_ok() {
+        taken += 1;
+    }
+    let out = store.data().text_since(mark).len();
+    let now = os.now(&mut store);
+    r.claim(
+        "8a. log.line gives its memory back",
+        taken == texts && out == texts * 64 && now.is_ok(),
+        format!("{taken} of {texts} texts of 64 bytes, {out} bytes out, then time.now() = {now:?}"),
+    );
+
+    let text: Vec<u8> = (0..1000u32).map(|i| b'a' + (i % 26) as u8).collect();
+    let mark = store.data().writes.len();
+    store.data_mut().port_takes = 0;
+    os.log_line(&mut store, &text)?;
+    let more = os.log_write(&mut store, 16, b"0123456789abcdef")?;
+    let lost = os.log_lost(&mut store)?;
+    let (now, state) = (os.now(&mut store), os.exec_state(&mut store, h2));
+    r.claim(
+        "8b. a busy port: counted, not waited for",
+        more == 0
+            && lost as usize == text.len() - LOG_RING + 16
+            && store.data().text_since(mark).is_empty()
+            && now.is_ok()
+            && state.is_ok(),
+        format!("1000 + 16 bytes offered, lost = {lost}; then time.now() = {now:?}, exec.state = {state:?}"),
+    );
+    store.data_mut().port_takes = 100;
+    let left = os.log_pump(&mut store)?;
+    store.data_mut().port_takes = 50;
+    let taken = os.log_write(&mut store, 3, b"xyz")?;
+    store.data_mut().port_takes = u32::MAX;
+    let empty = os.log_pump(&mut store)?;
+    let want: Vec<u8> = [&text[..LOG_RING], b"xyz"].concat();
+    r.claim(
+        "8c. the ring keeps the order",
+        left as usize == LOG_RING - 100
+            && taken == 3
+            && empty == 0
+            && store.data().text_since(mark) == want,
+        format!("after 100 bytes {left} wait, 3 more taken = {taken}, at the end {empty} wait"),
+    );
+
+    let mark = store.data().writes.len();
+    let mut lens_ok = true;
+    for len in 0..=16u32 {
+        lens_ok &= os.log_write(&mut store, len, b"0123456789abcdef")? == len;
+    }
+    let want: Vec<u8> = (0..=16)
+        .flat_map(|n| b"0123456789abcdef"[..n].to_vec())
+        .collect();
+    let same = store.data().text_since(mark) == want;
+    r.claim(
+        "8d. log-words.write: 0 to 16 bytes",
+        lens_ok && same && os.log_lost(&mut store)? == lost,
+        format!("every length taken whole = {lens_ok}, right bytes in order = {same}"),
+    );
+    let refused = [17, 1 << 31, u32::MAX].map(|len| {
+        let taken = os.log_write(&mut store, len, b"0123456789abcdef").ok();
+        (taken, os.log_lost(&mut store).ok())
+    });
+    let want = [16, 32, 48].map(|l| (Some(0), Some(lost + l)));
+    r.claim(
+        "8e. too long: refused and counted",
+        refused == want && store.data().text_since(mark).len() == 136,
+        format!("(taken, lost) for 17, 2^31 and 2^32-1 bytes = {refused:?}, 16 more each time"),
+    );
+    let mark = store.data().writes.len();
+    os.log_line(&mut store, &text)?;
+    r.claim(
+        "8f. a free port gets a long text whole",
+        store.data().text_since(mark) == text,
+        format!(
+            "{} of {} bytes",
+            store.data().text_since(mark).len(),
+            text.len()
+        ),
+    );
+    // The ring is full, and the port gets free only while the next text is being taken.
+    let mark = store.data().writes.len();
+    store.data_mut().port_takes = 0;
+    os.log_line(&mut store, &text[..LOG_RING])?;
+    store.data_mut().port_takes = u32::MAX;
+    store.data_mut().port_busy = 2;
+    let before = os.log_lost(&mut store)?;
+    let taken = os.log_write(&mut store, 6, b"abcdef")?;
+    let lost = os.log_lost(&mut store)? - before;
+    os.log_pump(&mut store)?;
+    let want = [&text[..LOG_RING], &b"abcdef"[..taken.min(6) as usize]].concat();
+    r.claim(
+        "8g. a text is cut at its end, not in it",
+        taken < 6 && taken + lost == 6 && store.data().text_since(mark) == want,
+        format!("6 bytes offered, {taken} taken, {lost} lost, and what came out fits that"),
+    );
+    let mark = store.data().writes.len();
+    let before = os.log_lost(&mut store)?;
+    let again = LogAgain {
+        write: os.f_log_write.clone(),
+        line: os.f_log_line.clone(),
+        pump: os.f_log_pump.clone(),
+        lost: os.f_log_lost.clone(),
+    };
+    let mut taken = Vec::new();
+    for writing in [false, true] {
+        store.data_mut().log_again = Some((writing, 0, again.clone()));
+        taken.push(os.log_write(&mut store, 4, b"abcd")?);
+    }
+    taken.push(os.log_write(&mut store, 4, b"1234")?);
+    let answers = store.data().log_answers.clone();
+    r.claim(
+        "8i. a second call while the log works is refused",
+        taken == [4; 3]
+            && answers == [(0, 0, before + 604), (0, 0, before + 1208)]
+            && os.log_lost(&mut store)? == before + 1208
+            && store.data().text_since(mark) == b"abcdabcd1234",
+        format!("(taken, waiting, lost) from inside read32 and write32 = {answers:?}, {before} lost before"),
+    );
+    // A refused text gets its memory before the log can refuse it, and gives it back while the
+    // first text is still being read. Two of them at every single read and write; the first
+    // text is longer than the ring, so its end is still in that memory.
+    let first = &text[..300];
+    let (mut tried, mut whole) = (0, 0);
+    for writing in [false, true] {
+        for at in 0.. {
+            let (mark, before) = (store.data().writes.len(), os.log_lost(&mut store)?);
+            store.data_mut().log_again = Some((writing, at, again.clone()));
+            os.log_line(&mut store, first)?;
+            if store.data_mut().log_again.take().is_some() {
+                break;
+            }
+            tried += 1;
+            whole += u32::from(
+                store.data().text_since(mark) == first && os.log_lost(&mut store)? == before + 604,
+            );
+        }
+    }
+    r.claim(
+        "8j. a refused text leaves the first one whole",
+        tried >= 600 && whole == tried,
+        format!("{tried} second calls, one at every read and write of 300 bytes, {whole} first texts whole"),
+    );
+    // The first text loses bytes itself, and then what waits goes out with a pump: a second
+    // call into each of them.
+    let (mark, before) = (store.data().writes.len(), os.log_lost(&mut store)?);
+    store.data_mut().port_takes = 20;
+    store.data_mut().log_again = Some((false, 0, again.clone()));
+    os.log_line(&mut store, first)?;
+    let lost = os.log_lost(&mut store)? - before;
+    store.data_mut().port_takes = u32::MAX;
+    store.data_mut().log_again = Some((true, 0, again.clone()));
+    let left = os.log_pump(&mut store)?;
+    let lost_in_pump = os.log_lost(&mut store)? - before - lost;
+    let out = store.data().text_since(mark);
+    r.claim(
+        "8k. both losses count, and a pump is not disturbed",
+        lost as usize == 604 + first.len() - LOG_RING - 20
+            && left == 0
+            && lost_in_pump == 604
+            && out == first[..LOG_RING + 20],
+        format!(
+            "lost {lost}, then {lost_in_pump} inside pump; {} bytes out, {left} wait",
+            out.len()
+        ),
+    );
+    r.claim(
+        "8h. no byte into a busy port",
+        store.data().overruns == 0,
+        format!("{} in the whole run", store.data().overruns),
+    );
+
+    // The limit `log.line` keeps, on an instance of its own because it does not survive.
+    let mut other = new_store(Fake::default())?;
+    let instance = linker
+        .instantiate(&mut other, &component)
+        .map_err(|e| anyhow::anyhow!("second instance: {e:?}"))?;
+    let os2 = Os::link(&mut other, &instance)?;
+    let fits = os2.log_line(&mut other, &[b'A'; 1024]).is_ok();
+    let traps = os2.log_line(&mut other, &[b'A'; 1025]).is_err();
+    let dead = os2.now(&mut other).is_err();
+    r.contract(
+        "log.line: 1,024 bytes, not more",
+        fits && traps && dead,
+        format!("1024 bytes taken = {fits}; 1025 bytes trap = {traps} and stop the clock = {dead}"),
+    );
+    // On this engine an error of the port ends the whole instance, so no mark can stay behind.
+    let mut other = new_store(Fake {
+        port_fails: true,
+        ..Fake::default()
+    })?;
+    let instance = linker
+        .instantiate(&mut other, &component)
+        .map_err(|e| anyhow::anyhow!("instance for the port's error: {e:?}"))?;
+    let os2 = Os::link(&mut other, &instance)?;
+    let failed = os2.log_write(&mut other, 4, b"abcd").is_err();
+    other.data_mut().port_fails = false;
+    let over = os2.log_write(&mut other, 4, b"abcd").is_err() && os2.now(&mut other).is_err();
+    r.contract(
+        "an error of the port ends the instance",
+        failed && over,
+        format!("the log call fails = {failed}; every later call too = {over}"),
+    );
+    println!();
+
+    // ── phase 9: one program per gust:os ─────────────────────────────────────────
+    println!("== phase 9: task numbers are not protected, and eight is the total ==");
+    let mut fresh = new_store(Fake::default())?;
+    let instance = linker
+        .instantiate(&mut fresh, &component)
+        .map_err(|e| anyhow::anyhow!("third instance: {e:?}"))?;
+    let os3 = Os::link(&mut fresh, &instance)?;
+    let mine = os3.spawn_start(&mut fresh, 0xA)?;
+    let other = os3.spawn_start(&mut fresh, 0xB)?;
+    os3.exec_poll_round(&mut fresh, 0)?; // both were ready from the start
+    os3.timer_sleep(&mut fresh, mine, 100)?;
+    os3.timer_sleep(&mut fresh, other, 100)?;
+    // Nothing says who is calling: this could be the program that started `other`.
+    let moved = os3.timer_sleep(&mut fresh, mine, 10_000)?;
+    fresh.data_mut().clock = 100;
+    let mark = fresh.data().polls.len();
+    os3.exec_poll_round(&mut fresh, 100)?;
+    let ran = fresh.data().polls[mark..].to_vec();
+    r.contract(
+        "a number reaches its task, whoever asks",
+        moved == 0 && ran == vec![other],
+        format!("both slept until 100, then sleep({mine}) from anywhere: at 100 ran {ran:?}"),
+    );
+
+    let mut all = vec![mine, other];
+    for _ in 2..MAX_TASKS {
+        all.push(os3.exec_admit(&mut fresh, 1, 0)?);
+    }
+    for &t in &all {
+        fresh.data_mut().done_after.insert(t, 1);
+        os3.timer_sleep(&mut fresh, t, 1)?;
+    }
+    fresh.data_mut().clock = 200;
+    os3.exec_poll_round(&mut fresh, 200)?;
+    let mut done = 0;
+    for &t in &all {
+        done += u32::from(os3.exec_state(&mut fresh, t)? == 2);
+    }
+    let again = [
+        os3.spawn_start(&mut fresh, 0xC)?,
+        os3.exec_admit(&mut fresh, 1, 0)?,
+    ];
+    r.contract(
+        "a finished task's number is not reused",
+        done == MAX_TASKS && again == [INVALID; 2],
+        format!("{done} of {MAX_TASKS} done, then spawn.start and exec.admit = {again:X?}"),
+    );
+
+    // A deadline given to exec.admit itself, with both of its halves in use.
+    let mut fresh = new_store(Fake::default())?;
+    let instance = linker
+        .instantiate(&mut fresh, &component)
+        .map_err(|e| anyhow::anyhow!("fourth instance: {e:?}"))?;
+    let os4 = Os::link(&mut fresh, &instance)?;
+    let due = (1u64 << 32) + 7;
+    let t = os4.exec_admit(&mut fresh, 1, due)?;
+    let mut ran = Vec::new();
+    for now in [0, 7, due - 1, due] {
+        let mark = fresh.data().polls.len();
+        os4.exec_poll_round(&mut fresh, now)?;
+        if fresh.data().polls.len() > mark {
+            ran.push(now);
+        }
+    }
+    r.contract(
+        "exec.admit keeps the deadline it is given",
+        ran == vec![due],
+        format!(
+            "admit(1, {due:#x}) = {t}; rounds at 0, 7, {:#x}, {due:#x} ran it at {ran:x?}",
+            due - 1
+        ),
     );
     println!();
 
