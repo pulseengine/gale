@@ -290,7 +290,7 @@ measures today's shapes: one harmless step is inserted into each of the 82
 jobs, and the edit is classified against the tree. All 0.4.4 numbers come from
 the released binary on the real tree, with nothing simulated.
 
-Measured with sieve 0.4.4 (the pin is now 0.4.5, which gives the same
+Measured with sieve 0.4.4 (0.4.5 gives the same
 classify verdicts; see "The pin" below):
 
 | replay (80 PRs) | run_all | est. min/PR saved |
@@ -422,10 +422,18 @@ because a changed path was claimed by no class:
 - Paths under gust's pre-rework location (now `os/gust/`): only history. No
   class root points at the old location, and the paths no longer exist.
 
-## The pin: sieve 0.4.5
+## The pin: sieve 0.6.0
 
-CI pins sieve 0.4.5 (owner decision, 2026-12-01). It replaced 0.4.4, and its
-release verification is recorded in VER-CI-SIEVE-002.
+CI pins sieve 0.6.0. It fixes
+[GHSA-jr2g-c8hq-mcrx](https://github.com/pulseengine/sieve/security/advisories/GHSA-jr2g-c8hq-mcrx)
+by never saying skip: every output says run, in pull requests too, so every
+job runs. What sieve would have selected is only in the JSON, under `report`.
+The release verification is recorded in VER-CI-SIEVE-002. The parts of this
+page that describe skipped jobs describe 0.4.5 and older.
+
+### Before it: sieve 0.4.5
+
+0.4.5 (owner decision, 2026-12-01) replaced 0.4.4.
 
 0.4.5 changes one thing over 0.4.4 (sieve#49, pulseengine/sieve PR #50).
 `check-workflows` now reads a line of `.github/required-contexts.txt` that
@@ -447,7 +455,7 @@ The classify, check-graph and observe code did not change. gale's
 0.4.6 adds a WASI p2 component to the release, with exit codes kept under
 WASI. Its only source change wraps `main` and adds a WASI-only exit path, so
 the native binary should behave as 0.4.5 does (read from the diff, not
-measured). gale does not use the component, and 0.4.6 is not pinned.
+measured). gale does not use the component, and 0.4.6 was never pinned.
 
 ## Bumping sieve
 

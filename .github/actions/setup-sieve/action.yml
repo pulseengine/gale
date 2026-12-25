@@ -15,12 +15,12 @@ description: >
 runs:
   using: composite
   steps:
-    - name: Install sieve 0.4.5 (pinned by sha256)
+    - name: Install sieve 0.6.0 (pinned by sha256)
       shell: bash
       env:
-        SIEVE_VERSION: "0.4.5"
-        SIEVE_SHA256_X86_64: "42971f93e7784e9ae33cee59693ca6a901b681b657b11ed3337465a5c471af13"
-        SIEVE_SHA256_AARCH64: "0e779b364264a8f9c931ee496ab4e65301a44d6c4b7161c7a505abdc72eb27fd"
+        SIEVE_VERSION: "0.6.0"
+        SIEVE_SHA256_X86_64: "1963f37e2a25f52fbc5cdc63cd6ea41187ee3c6cbfc8f4813e9b086bfe3ca57e"
+        SIEVE_SHA256_AARCH64: "114a4a57343cbd2d278d34913f6513245d7141ca1b6fa730b7777d93ef4ab063"
         PREFIX: ${{ runner.temp }}
       run: |
         set -euo pipefail
