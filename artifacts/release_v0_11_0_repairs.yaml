@@ -64,8 +64,42 @@ artifacts:
       chip: Kani covers only the arithmetic (`widen`), and no Kani proof calls `read_clock`. COUNTER-TEST: with the overflow not
       counted, or the interrupts not masked, at 16 or at 32 bits, the test
       an_interrupt_at_every_step_does_no_harm fails at that width. The assembled run executes the published form. The emulator runs the same
-      parts, joined into one memory and translated for a Cortex-M3 by synth 0.90.0, with one
-      stack per part. RUN: 2026-12-25, assembled component 13:15 UTC, emulator 14:36 UTC, Kani
+      parts, joined into one memory and translated for a Cortex-M3 by synth 0.90.0, as two
+      programs.
+
+      Program 1, the whole gust:os: one common stack of 2,048 bytes for all parts. Counted in
+      the joined file, not measured: the stack frames of all its functions add up to 208 bytes.
+      That holds as long as no interrupt calls into the file and nothing calls back into it from
+      read32 or write32; the test program does neither. A round started from inside poll-task
+      adds nothing, because no byte of this stack is in use at that point.
+
+      Program 2, the clock alone: a joined file of its own, with a stack of 256 bytes that no
+      function in it uses. So this program shows nothing about the stack. It tests the clock and
+      its arithmetic. Of the calls between its two parts only one is left in this file, from
+      `run` to `now`; the others were built into `run`.
+
+      Both counts are for these two joined files only, not for the isolation core or the app
+      demo, and not for the ARM objects that synth makes from them or the processor's own stack.
+      Before synth, both joined files went through loom 1.5.1, which keeps some inlined calls
+      without proving them. For the whole gust:os, the file after loom gave the same results in
+      wasmtime as the parts before joining, in 120 runs. For the clock program only the checks
+      named here ran.
+
+      synth's developers compiled the same three input files with synth 0.92.2 for comparison
+      and ran nothing: no difference comes from a repaired wrong-code fault. Whether there is
+      another fault that nobody knows yet, this can't show. In the whole gust:os objects the
+      name `gust:os/exec@0.1.0#state` is missing; whoever needs it gets a linker error, not
+      wrong code. The ARM objects, those that ran and the committed ones, have to be built again
+      with synth 0.92.2 or later before they are used anywhere.
+
+      What the result of program 2's `run` shows: it is the same for every clock value, so it
+      only shows that the call arrives and comes back. The clock is tested by the checks across
+      the overflow, which compare the values of now, deadline and elapsed. When `run` fails, the
+      ARM object returns a wrong number instead of the error code 0xBAD. The program accepts
+      only 0xA. COUNTER-TEST, 2026-12-29, in the emulator: with one number in `run` changed, the
+      program fails, because of `run` alone; unchanged, it passes.
+
+      RUN: 2026-12-25, assembled component 13:15 UTC, emulator 14:36 UTC, Kani
       13:43 UTC (6 of 6), commit 400c6e112147 of the release branch. NOT SHOWN: a chip; a clock that is read less often than the
       rule says; anything beyond the inputs that ran.
     fields:

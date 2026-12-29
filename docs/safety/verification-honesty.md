@@ -8,7 +8,7 @@
 |-------|------|---------------|
 | Runtime tests | `cargo test` | Functions produce expected outputs, no panics (~995 tests) |
 | Lint | `cargo clippy` | No common Rust pitfalls (pedantic + safety-critical lints) |
-| Strip gate | `verus-strip gate` | plain/src/ is in sync with src/ for all 23 src files (plain/BUILD.bazel `strip_gate`) |
+| Strip gate | `verus-strip gate` | plain/src/ is in sync with src/ for all 18 src files (plain/BUILD.bazel `strip_gate`) |
 | gust images | Renode | The gust test images run on emulated Cortex-M boards |
 | Coverage | cargo-llvm-cov | Line coverage metrics uploaded to Codecov |
 
@@ -25,7 +25,7 @@ rows for Verus, Rocq, Lean and Kani.
 | Tool | CI job | What It Proves |
 |------|--------|---------------|
 | Verus (Z3) | `Verus SMT` | SMT verification of requires/ensures contracts |
-| Rocq | `Rocq Proofs` | Theorem proofs about abstract invariants; 1 file (poll) still contains `Admitted` (trust-ledger counts them) |
+| Rocq | `Rocq Proofs` | Theorem proofs about hand-written abstract models; since 2026-12-24 no file contains `Admitted` (trust-ledger counts them) |
 | Lean 4 | `Lean Proofs` | Mathematical scheduling theory proofs |
 | Kani BMC | `Kani BMC`, `Kani BMC (driver crates)` | Bounded model checking of the harnesses `cargo xtask check kani-coverage` requires CI to run |
 | Axiom audit | `axiom audit reads the compiled objects (Rocq + Lean)` | No new axiom or admitted proof in the compiled Rocq/Lean objects beyond its ledger |
@@ -113,10 +113,9 @@ two boot images (`os/gust/src/main.rs`, `os/gust/esp32c3`). The count cannot see
 `global_asm!`, dependencies or C files, and it says nothing about whether a block
 is sound.
 
-The 8 are thin wrappers around context-switch and memory protection primitives in
-`partition_switch`, `mpu_switch` and `executor` (the hardware seams), and array helpers
-in `poll` and `mpu`. The Rocq admits are all in the poll file, which the
-proof-completeness gate ledgers.
+The 6 are thin wrappers around context-switch and memory protection primitives in
+`partition_switch`, `mpu_switch` and `executor` (the hardware seams), and an array helper
+in `mpu`.
 
 On 2026-12-24, 34 modules that nothing uses were removed together with Zephyr support.
 127 of the earlier 135 `external_body` functions were in them, among them five modules
@@ -163,20 +162,14 @@ across the wasm→native boundary is **not currently supported** and must not be
 
 ### Rocq: real proofs vs shipped stubs
 
-`proofs/*.v` is **not uniformly proven**. Ground truth (counts of `Qed.` vs `Admitted.`):
+Counts of `Qed.` and `Admitted.` in `proofs/*.v`, updated 2026-12-26:
 
-- **10 files fully proven (0 `Admitted`):** sem (82 `Qed`), executor (15 — added
-  2026-07-16: gust executor no-lost-wakeups over an N-bitmask model, its in-file `Print Assumptions`
-  printed "Closed" when read by hand; no gate reads it yet, so "axiom-free" is
-  not gated until the axiom audit lands), pipe (10), stack (10), mutex (9), msgq (9),
-  condvar (8), event (7), mem_slab (7), timer (7). These are the
-  "10 abstract invariant proofs" the README counts, and the count is accurate.
-- **1 file partially proven:** `sched_proofs.v` proves SC1–SC3 on the abstract
-  ready queue. It has 10 proofs and 13 admits.
-- **2 files contain only admitted statements:** `poll_proofs.v` (22) and
-  `thread_lifecycle_proofs.v` (29). Together with the scheduler, these account
-  for 64 admitted statements.
-  (`heap_proofs.v` was an empty file — 0 `Qed`, 0 `Admitted` — that still ran as the CI target `//proofs:heap_proofs_test`; the file and the target are deleted.)
+- **5 files, 0 `Admitted`:** sem (82 `Qed`), executor (15: no lost wakeups over a model with
+  an N-bit mask), mutex (9), msgq (9), event (7).
+- The executor model covers waking, consuming and picking the next task. It does not cover
+  sleep, deadlines, the clock or the log, which is what v0.11.0 repairs.
+- Until 2026-12-24 there were more files. Three of them (scheduler, poll, thread lifecycle)
+  held 64 admitted statements. They were removed with the modules they described.
 - **All Rocq is over hand-written Z-valued models, NOT connected to the Rust** (README
   line 124 already says this). Rocq here is *design-level* invariant checking, not an
   implementation proof. Correct framing: "abstract-model theorem proving for design
@@ -229,7 +222,7 @@ architecture doc's "one formally-verified artifact" read as stronger than the ho
 internal picture in this file. They should be brought into line (a positioning decision):
 lead with what is *actually strong* — comprehensive functional + differential testing,
 real Verus SMT on the source (with the `external_body` trust units named -- 133 at the time; the current figure is the generated inventory above), 10 real Rocq
-model proofs — and state the limits up front: **(a)** the shipped dissolved artifact is
+model proofs (5 since 2026-12-24) — and state the limits up front: **(a)** the shipped dissolved artifact is
 tested against a reference semantics, not proven equivalent to the verified source
 (source-vs-shipped); and **(b)** a *green formal-verification CI badge is not "all
 proven"* — see the CI-cadence correction below. Nothing here weakens the engineering; it
@@ -246,9 +239,9 @@ Two honest caveats remain, and they are sharper than "not in CI":
 
 - **A green Rocq job does not mean the theorems are proven.** Coq *accepts* `Admitted.`
   (it is an axiom-like escape hatch that type-checks), so the Rocq CI job passes green
-  even with admits in the poll, scheduler, and thread lifecycle models. "Rocq CI green" ⇒
-  "the files elaborate," NOT "the properties hold." (The 10 real modules are genuinely
-  `Qed`.)
+  even with admits. "Rocq CI green" ⇒ "the files elaborate," NOT "the properties hold."
+  (The models with admits, poll, scheduler and thread lifecycle, were removed by
+  2026-12-24. The 5 files that remain have none.)
 - **The Verus job is not `--no-cheating`.** It passes with the `external_body` trust (133 when written; see the generated inventory above)
   units accepted; a maximalist `--no-cheating` run would (correctly) fail. So "Verus CI
   green" ⇒ "the checked bodies verify," NOT "every line is SMT-proven."

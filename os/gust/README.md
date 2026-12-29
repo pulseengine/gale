@@ -1,19 +1,26 @@
 # gust — a maximal-wasm mini-RTOS for tiny bare-metal nodes
 
+> Don't rely on the partition switch or memory protection yet. Their checks have known gaps that
+> we're working on. The known faults are in the [main README](../../README.md).
+
 > **gust** = the smallest gale (Beaufort force 7, 28 kt) — `gale` at its minimum, for the smallest node.
 
 Target: **STM32F100 (Cortex-M3)** — the px4io-class failsafe node (jess #65 / REQ-PIX-009).
 
 ## What it is
 A mini-RTOS whose **kernel is wasm** (scheduler + primitives compiled to the target via
-the verified `meld→loom→synth` chain), with only a **~4-item native shim** as the trusted
+the `meld→loom→synth` chain), with only a **~4-item native shim** as the trusted
 computing base (TCB). The TCB boundary contract (gale#65):
 
-| native shim (TCB) | wasm OS (verified) |
+| native shim (TCB) | wasm OS |
 |---|---|
-| vector table + reset · SysTick (time/fuel) · 5 MMIO imports (pwm/sbus/ipc/fatal) · wake-from-ISR | kiln-async scheduler + sem/mutex/msgq/timeout/event + failsafe app |
+| vector table + reset · SysTick (time/fuel) · 5 MMIO imports (pwm/sbus/ipc/fatal) · wake-from-ISR | kiln-async scheduler + failsafe app |
 
-## Status (this is a bring-up, honestly scoped)
+## Status of this first bring-up program
+
+This is about the program `gust` in this folder, not about the published `gust:os` package. That is
+described in [FUSED-GUSTOS.md](../../drivers/FUSED-GUSTOS.md).
+
 - ✅ **Boots on Cortex-M3** (qemu `lm3s6965evb`): `boot()` → SysTick-driven superloop → `poll()`
   runs the kiln-async scheduler + a fixed-point-mixer failsafe task; 5000 stable poll rounds.
 - ⚠️ Scheduler is compiled **native thumbv7m** here — NOT yet through `meld→loom→synth`

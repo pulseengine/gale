@@ -11,8 +11,8 @@ invariant below is violated).
 
 | tool | version |
 | --- | --- |
-| `wasm-tools` | 1.245.1 |
-| `wac` | wac-cli 0.10.1 |
+| `wasm-tools` | 1.263.0 |
+| `wac` | wac-cli 0.12.0 |
 | target | `wasm32-unknown-unknown` |
 
 ## One scheduler, one clock
@@ -55,14 +55,14 @@ and read it independently — one clock only because two constants happened to m
 argument "the handle the app holds from spawn.start". The WIT specified a shared
 handle space; the implementation did not provide one.
 
-### What is true now
+### What that change did
 
 `exec-provider` is the single owner. `spawn-provider` and `timer-provider` are
 **stateless** — no `static mut`, no task table, no mapping table, no executor
 include. A spawn handle IS the executor's handle, returned unchanged; timer operates
 on the app's handle unchanged. `timer-provider` reads the clock through
 `gust:os/time` and has **no `gust:hal` import at all**. `plain/src/executor.rs` is
-untouched and still embedded in exec-provider only; it carries the Verus/Kani proofs.
+embedded in exec-provider only.
 
 ### `gust:sched@0.1.0` — a separate package on purpose
 
@@ -148,17 +148,20 @@ Note `gust:sched` does not appear anywhere in it.
 
 ## Size
 
-| artifact | bytes (before) | bytes (now) |
-| --- | --- | --- |
-| `time-provider.component.wasm` | 2 518 | 2 518 |
-| `log-provider.component.wasm` | 1 835 | 1 835 |
-| `spawn-provider.component.wasm` | 2 614 | 2 598 |
-| `exec-provider.component.wasm` | 7 097 | 10 246 |
-| `timer-provider.component.wasm` | 2 220 | 2 867 |
-| sum of the five | 16 284 | 20 064 |
-| **`fused-gustos.component.wasm`** | **16 905** | **20 741** |
+The first two columns are v0.6.0, before and after the change to one scheduler. What
+made v0.11.0 larger hasn't been broken down; its sources and its compiler both changed.
 
-The composite grew by 3 836 B. Almost all of it is exec-provider (+3 149 B): it now
+| artifact | v0.6.0, before | v0.6.0, after | v0.11.0 |
+| --- | --- | --- | --- |
+| `time-provider.component.wasm` | 2 518 | 2 518 | 3 143 |
+| `log-provider.component.wasm` | 1 835 | 1 835 | 7 213 |
+| `spawn-provider.component.wasm` | 2 614 | 2 598 | 3 747 |
+| `exec-provider.component.wasm` | 7 097 | 10 246 | 14 619 |
+| `timer-provider.component.wasm` | 2 220 | 2 867 | 4 355 |
+| sum of the five | 16 284 | 20 064 | 33 077 |
+| **`fused-gustos.component.wasm`** | **16 905** | **20 741** | **33 863** |
+
+In v0.6.0 the composite grew by 3 836 B. Almost all of it is exec-provider (+3 149 B): it now
 exports a second interface with six functions, and `wasm-tools component new`'s
 canonical-ABI wiring plus the embedded WIT type section pay for that. spawn and timer
 did NOT shrink at the component level even though each lost an entire copy of the
@@ -174,7 +177,7 @@ files were deliberately not regenerated).
 
 1. **Is a component / validates** — `wasm-tools component wit` decodes,
    `wasm-tools validate --features=all` passes.
-2. **Exports** — exactly 5, one per `gust:os` capability.
+2. **Exports** — exactly 6: `time`, `log`, `log-words`, `spawn`, `exec`, `timer`.
 3. **Residual imports** — an exact allow-list of `gust:hal/*` and `gust:os/taskdisp`.
    `gust:sched/*` is deliberately NOT on it (the per-provider gate in
    `build-gustos-components.sh` does allow it — before composition it is a legitimate
@@ -202,11 +205,11 @@ files were deliberately not regenerated).
 
    ```
    == one scheduler ==
-     unbundled-module0.wasm     7573 B  dispatch=1 spawn-route=0 timer-route=0  imports: gust:os/taskdisp poll-task
-     unbundled-module1.wasm     1219 B  dispatch=0 spawn-route=0 timer-route=0  imports: gust:hal/mmio read32
-     unbundled-module2.wasm     1078 B  dispatch=0 spawn-route=0 timer-route=0  imports: gust:hal/mmio write32
-     unbundled-module3.wasm     1452 B  dispatch=0 spawn-route=1 timer-route=0  imports: gust:sched/tasks state gust:sched/tasks poll-round gust:sched/tasks admit gust:sched/tasks wake
-     unbundled-module4.wasm     1463 B  dispatch=0 spawn-route=0 timer-route=1  imports: gust:os/time now gust:os/time deadline gust:sched/tasks set-deadline gust:sched/tasks slept-status
+     unbundled-module0.wasm    11977 B  dispatch=1 spawn-route=0 timer-route=0  imports: gust:os/taskdisp poll-task
+     unbundled-module1.wasm     1856 B  dispatch=0 spawn-route=0 timer-route=0  imports: gust:hal/clock read-clock
+     unbundled-module2.wasm     5657 B  dispatch=0 spawn-route=0 timer-route=0  imports: gust:hal/mmio read32 gust:hal/mmio write32
+     unbundled-module3.wasm     2632 B  dispatch=0 spawn-route=1 timer-route=0  imports: gust:sched/tasks state gust:sched/tasks poll-round gust:sched/tasks admit gust:sched/tasks wake
+     unbundled-module4.wasm     2923 B  dispatch=0 spawn-route=0 timer-route=1  imports: gust:sched/tasks state gust:os/time now gust:os/time deadline gust:sched/tasks set-deadline gust:sched/tasks slept-status
      ok: one dispatcher, and both spawn's and timer's scheduler operations route to it — one task table
    ```
 
@@ -251,32 +254,14 @@ crate carries a `#[path]` include of `plain/src/executor.rs` and that it is
 
 Read this section before repeating any claim from this file.
 
-- **Not lowered to native.** This is a wasm component only. The composite has not
-  been through synth/meld dissolve, so there is no `.o`, no code size, no cycle count
-  and no SRAM figure for it. The 20 741 B above is a **wasm** artifact's size and says
-  nothing about firmware footprint. (The step-3 `os-ts` node, a different and smaller
-  composition, does dissolve — `build-os-ts.sh`, 7 836 B / 8 192 budget.)
-- **Not run.** Not on hardware, not in Renode, not in qemu, not in a wasm runtime.
-  Composition and validation are static checks only; no `gust:os` call has been
-  executed through this composite. In particular, "one scheduler" is verified
-  STRUCTURALLY (one instance holds the state, and the other two are wired to it) —
-  nobody has executed `spawn.start()` and then observed the same handle in
-  `timer.sleep()` through this composite. The qemu probes that do run
-  (`gust_exec_probe`, `gust_timer_probe`) exercise the executor natively and do not
-  go through these components at all.
-- **Linear memories: still five, and that is not the defect.** The composite declares
-  5 memories, one per component instance, at 1/17/17/1/17 pages — unchanged by this
-  work. The Component Model is shared-nothing; every instance gets its own memory by
-  design. The defect was three copies of the *scheduler state*, not the memory count,
-  and no memory-count reduction is claimed here because none was measured.
-- **`log` is not 0-SRAM.** `log.line` takes `list<u8>`, so the canonical ABI needs a
-  real shared linear memory. The composite as a whole is bounded-SRAM, not 0-SRAM.
-- **No verification claim is added by this composition.** The providers' existing
-  Kani/Verus results are unchanged and unextended. `plain/src/executor.rs` was not
-  edited, so its proofs stand exactly as before; nothing here proves anything new
-  about its contents. What changed is which components may hold its state.
-- **Checked-in objects are stale by choice.** `os-node/os-ts-cm3.o`,
-  `spawn-provider-cm3.o` and `timer-provider-cm3.o` were NOT regenerated. Nothing linked or
-  ran the two provider objects, so they are no longer committed (binaries.toml); rebuild
-  them with the commands in each RESULTS.md. `os-ts-cm3.o` and the probes that link it
-  reflect the pre-change composition.
+- **Not run on a chip.** `run-gustos-hostrun.sh` runs this component on a PC, in CI as well.
+  The composition is also compiled to one Cortex-M3 object, `os-node/gustos-dissolved-cm3.o`.
+  The test program that links it, `gust_osfused_probe`, was run in an emulator, by hand. The
+  sizes above are those of the WebAssembly files; they say nothing about flash or RAM.
+- **One program per gust:os.** Nothing in it separates two programs from each other.
+- **Five linear memories**, one per part, of one 64 KiB page each. Every component has its own
+  memory. That comes from the Component Model, not from this composition.
+- **`log.line` needs memory.** It takes a `list<u8>`, so the text is copied into the log
+  part. One text above 1,024 bytes stops the component. `log-words` takes no list.
+- **The composition proves nothing.** The checks of the parts apply to their sources. What is
+  checked here is which component may hold the scheduler's state.
