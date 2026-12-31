@@ -20,8 +20,11 @@ dissolve pipeline (fuse components → inline → AOT-compile to the MCU) ·
 only a small mmio capability (<code>gust:hal</code>) · <i>TCB</i> = trusted computing
 base, the native code you must trust.</sub>
 
-> **Known faults in gust's partition switch and memory protection** in v0.4.0 to v0.10.0 and
-> on `main`; (3) since v0.7.0:
+> Don't rely on the partition switch or memory protection yet. Their checks have known gaps that
+> we're working on.
+>
+> **Known faults in gust's partition switch and memory protection** in v0.4.0 to v0.11.0 and
+> on `main`; (3) since v0.7.0. The gust:os package of v0.11.0 contains neither:
 > (1) If your region-swap function reports that the memory protection couldn't be set, the switch
 > ignores this and starts the next partition anyway, usually with the previous one's memory rights.
 > In that case, don't return from your function: bring your outputs to a safe state and stop there.
@@ -30,10 +33,16 @@ base, the native code you must trust.</sub>
 > (3) If you link `iso-core-fused-cm3.o`, register r11 must be 0 in every call into it. Otherwise the
 > memory protection table may not be set up. There is no fixed release yet.
 >
-> gust:os (gale-nano 0.6.0 to 0.10.0, and the sources since v0.4.0): after 1,024 bytes of log text
-> in total, or one longer text, the whole component stops, including its clock and tasks. There is
-> no fixed version yet; until there is, don't use its log function in a program that has to keep
-> running.
+> The `.o` files in this repository that synth compiled for ARM were built with synth versions before
+> 0.92.2, which can produce wrong code. We haven't checked whether these files are affected. Don't use
+> them in a product. See synth's
+> [security notice](https://github.com/pulseengine/synth/security/advisories/GHSA-m23h-4866-jmhj).
+>
+> **Known faults in gust:os before v0.11.0** (gale-nano 0.6.0 to 0.10.0, and the sources since
+> v0.4.0), repaired in v0.11.0: after 1,024 bytes of log text in total, the whole component stops,
+> including its clock and tasks; and a sleep or deadline that crosses the overflow of the clock's
+> counter never ends (#611). Still open in v0.11.0: one text above 1,024 bytes passed to
+> `log.line` stops the component. Use `log-words` in a program that has to keep running.
 
 **Build & test**
 [![Rust CI](https://github.com/pulseengine/gale/actions/workflows/bazel-tests.yml/badge.svg)](https://github.com/pulseengine/gale/actions/workflows/bazel-tests.yml)
